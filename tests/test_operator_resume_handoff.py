@@ -107,3 +107,27 @@ def test_rehashed_undeclared_authority_field_fails_closed():
     forged["approval"] = "GRANTED"
     with pytest.raises(OperatorResumeHandoffError, match="schema"):
         validate_operator_resume_handoff(forged)
+
+def test_resume_cli_reads_v049_handoff():
+    from pathlib import Path
+
+    path = Path(__file__).with_name("fixtures") / "v0.4.9-operator-handoff.json"
+    legacy = json.loads(path.read_bytes())
+
+    completed = subprocess.run(
+        [sys.executable, "-m", "holosim.holo_cli", "resume", str(path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    result = json.loads(completed.stdout)
+    assert result["status"] == "OPERATOR_RESUME_READY"
+    assert result["handoff_hash"] == legacy["handoff_hash"]
+    assert result["working_state"] == legacy["portable_bundle"]["packet"]["reconstructed_state"]
+    assert result["working_state"]["status"] == "COMPLETE"
+    assert result["working_state"]["missing_ids"] == []
+    assert result["accepted"] is False
+    assert result["write_authority"] == "NONE"
+    assert result["execution_authority"] == "NONE"
