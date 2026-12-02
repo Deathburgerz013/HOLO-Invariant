@@ -5326,3 +5326,15 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | LANTERN MASKED EDIT EVIDENCE                                   |
+| | STATUS: PARTIAL                                               |
+| | EVIDENCE: docs/evidence/lantern-masked-edit/README.md           |
+| | Recheck binds the retained PNGs to SHA-256 and a mask polygon.  |
+| | Both edits changed zero RGB pixels outside the mask.           |
+| | Gray prefill lowered mean masked luma from 226.17 to 106.54.    |
+| | Glass fidelity and fresh generation remain open.              |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

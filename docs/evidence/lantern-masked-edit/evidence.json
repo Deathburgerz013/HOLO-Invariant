@@ -1,0 +1,92 @@
+{
+  "status": "PARTIAL",
+  "image_size": [
+    256,
+    256
+  ],
+  "mask_polygon": [
+    [
+      69,
+      79
+    ],
+    [
+      137,
+      88
+    ],
+    [
+      185,
+      81
+    ],
+    [
+      185,
+      214
+    ],
+    [
+      142,
+      236
+    ],
+    [
+      69,
+      219
+    ]
+  ],
+  "editable_pixels": 16713,
+  "reported_checkpoint_sha256": "6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa",
+  "source": {
+    "file": "lantern-256-16steps-blas-3.png",
+    "sha256": "108cac0365c5f5e5d561acc528e7723e9d8548004b6380a050bd8630c4fd3675",
+    "png_metadata": {
+      "prompt": "a brass lantern on a concrete floor, single cold overhead light",
+      "negative_prompt": "",
+      "steps": "16",
+      "seed": "42",
+      "guidance": "7.5",
+      "encoder": "numpy",
+      "size": "256"
+    }
+  },
+  "runs": {
+    "original_initialization": {
+      "file": "lantern-256-masked-glass.png",
+      "sha256": "fe1ee960e19c7308b9e07b8dee69227bff6ddf0d51576fb033f3ce58aa0cbf5f",
+      "png_metadata": {
+        "prompt": "dark smoky glass panes in an unlit brass lantern, faint reflections from an overhead spotlight",
+        "negative_prompt": "glowing glass, white glare, light bulb, flames, overexposure",
+        "seed": "42",
+        "strength": "0.75",
+        "steps": "16",
+        "edit_steps": "12",
+        "guidance": "7.5"
+      },
+      "metrics": {
+        "changed_inside": 15317,
+        "changed_outside": 0,
+        "source_mean_luma": 226.1688,
+        "result_mean_luma": 220.1024
+      }
+    },
+    "gray_prefill_48": {
+      "file": "lantern-256-masked-prefill.png",
+      "sha256": "28235cd071ae716653cec8f841f66464ef6d26e77152d6bde51e68ea947d8a6c",
+      "png_metadata": {
+        "prompt": "dark smoky glass panes in an unlit brass lantern, faint reflections from an overhead spotlight",
+        "negative_prompt": "glowing glass, white glare, light bulb, flames, overexposure",
+        "seed": "42",
+        "strength": "0.75",
+        "steps": "16",
+        "edit_steps": "12",
+        "guidance": "7.5",
+        "prefill_gray": "48"
+      },
+      "metrics": {
+        "changed_inside": 16713,
+        "changed_outside": 0,
+        "source_mean_luma": 226.1688,
+        "result_mean_luma": 106.5445
+      }
+    }
+  },
+  "accepted": false,
+  "write_authority": "NONE",
+  "execution_authority": "NONE"
+}
