@@ -91,3 +91,21 @@ MODEL_ID: UNKNOWN
 ROLE: Independent reviewer; evaluated correction reconstruction, authorization binding, persistence, replay rejection, integrity, and compatibility.
 ARTIFACT_REF: neural-evidence-gated-correction-review.txt; neural-evidence-gated-correction-grok-review.txt
 EVIDENCE_REF: Reviewed patch SHA-256 009036FDEF8B449C31477430B68DB6A7C14F186999F53FE33D82F6328A3D443A.
+
+### ENTRY-004
+
+ENTRY_ID: ENTRY-004
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: ba616ee3a6e6a513aa9f3bfbf684f22df826b442
+INFORMATION_CLASS: CLAIM
+CONTENT: Codex packaged the retained lantern PNGs with a bounded pixel comparison and a replay verifier.
+SOURCE: Repository owner's console log and attached PNGs, with local remeasurement of the PNGs.
+VERIFICATION_STATUS: CAPTURED_PNG_MEASUREMENTS_REPRODUCED
+UNCERTAINTY: Source state identifies the indexed repository snapshot. Repository inspection was limited to relevant documentation, instructions, and package configuration. Fresh generation and emitter identity were outside the recheck.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Implementation assistant for evidence packaging and verification.
+ARTIFACT_REF: docs/evidence/lantern-masked-edit/
+EVIDENCE_REF: docs/evidence/lantern-masked-edit/evidence.json
