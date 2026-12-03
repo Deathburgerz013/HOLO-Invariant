@@ -60,7 +60,7 @@ This spine contains only Mathematics invariants — foundational structures and 
 |   - Mathematical Logic & Category Theory: Higher abstractions, Functors, Natural transformations (meta-structures) |
 |===========================================|
 
-Append-only updates go here. Next: expand individual sections with deeper invariants or cross-references to Physics_Spine as needed.
+Append-only updates go here. Next: expand individual sections with deeper invariants or cross-references to Physics_Spine as needed. See the [Mathematics Catalog](Mathematics_Catalog.md) for named results under one reading key.
 
 ### Recursive Invariant Preservation (HOLO Update 2026-07-07)
 
