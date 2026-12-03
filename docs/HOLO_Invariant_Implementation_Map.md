@@ -5338,3 +5338,16 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH CLOCK AND WATER BACKGROUNDS                          |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_ui.py                         |
+| | FOCUSED_TEST: tests/test_envpath_ui.py                         |
+| | Local time appears in the sidebar and in the Clock scene.     |
+| | Canvas scenes respond to the pointer. Water adds ripples.     |
+| | Reduced motion stops pointer effects and shows a static sea.  |
+| | The clock display remains readable under reduced motion.      |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

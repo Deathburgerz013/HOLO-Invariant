@@ -14,6 +14,16 @@ No new runtime packages are required. The selected chain defaults to the
 existing `holo_memory.jsonl`; an absent chain stays absent and displays zero
 records. EnvPath never seeds, repairs, appends, or overwrites that file.
 
+## Clock and interactive backgrounds
+
+The sidebar shows the browser's local time. Open **Options → Background** and
+choose **Clock** for a live analog clock or **Water** for animated waves.
+Moving the pointer shifts the canvas backgrounds gently. Water also creates
+ripples near the pointer. **Hide UI** gives the background the whole window.
+
+With reduced motion enabled, pointer movement and water animation pause.
+The analog clock updates by the minute and the sidebar still shows seconds.
+
 ## Chat
 
 Chat needs an already-running local Ollama service and a tool-capable model.

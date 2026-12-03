@@ -6,6 +6,7 @@ Ollama model, or retained evidence file is needed.
 from __future__ import annotations
 
 import contextlib
+from datetime import datetime, timezone
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -298,8 +299,9 @@ def test_rgb_cycles_background_with_workspace_hidden(page):
     assert page.locator('#appearance-effect').input_value() == 'rgb'
 
 
-@pytest.mark.parametrize('scene', ['stars', 'black-hole', 'electric', 'matrix'])
+@pytest.mark.parametrize('scene', ['stars', 'black-hole', 'electric', 'matrix', 'clock', 'water'])
 def test_background_scene_persists_and_renders_with_reduced_motion(page, scene):
+    page.clock.set_fixed_time(datetime(2026, 1, 1, 15, 20, tzinfo=timezone.utc))
     open_options(page)
     page.locator('#appearance-background').select_option(scene)
     page.reload()
@@ -310,6 +312,42 @@ def test_background_scene_persists_and_renders_with_reduced_motion(page, scene):
     page.locator('#workspace-hide').click()
     assert canvas.is_visible()
     assert canvas.evaluate('canvas => canvas.toDataURL()') == pixels
+
+
+def test_local_time_display_updates_in_reduced_motion(page):
+    clock = page.locator('#envpath-time')
+    assert clock.is_visible()
+    page.clock.set_fixed_time(datetime(2026, 1, 1, 15, 20, tzinfo=timezone.utc))
+    page.wait_for_function("() => document.getElementById('envpath-time').dateTime === '2026-01-01T15:20:00.000Z'")
+    open_options(page)
+    page.locator('#appearance-background').select_option('clock')
+    canvas = page.locator('#workspace-scene')
+    frame = canvas.evaluate('el => el.toDataURL()')
+    first = clock.inner_text()
+    page.clock.set_fixed_time(datetime(2026, 1, 1, 15, 20, 1, tzinfo=timezone.utc))
+    page.wait_for_function("() => document.getElementById('envpath-time').dateTime === '2026-01-01T15:20:01.000Z'")
+    assert clock.inner_text() != first
+    assert canvas.evaluate('el => el.toDataURL()') == frame
+    page.clock.set_fixed_time(datetime(2026, 1, 1, 15, 21, tzinfo=timezone.utc))
+    page.wait_for_function("() => document.getElementById('envpath-time').dateTime === '2026-01-01T15:21:00.000Z'")
+    assert canvas.evaluate('el => el.toDataURL()') != frame
+
+
+def test_water_responds_to_pointer_and_respects_reduced_motion(page):
+    page.emulate_media(reduced_motion='no-preference')
+    open_options(page)
+    page.locator('#appearance-background').select_option('water')
+    page.locator('#appearance-close').click()
+    canvas = page.locator('#workspace-scene')
+    page.mouse.move(760, 370)
+    page.wait_for_function("() => document.getElementById('workspace-scene').style.transform.includes('translate')")
+    assert page.evaluate('() => waterRipples.length > 0')
+    assert canvas.evaluate("el => getComputedStyle(el).pointerEvents") == 'none'
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_function("() => document.getElementById('workspace-scene').style.transform === '' && waterRipples.length === 0")
+    frame = canvas.evaluate('el => el.toDataURL()')
+    page.mouse.move(160, 300)
+    assert canvas.evaluate('el => el.toDataURL()') == frame
 
 
 def test_black_hole_disk_uses_accent_color(page):

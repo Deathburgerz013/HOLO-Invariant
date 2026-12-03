@@ -109,3 +109,21 @@ MODEL_ID: GPT-6
 ROLE: Implementation assistant for evidence packaging and verification.
 ARTIFACT_REF: docs/evidence/lantern-masked-edit/
 EVIDENCE_REF: docs/evidence/lantern-masked-edit/evidence.json
+
+### ENTRY-005
+
+ENTRY_ID: ENTRY-005
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 45f8443229e1de55f019229692746a66b4eb52c7
+INFORMATION_CLASS: CLAIM
+CONTENT: Added the EnvPath local time display, Clock and Water backgrounds, and pointer interaction for canvas scenes.
+SOURCE: Current development conversation and working-tree diff.
+VERIFICATION_STATUS: LOCAL_BROWSER_TESTS_PASSED
+UNCERTAINTY: Browser checks used headless Chromium on Linux. Windows operation and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for EnvPath appearance and browser checks.
+ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: 36 EnvPath browser tests passed. Implementation map rail validation reported zero violations.
