@@ -28,3 +28,17 @@ Add new rows under the existing section names. When a result has several forms, 
 | Discrete mathematics and computation | Pigeonhole principle | A finite set \(A\) with more elements than a finite set \(B\) | \(f\colon A\to B\) is a function | \(f\) maps at least two distinct elements of \(A\) to the same element of \(B\). | An injection would assign a distinct target to every element of \(A\), requiring at least as many elements in \(B\). |
 | Category theory | Composition of functors | Functors \(F\colon\mathcal A\to\mathcal B\) and \(G\colon\mathcal B\to\mathcal C\) | \(F,G\) map objects and arrows, \(\circ\) composes maps or arrows as appropriate | \(G\circ F\colon\mathcal A\to\mathcal C\) is a functor. | Its object and arrow maps are the corresponding composites. Each factor preserves identities and composition, so the composite does too. |
 | Category theory | Uniqueness of a terminal object up to unique isomorphism | Terminal objects \(T,U\) in the same category | An object is terminal if each object has exactly one arrow into it | There is a unique isomorphism \(T\to U\). | The unique arrows \(T\to U\) and \(U\to T\) compose to the identities because the identities are the unique endomorphisms of terminal objects. |
+
+## Executable checks
+
+### De Morgan's laws
+
+From the repository root, run `python -m holosim.math_test_engine de-morgan`.
+The check compares both identities on every ordered pair of subsets of
+`{0, 1}`. The JSON report includes the universe, case counts, and the first
+counterexample for any failing identity. The proof basis is in the catalog
+row above. A bounded match covers this universe and the evaluated expressions.
+
+Add `--demonstrate-counterexample` to replace the intersection on the right
+side of the first identity with a union. The check reports a concrete mismatch
+and exits with status `1`. The ordinary check exits with status `0`.

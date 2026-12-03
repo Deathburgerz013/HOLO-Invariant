@@ -5351,3 +5351,15 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | MATHEMATICS CATALOG FINITE CHECK                              |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/math_test_engine.py                    |
+| | FOCUSED_TEST: tests/test_math_test_engine.py                   |
+| | De Morgan's laws are checked on all 16 ordered subset pairs. |
+| | A deliberate variant reports the first mismatch.             |
+| | The universe is {0, 1}. The check is bounded to that scope.   |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
