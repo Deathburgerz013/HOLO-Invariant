@@ -94,6 +94,7 @@ body.background-view {overflow:hidden}
 }
 #workspace-scene{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;background:#020309}
 #workspace-scene[hidden]{display:none}
+#envpath-time{align-self:flex-start;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 :root[data-background]:not([data-background="default"]) body::before{visibility:hidden;animation:none}
 :root[data-background]:not([data-background="default"]) body{background-image:none}
 :root[data-background]:not([data-background="default"]) #holo-fractal-field{display:none}
@@ -170,7 +171,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 </style></head><body><canvas id="workspace-scene" aria-hidden="true" hidden></canvas><canvas id="holo-fractal-field" aria-hidden="true"></canvas>
 <button id="workspace-reveal" type="button" aria-label="Show workspace" hidden>Show UI</button>
 <header id="envpath-sidebar">
-<div class="brand">Env<span>Path</span></div><span class="local">LOCAL · HOLO CONNECTED</span>
+<div class="brand">Env<span>Path</span></div><span class="local">LOCAL · HOLO CONNECTED</span><time id="envpath-time" title="Local time"></time>
 <nav aria-label="EnvPath sections"><button id="home-open" type="button" aria-current="page" aria-controls="workspace-home">Home</button>
 <button id="projects-open" type="button" aria-controls="projects-panel" aria-expanded="false">Projects</button>
 <a id="book-open" hidden target="_blank" rel="noopener noreferrer">Continuity Book ↗</a>
@@ -191,7 +192,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <button id="workspace-reset" type="button">Reset layout</button>
 </section>
 <h3>Appearance</h3>
-<label for="appearance-theme">Theme<select id="appearance-theme"><option value="space">Black space</option><option value="light">Original light</option></select></label><label for="appearance-background">Background<select id="appearance-background"><option value="default">Theme default</option><option value="stars">Starfield</option><option value="black-hole">Black hole</option><option value="electric">Electric</option><option value="matrix">Matrix-style rain</option><option value="binary-matrix">Binary Matrix</option></select></label><label for="appearance-accent">Accent color<input id="appearance-accent" type="color" value="#b8c7d5"></label><label for="appearance-effect">Color motion<select id="appearance-effect"><option value="off">Off (static color)</option><option value="rgb">RGB cycle</option><option value="kaleidoscope">Kaleidoscope</option><option value="fractal">Fractal</option><option value="fractal-kaleidoscope">Fractal kaleidoscope</option></select></label><label for="appearance-brightness">Fractal brightness<input id="appearance-brightness" type="range" min="1" max="10" step="1" value="4"></label><label for="appearance-complexity">Fractal complexity<input id="appearance-complexity" type="range" min="1" max="10" step="1" value="4"></label><label for="appearance-speed">Motion speed<input id="appearance-speed" type="range" min="1" max="10" step="1" value="4"></label><p class="small motion-hint">Animation stays behind controls. Reduced-motion settings are respected.</p><p class="small">Preferences stay in this browser. No changes to retained evidence.</p><div class="appearance-actions"><button id="appearance-reset" type="button">Reset</button><button id="appearance-close" type="button">Close</button></div></aside>
+<label for="appearance-theme">Theme<select id="appearance-theme"><option value="space">Black space</option><option value="light">Original light</option></select></label><label for="appearance-background">Background<select id="appearance-background"><option value="default">Theme default</option><option value="stars">Starfield</option><option value="black-hole">Black hole</option><option value="electric">Electric</option><option value="matrix">Matrix-style rain</option><option value="binary-matrix">Binary Matrix</option><option value="clock">Clock</option><option value="water">Water</option></select></label><label for="appearance-accent">Accent color<input id="appearance-accent" type="color" value="#b8c7d5"></label><label for="appearance-effect">Color motion<select id="appearance-effect"><option value="off">Off (static color)</option><option value="rgb">RGB cycle</option><option value="kaleidoscope">Kaleidoscope</option><option value="fractal">Fractal</option><option value="fractal-kaleidoscope">Fractal kaleidoscope</option></select></label><label for="appearance-brightness">Fractal brightness<input id="appearance-brightness" type="range" min="1" max="10" step="1" value="4"></label><label for="appearance-complexity">Fractal complexity<input id="appearance-complexity" type="range" min="1" max="10" step="1" value="4"></label><label for="appearance-speed">Motion speed<input id="appearance-speed" type="range" min="1" max="10" step="1" value="4"></label><p class="small motion-hint">Animation stays behind controls. Reduced-motion settings are respected.</p><p class="small">Preferences stay in this browser. No changes to retained evidence.</p><div class="appearance-actions"><button id="appearance-reset" type="button">Reset</button><button id="appearance-close" type="button">Close</button></div></aside>
 
 <section class="intro"><div><h1>A place to continue.</h1><p class="sub">Find what was retained. Explore what comes next.</p></div><div id="status" role="status">Checking selected evidence…</div></section>
 <div id="notice" role="alert"></div>
@@ -304,7 +305,7 @@ try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type
 // Appearance preferences are local presentation state, never retained HOLO evidence.
 const appearanceKey='envpath.appearance.v1';
 const appearanceDefaults={theme:'space',accent:'#b8c7d5',effect:'off',speed:4,brightness:4,complexity:4,background:'default'};
-const backgroundScenes=['default','stars','black-hole','electric','matrix','binary-matrix'];
+const backgroundScenes=['default','stars','black-hole','electric','matrix','binary-matrix','clock','water'];
 const motionEffects=['off','rgb','kaleidoscope','fractal','fractal-kaleidoscope'];
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 let appearance={...appearanceDefaults},motionFrame=0,lastMotionFrame=0,fractalFrame=0,lastFractalFrame=0;
@@ -313,6 +314,36 @@ function readAppearance(){try{const p=JSON.parse(localStorage.getItem(appearance
 function setAccent(value){document.documentElement.style.setProperty('--green',value);document.documentElement.style.setProperty('--accent',value)}
 const sceneCanvas = $('workspace-scene');
 const sceneContext = sceneCanvas.getContext('2d');
+const scenePointer = {x: 0, y: 0, offsetX: 0, offsetY: 0};
+const waterRipples = [];
+let lastRippleAt = -Infinity;
+
+function centerScenePointer() {
+  scenePointer.x = scenePointer.y = 0;
+}
+function clearSceneInteraction() {
+  centerScenePointer();
+  scenePointer.offsetX = scenePointer.offsetY = 0;
+  sceneCanvas.style.transform = '';
+  waterRipples.length = 0;
+  lastRippleAt = -Infinity;
+}
+window.addEventListener('pointermove', event => {
+  if (reducedMotion.matches || document.hidden || appearance.background === 'default' || event.pointerType === 'touch') return;
+  const x = Math.max(0, Math.min(1, event.clientX / window.innerWidth));
+  const y = Math.max(0, Math.min(1, event.clientY / window.innerHeight));
+  scenePointer.x = (x - .5) * Math.min(24, window.innerWidth * .036);
+  scenePointer.y = (y - .5) * Math.min(18, window.innerHeight * .036);
+  if (appearance.background !== 'water') return;
+  const now = performance.now();
+  if (now - lastRippleAt >= 180) {
+    if (waterRipples.length === 6) waterRipples.shift();
+    waterRipples.push({x, y, time: now});
+    lastRippleAt = now;
+  }
+}, {passive: true});
+document.documentElement.addEventListener('pointerleave', centerScenePointer);
+window.addEventListener('blur', centerScenePointer);
 const sceneGlyphs = '01電星光影界空';
 const sceneStars = Array.from({length: 360}, (_, index) => {
   const sample = offset => {
@@ -440,6 +471,128 @@ function drawMatrix(ctx, width, height, time, hue, binary) {
 const continuityBytes = Array.from(new TextEncoder().encode('Holo/Sim Continuity Engine'),
   byte => byte.toString(2).padStart(8, '0'));
 
+const localTime = $('envpath-time');
+const timeFormat = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit', second: '2-digit'});
+let clockTimer = 0;
+let displayedMinute = -1;
+
+function updateLocalClock() {
+  clearTimeout(clockTimer);
+  if (document.hidden) return;
+  const now = new Date();
+  localTime.dateTime = now.toISOString();
+  localTime.textContent = timeFormat.format(now);
+  const minute = Math.floor(now.getTime() / 60000);
+  if (minute !== displayedMinute && reducedMotion.matches && appearance.background === 'clock') {
+    drawScene(0, appearance.accent);
+  }
+  displayedMinute = minute;
+  clockTimer = setTimeout(updateLocalClock, 1000 - now.getMilliseconds());
+}
+
+function drawClock(ctx, width, height, accent) {
+  const cx = width / 2, cy = height / 2;
+  const radius = Math.min(width, height) * .38;
+  const glow = ctx.createRadialGradient(cx, cy, radius * .08, cx, cy, Math.max(width, height) * .63);
+  glow.addColorStop(0, '#252235');
+  glow.addColorStop(.52, '#0e1222');
+  glow.addColorStop(1, '#03050c');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = accent;
+  for (const ring of [1, .955, .78]) {
+    ctx.globalAlpha = ring === 1 ? .72 : .24;
+    ctx.lineWidth = ring === 1 ? 1.6 : 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * ring, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.font = Math.max(8, radius * .12) + 'px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let mark = 0; mark < 60; mark++) {
+    const angle = mark * Math.PI / 30 - Math.PI / 2;
+    const x = Math.cos(angle), y = Math.sin(angle);
+    const hour = mark % 5 === 0;
+    ctx.globalAlpha = hour ? .9 : .32;
+    ctx.lineWidth = hour ? 2 : 1;
+    ctx.beginPath();
+    ctx.moveTo(x * radius * .92, y * radius * .92);
+    ctx.lineTo(x * radius * (hour ? .84 : .89), y * radius * (hour ? .84 : .89));
+    ctx.stroke();
+    if (hour) {
+      ctx.fillStyle = '#e9e3f4';
+      ctx.fillText(String(mark / 5 || 12), x * radius * .67, y * radius * .67);
+    }
+  }
+  const now = new Date();
+  const second = now.getSeconds() + now.getMilliseconds() / 1000;
+  const minute = now.getMinutes() + (reducedMotion.matches ? 0 : second / 60);
+  const hand = (turn, length, color, thickness) => {
+    const angle = turn * Math.PI * 2 - Math.PI / 2;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, radius * thickness);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(angle) * radius * length, Math.sin(angle) * radius * length);
+    ctx.stroke();
+  };
+  ctx.globalAlpha = 1;
+  hand((now.getHours() % 12 + minute / 60) / 12, .46, '#f2d9b9', .034);
+  hand(minute / 60, .65, '#e9e3f4', .022);
+  if (!reducedMotion.matches) hand(second / 60, .8, accent, .009);
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(0, 0, Math.max(2, radius * .032), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawWater(ctx, width, height, seconds, time) {
+  const surface = ctx.createLinearGradient(0, 0, 0, height);
+  surface.addColorStop(0, '#030c1b');
+  surface.addColorStop(.45, '#0b3040');
+  surface.addColorStop(1, '#031019');
+  ctx.fillStyle = surface;
+  ctx.fillRect(0, 0, width, height);
+  ctx.save();
+  for (let band = 0; band < 40; band++) {
+    const depth = band / 39;
+    const baseline = height * (.17 + .9 * depth ** 1.6);
+    const amplitude = 1.5 + depth * 9;
+    ctx.strokeStyle = band % 5 === 0 ? '#8be4df' : '#397b8d';
+    ctx.globalAlpha = .12 + .15 * depth;
+    ctx.lineWidth = .65 + depth;
+    ctx.beginPath();
+    for (let point = 0; point <= 48; point++) {
+      const x = point / 48 * width;
+      const y = baseline + amplitude * (Math.sin(point * .24 + band * .59 + seconds) +
+        .36 * Math.sin(point * .51 - band * .48 - seconds * 1.3));
+      if (point === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  while (waterRipples.length && time - waterRipples[0].time > 1800) waterRipples.shift();
+  ctx.strokeStyle = '#b3fbf6';
+  ctx.lineWidth = 1.1;
+  for (const ripple of waterRipples) {
+    const age = Math.max(0, (time - ripple.time) / 1800);
+    const spread = (age * .22 + .012) * Math.min(width, height);
+    for (let ring = 0; ring < 3; ring++) {
+      ctx.globalAlpha = (1 - age) * (.42 - ring * .11);
+      ctx.beginPath();
+      ctx.ellipse(ripple.x * width, ripple.y * height, spread * (1 + .22 * ring),
+        spread * (.42 + .09 * ring), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function drawScene(time, accent, hue = null) {
   if (!sceneContext || appearance.background === 'default') return;
   const scale = Math.min(1, 820 / window.innerWidth, 500 / window.innerHeight);
@@ -450,7 +603,9 @@ function drawScene(time, accent, hue = null) {
     sceneCanvas.height = height;
   }
   const seconds = time * (.35 + appearance.speed * .16) / 1000;
-  if (appearance.background === 'electric') drawElectric(sceneContext, width, height, seconds, accent);
+  if (appearance.background === 'clock') drawClock(sceneContext, width, height, accent);
+  else if (appearance.background === 'water') drawWater(sceneContext, width, height, seconds, time);
+  else if (appearance.background === 'electric') drawElectric(sceneContext, width, height, seconds, accent);
   else if (appearance.background === 'matrix' || appearance.background === 'binary-matrix') {
     drawMatrix(sceneContext, width, height, seconds, hue, appearance.background === 'binary-matrix');
   }
@@ -467,6 +622,15 @@ function animateAppearance(time) {
     const hue = (time % period) / period * 360;
     const accent = cycle ? 'hsl(' + hue.toFixed(1) + ' 95% 72%)' : appearance.accent;
     if (cycle) setAccent(accent);
+    if (appearance.background !== 'default') {
+      scenePointer.offsetX += (scenePointer.x - scenePointer.offsetX) * .25;
+      scenePointer.offsetY += (scenePointer.y - scenePointer.offsetY) * .25;
+      const x = scenePointer.offsetX, y = scenePointer.offsetY;
+      const transform = Math.abs(x) + Math.abs(y) < .1
+        ? ''
+        : 'translate(' + x.toFixed(2) + 'px, ' + y.toFixed(2) + 'px) scale(1.045)';
+      if (sceneCanvas.style.transform !== transform) sceneCanvas.style.transform = transform;
+    }
     drawScene(time, accent, appearance.effect === 'rgb' ? hue : null);
     lastMotionFrame = time;
   }
@@ -526,6 +690,7 @@ function syncMotion(){
   const canAnimate=!reducedMotion.matches&&!document.hidden;
   const active=canAnimate&&appearance.effect!=='off';
   const hasScene=appearance.background!=='default';
+  if(!canAnimate||!hasScene)clearSceneInteraction();
   document.documentElement.dataset.background=appearance.background;
   sceneCanvas.hidden=!hasScene;
   document.documentElement.dataset.effect=active?appearance.effect:'off';
@@ -539,6 +704,7 @@ function syncMotion(){
   if(!hasScene&&active&&['fractal','fractal-kaleidoscope'].includes(appearance.effect)&&appearance.theme==='space'&&!document.hidden&&fractalContext)fractalFrame=requestAnimationFrame(animateFractal);
 }
 function applyAppearance(p){
+  if(appearance.background!==p.background)clearSceneInteraction();
   appearance={...p};
   document.documentElement.dataset.theme=p.theme;
   $('appearance-theme').value=p.theme;
@@ -567,7 +733,10 @@ $('appearance-speed').oninput=()=>updateAppearance({speed:Number($('appearance-s
 $('appearance-brightness').oninput=()=>updateAppearance({brightness:Number($('appearance-brightness').value)});
 $('appearance-complexity').oninput=()=>updateAppearance({complexity:Number($('appearance-complexity').value)});
 $('appearance-background').onchange=()=>updateAppearance({background:$('appearance-background').value});
-document.addEventListener('visibilitychange',syncMotion);
+document.addEventListener('visibilitychange', () => {
+  syncMotion();
+  updateLocalClock();
+});
 window.addEventListener('resize', () => {
   if (!document.hidden && reducedMotion.matches) drawScene(0, appearance.accent);
 });
@@ -1149,5 +1318,6 @@ projectsForm.onsubmit = async event => {
 };
 
 applyAppearance(readAppearance());
+updateLocalClock();
 status();
 </script></body></html>'''
