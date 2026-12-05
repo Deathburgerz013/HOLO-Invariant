@@ -803,6 +803,19 @@ class HoloChain:
             self.load_and_verify()
         )
 
+    def recall_current_claim(self, target_idx: int) -> Optional[Dict]:
+        """Return a claim only when its latest current revalidation is HELD.
+
+        The claim index binds revalidation to both the effective content and its
+        correction occurrence. A result describes the observed chain snapshot.
+        """
+        if type(target_idx) is not int or target_idx < 1:
+            raise ValueError("target_idx must be a positive integer")
+        for claim in self.get_claim_index():
+            if claim["idx"] == target_idx and claim["status"] == "HELD":
+                return claim
+        return None
+
     # === Relevance & Maintenance Methods ===
     def needs_review(self, days_old: int = 90, min_access: int = 1) -> List[Dict]:
         """Flag low-need entries for human review (basic relevance tracking)."""

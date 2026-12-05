@@ -26,7 +26,8 @@ jobs:
 
       - name: Reproduce continuity benchmark
         run: |
-          python -m holosim.holo_cli benchmark continuity             --condition benchmarks/examples/passing-condition.json             > benchmark-result.json
+          python -m holosim.chain_continuity_fixture > benchmark-condition.json
+          python -m holosim.holo_cli benchmark continuity --condition benchmark-condition.json > benchmark-result.json
           diff -u             benchmarks/results/holo-reference.result.json             benchmark-result.json
 
       - name: Upload reproduced evidence
@@ -34,5 +35,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: continuity-benchmark-result
-          path: benchmark-result.json
+          path: |
+            benchmark-condition.json
+            benchmark-result.json
           if-no-files-found: error
