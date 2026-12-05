@@ -199,3 +199,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for claim recall and benchmark integration.
 ARTIFACT_REF: holosim/core.py; holosim/chain_continuity_fixture.py; .github/workflows/benchmark.yml
 EVIDENCE_REF: Proposed diff, focused tests, and reproduced public benchmark result.
+
+### ENTRY-010
+
+ENTRY_ID: ENTRY-010
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 238db20
+INFORMATION_CLASS: CLAIM
+CONTENT: Restored the original scorer fixture test and its collection ID alongside the new chain-generated benchmark test.
+SOURCE: Operator-supplied CI collection gate failure and comparison against the baseline test source.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: GitHub CI for the correction is pending.
+CORRECTS_ENTRY: ENTRY-009
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for test collection continuity.
+ARTIFACT_REF: tests/test_continuity_benchmark_ci.py
+EVIDENCE_REF: CI reported the original test ID missing after it was renamed.

@@ -15,6 +15,12 @@ FIXTURE_PATH = (
     / "benchmarks"
     / "continuity-v1.fixture.json"
 )
+CONDITION_PATH = (
+    ROOT
+    / "benchmarks"
+    / "examples"
+    / "passing-condition.json"
+)
 RESULT_PATH = (
     ROOT
     / "benchmarks"
@@ -33,6 +39,21 @@ def load_json(path: Path):
     return json.loads(
         path.read_text(encoding="utf-8")
     )
+
+
+def test_committed_reference_result_matches_current_scorer():
+    assert RESULT_PATH.is_file()
+
+    fixture = load_public_continuity_fixture(
+        FIXTURE_PATH
+    )
+    condition = load_json(CONDITION_PATH)
+    expected = score_public_continuity_condition(
+        fixture=fixture,
+        condition=condition,
+    )
+
+    assert load_json(RESULT_PATH) == expected
 
 
 def test_committed_reference_result_matches_chain_generated_condition():
