@@ -94,6 +94,11 @@ def reconstruct_signed_continuation(
         "working_state": packet["reconstructed_state"],
     }
 
+    if "pending_verification" in handoff:
+        expected_fields["pending_verification"] = handoff["pending_verification"]
+    elif "pending_verification" in resumed:
+        return rejected("REJECTED_RECONSTRUCTION_BINDING")
+
     if any(
         type(resumed.get(field)) is not type(expected)
         or resumed.get(field) != expected
@@ -116,6 +121,8 @@ def reconstruct_signed_continuation(
         "next_action": resumed["next_action"],
         "restart_cost": resumed["restart_cost"],
         "working_state": resumed["working_state"],
+        **({"pending_verification": resumed["pending_verification"]}
+           if "pending_verification" in expected_fields else {}),
         "truth_claimed": False,
         "accepted": False,
         "write_authority": "NONE",
