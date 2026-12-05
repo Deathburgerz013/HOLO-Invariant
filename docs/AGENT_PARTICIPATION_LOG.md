@@ -163,3 +163,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for the catalog check and its tests.
 ARTIFACT_REF: holosim/math_test_engine.py; tests/test_math_test_engine.py; docs/Mathematics_Catalog.md
 EVIDENCE_REF: Proposed working-tree diff and focused tests.
+
+### ENTRY-008
+
+ENTRY_ID: ENTRY-008
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: f772d1d5af88e8b67e13a27289fe3a6fc45bba11
+INFORMATION_CLASS: CLAIM
+CONTENT: Prepared versioned operator handoffs carrying work reported done and still pending verification.
+SOURCE: Development conversation, tracked-path inventory, and operator resume and signed reconstruction code.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Focused scope is handoff preservation. Actual artifact checking and promotion are outside this change. Independent review and Windows validation are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for handoff and reconstruction compatibility.
+ARTIFACT_REF: holosim/operator_resume_handoff.py; holosim/signed_continuation_reconstruction.py
+EVIDENCE_REF: Proposed working-tree diff and focused tests.

@@ -48,8 +48,18 @@ def _bundle():
     )
 
 
-def _handoff():
-    return build_operator_resume_handoff(
+def pending_item():
+    return {
+        "item_id": "route-tests",
+        "reported_done": "Updated orders route tests",
+        "artifact_ref": "tests/test_orders.py",
+        "artifact_sha256": "a" * 64,
+        "required_check": "Verify the test artifact digest and run the route tests.",
+    }
+
+
+def _handoff(**overrides):
+    arguments = dict(
         handoff_id="handoff-1", portable_bundle=_bundle(),
         objective="Make continuation visibly easier for Canyon.",
         completed=["Portable re-entry merged", "1150 tests passed"],
@@ -58,6 +68,8 @@ def _handoff():
         next_action="Give this handoff to a fresh instance and record repeated questions.",
         baseline_restart_steps=5,
     )
+    arguments.update(overrides)
+    return build_operator_resume_handoff(**arguments)
 
 
 def test_handoff_is_zero_authority_and_cost_is_only_a_claim():
@@ -131,3 +143,35 @@ def test_resume_cli_reads_v049_handoff():
     assert result["accepted"] is False
     assert result["write_authority"] == "NONE"
     assert result["execution_authority"] == "NONE"
+
+
+def test_pending_verification_survives_resume_in_fresh_process(tmp_path):
+    item = pending_item()
+    handoff = _handoff(pending_verification=[item])
+    path = tmp_path / "handoff.json"
+    path.write_text(json.dumps(handoff), encoding="utf-8")
+    resumed = subprocess.run(
+        [sys.executable, "-m", "holosim.holo_cli", "resume", str(path)],
+        capture_output=True, text=True, check=True,
+    )
+    result = json.loads(resumed.stdout)
+    assert handoff["version"] == 2
+    assert result["pending_verification"] == [item]
+    assert item["reported_done"] not in result["completed"]
+    assert result["accepted"] is False
+    assert result["write_authority"] == result["execution_authority"] == "NONE"
+
+
+def test_pending_verification_is_bound_to_handoff_hash():
+    handoff = _handoff(pending_verification=[pending_item()])
+    handoff["pending_verification"][0]["artifact_sha256"] = "b" * 64
+    with pytest.raises(OperatorResumeHandoffError, match="verified evidence"):
+        validate_operator_resume_handoff(handoff)
+
+
+def test_pending_verification_rejects_duplicate_ids_and_completed_overlap():
+    item = pending_item()
+    with pytest.raises(OperatorResumeHandoffError, match="IDs must be unique"):
+        _handoff(pending_verification=[item, item])
+    with pytest.raises(OperatorResumeHandoffError, match="both pending and completed"):
+        _handoff(pending_verification=[item], completed=[item["reported_done"]])

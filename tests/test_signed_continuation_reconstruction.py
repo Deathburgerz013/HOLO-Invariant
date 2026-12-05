@@ -162,3 +162,40 @@ def test_successful_looking_resume_cannot_substitute_identity(evidence):
     assert result["status"] == "REJECTED_RECONSTRUCTION_BINDING"
     assert result["verified"] is False
     assert_no_authority(result)
+
+
+
+def test_signed_reconstruction_preserves_pending_work_and_rejects_its_loss(evidence):
+    from hashlib import sha256
+
+    from holosim.operator_resume_handoff import resume_operator_handoff
+    from holosim.signed_origin_checkpoint import sign_origin_checkpoint
+    from tests.test_continuation_signed_origin_binding import candidate_for, make_key
+    from tests.test_operator_resume_handoff import _handoff, pending_item
+
+    handoff = _handoff(pending_verification=[pending_item()])
+    candidate = candidate_for(handoff)
+    key, policy = make_key(evidence["policy"].parent, "pending")
+    checkpoint = sign_origin_checkpoint(
+        candidate=candidate, validator_id="idx:v1", contributor_id=None,
+        signer_identity="anchor", private_key_path=key,
+    )
+    arguments = {
+        "candidate": candidate, "checkpoint": checkpoint, "handoff": handoff,
+        "allowed_signers_path": policy,
+        "expected_policy_sha256": sha256(policy.read_bytes()).hexdigest(),
+    }
+    result = run_reconstruction(evidence, **arguments)
+    assert result["status"] == "VERIFIED_RECONSTRUCTION"
+    assert result["pending_verification"] == [pending_item()]
+    assert_no_authority(result)
+
+    incomplete = resume_operator_handoff(handoff)
+    del incomplete["pending_verification"]
+    with patch(
+        "holosim.signed_continuation_reconstruction.resume_operator_handoff",
+        return_value=incomplete,
+    ):
+        result = run_reconstruction(evidence, **arguments)
+    assert result["status"] == "REJECTED_RECONSTRUCTION_BINDING"
+    assert_no_authority(result)

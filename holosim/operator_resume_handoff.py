@@ -14,6 +14,8 @@ from holosim.portable_verified_reentry import (
 
 HANDOFF_TYPE = "operator_resume_handoff"
 HANDOFF_VERSION = 1
+PENDING_HANDOFF_VERSION = 2
+PENDING_FIELDS = {"item_id", "reported_done", "artifact_ref", "artifact_sha256", "required_check"}
 HANDOFF_FIELDS = {
     "type", "version", "handoff_id", "portable_bundle",
     "portable_bundle_hash", "objective", "completed",
@@ -44,6 +46,29 @@ def _texts(values: Sequence[str], field: str) -> list[str]:
     return checked
 
 
+def _pending_items(
+    values: Sequence[Mapping[str, Any]], completed: Sequence[str]
+) -> list[dict[str, str]]:
+    if type(values) not in {list, tuple}:
+        raise OperatorResumeHandoffError("pending_verification must be a list or tuple")
+    items = []
+    seen_ids = set()
+    for value in values:
+        if type(value) is not dict or set(value) != PENDING_FIELDS:
+            raise OperatorResumeHandoffError("pending verification item fields are invalid")
+        item = {field: _text(value[field], field) for field in sorted(PENDING_FIELDS)}
+        digest = item["artifact_sha256"]
+        if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+            raise OperatorResumeHandoffError("artifact_sha256 must be a lowercase SHA-256 digest")
+        if item["item_id"] in seen_ids:
+            raise OperatorResumeHandoffError("pending verification item IDs must be unique")
+        if item["reported_done"] in completed:
+            raise OperatorResumeHandoffError("reported work cannot be both pending and completed")
+        seen_ids.add(item["item_id"])
+        items.append(item)
+    return items
+
+
 def build_operator_resume_handoff(
     *,
     handoff_id: str,
@@ -54,6 +79,7 @@ def build_operator_resume_handoff(
     unresolved: Sequence[str],
     next_action: str,
     baseline_restart_steps: int,
+    pending_verification: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Bind concise operator instructions to verified reconstructable state."""
     if type(portable_bundle) is not dict:
@@ -66,6 +92,7 @@ def build_operator_resume_handoff(
     if type(baseline_restart_steps) is not int or baseline_restart_steps < 1:
         raise OperatorResumeHandoffError("baseline_restart_steps must be a positive integer")
 
+    completed_items = _texts(completed, "completed")
     body = {
         "type": HANDOFF_TYPE,
         "version": HANDOFF_VERSION,
@@ -73,7 +100,7 @@ def build_operator_resume_handoff(
         "portable_bundle": deepcopy(portable_bundle),
         "portable_bundle_hash": portable_bundle["bundle_hash"],
         "objective": _text(objective, "objective"),
-        "completed": _texts(completed, "completed"),
+        "completed": completed_items,
         "constraints": _texts(constraints, "constraints"),
         "unresolved": _texts(unresolved, "unresolved"),
         "next_action": _text(next_action, "next_action"),
@@ -88,6 +115,9 @@ def build_operator_resume_handoff(
         "write_authority": "NONE",
         "execution_authority": "NONE",
     }
+    if pending_verification is not None:
+        body["version"] = PENDING_HANDOFF_VERSION
+        body["pending_verification"] = _pending_items(pending_verification, completed_items)
     try:
         return {**body, "handoff_hash": stable_hash(body)}
     except CanonicalValueError as exc:
@@ -98,10 +128,17 @@ def validate_operator_resume_handoff(handoff: Mapping[str, Any]) -> bool:
     """Regenerate a handoff and require exact schema and evidence equality."""
     if type(handoff) is not dict:
         raise OperatorResumeHandoffError("handoff must be a plain dictionary")
-    if set(handoff) != HANDOFF_FIELDS:
-        raise OperatorResumeHandoffError("handoff fields do not match the versioned schema")
-    if handoff.get("type") != HANDOFF_TYPE or handoff.get("version") != HANDOFF_VERSION:
+    version = handoff.get("version")
+    if handoff.get("type") != HANDOFF_TYPE or type(version) is not int or version not in {
+        HANDOFF_VERSION, PENDING_HANDOFF_VERSION,
+    }:
         raise OperatorResumeHandoffError("handoff type or version is invalid")
+    fields = (
+        HANDOFF_FIELDS | {"pending_verification"}
+        if version == PENDING_HANDOFF_VERSION else HANDOFF_FIELDS
+    )
+    if set(handoff) != fields:
+        raise OperatorResumeHandoffError("handoff fields do not match the versioned schema")
     if (
         handoff.get("truth_claimed") is not False
         or handoff.get("accepted") is not False
@@ -127,6 +164,7 @@ def validate_operator_resume_handoff(handoff: Mapping[str, Any]) -> bool:
             unresolved=handoff["unresolved"],
             next_action=handoff["next_action"],
             baseline_restart_steps=cost["baseline_operator_steps"],
+            pending_verification=handoff.get("pending_verification"),
         )
     except OperatorResumeHandoffError:
         raise
@@ -141,7 +179,7 @@ def resume_operator_handoff(handoff: Mapping[str, Any]) -> dict[str, Any]:
     """Emit the concise operator frame and exact reconstructed working state."""
     validate_operator_resume_handoff(handoff)
     replay = consume_portable_reentry_bundle(handoff["portable_bundle"])
-    return {
+    result = {
         "status": "OPERATOR_RESUME_READY",
         "handoff_id": handoff["handoff_id"],
         "handoff_hash": handoff["handoff_hash"],
@@ -158,3 +196,6 @@ def resume_operator_handoff(handoff: Mapping[str, Any]) -> dict[str, Any]:
         "write_authority": "NONE",
         "execution_authority": "NONE",
     }
+    if "pending_verification" in handoff:
+        result["pending_verification"] = deepcopy(handoff["pending_verification"])
+    return result

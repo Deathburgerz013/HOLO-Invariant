@@ -5363,3 +5363,17 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | OPERATOR HANDOFF PENDING VERIFICATION                         |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/operator_resume_handoff.py             |
+| | TEST: tests/test_operator_resume_handoff.py                    |
+| | Version 2 carries pending reports separately from completed.  |
+| | An item records the report, artifact locator and SHA-256,    |
+| | and the required check. Signed reconstruction carries it.    |
+| | Resume relays the declared digest and check for later use.    |
+| | Running the check and promoting the report remain open.      |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
