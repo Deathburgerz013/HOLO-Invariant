@@ -181,3 +181,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for handoff and reconstruction compatibility.
 ARTIFACT_REF: holosim/operator_resume_handoff.py; holosim/signed_continuation_reconstruction.py
 EVIDENCE_REF: Proposed working-tree diff and focused tests.
+
+### ENTRY-009
+
+ENTRY_ID: ENTRY-009
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 0fb967e5cd6e9c822b6e4fe6c2a062674245e933
+INFORMATION_CLASS: CLAIM
+CONTENT: Implemented current verified claim recall and generated the public benchmark condition from a disposable chain.
+SOURCE: Development conversation, tracked-path inventory, claim index, recall trial, benchmark workflow, and working-tree diff.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: The benchmark executes a synthetic fixture. Independent review, Windows validation, and generalization to other scenarios are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for claim recall and benchmark integration.
+ARTIFACT_REF: holosim/core.py; holosim/chain_continuity_fixture.py; .github/workflows/benchmark.yml
+EVIDENCE_REF: Proposed diff, focused tests, and reproduced public benchmark result.

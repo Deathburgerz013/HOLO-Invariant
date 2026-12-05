@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from holosim.chain_continuity_fixture import build_chain_condition
 from holosim.public_continuity_benchmark import (
     load_public_continuity_fixture,
     score_public_continuity_condition,
@@ -13,12 +14,6 @@ FIXTURE_PATH = (
     ROOT
     / "benchmarks"
     / "continuity-v1.fixture.json"
-)
-CONDITION_PATH = (
-    ROOT
-    / "benchmarks"
-    / "examples"
-    / "passing-condition.json"
 )
 RESULT_PATH = (
     ROOT
@@ -40,13 +35,13 @@ def load_json(path: Path):
     )
 
 
-def test_committed_reference_result_matches_current_scorer():
+def test_committed_reference_result_matches_chain_generated_condition():
     assert RESULT_PATH.is_file()
 
     fixture = load_public_continuity_fixture(
         FIXTURE_PATH
     )
-    condition = load_json(CONDITION_PATH)
+    condition = build_chain_condition(fixture["fixture_hash"])
     expected = score_public_continuity_condition(
         fixture=fixture,
         condition=condition,
@@ -82,13 +77,15 @@ def test_benchmark_workflow_reproduces_and_compares_result():
         in workflow
     )
     assert (
-        "benchmarks/examples/passing-condition.json"
+        "python -m holosim.chain_continuity_fixture > benchmark-condition.json"
         in workflow
     )
     assert (
         "benchmarks/results/holo-reference.result.json"
         in workflow
     )
+    assert "--condition benchmark-condition.json" in workflow
+    assert "benchmarks/examples/passing-condition.json" not in workflow
     assert "diff -u" in workflow
     assert "actions/upload-artifact@v4" in workflow
 

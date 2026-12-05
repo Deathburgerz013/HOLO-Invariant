@@ -39,7 +39,10 @@ is closed so undeclared fields cannot alter the scoring contract.
 
 
 The [CI-verified reference result](benchmarks/results/holo-reference.result.json)
-is regenerated from the same committed fixture and condition on every change.
+is regenerated from the same committed fixture on every change. CI builds a
+temporary HoloChain, checks recall before and after a correction, and scores
+the generated condition. The checked-in example condition remains a format
+example for other systems.
 
 | Bounded metric | Reference result |
 |---|---:|

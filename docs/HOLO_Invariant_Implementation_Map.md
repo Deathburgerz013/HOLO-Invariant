@@ -5377,3 +5377,17 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | CHAIN-BACKED CURRENT VERIFIED RECALL                          |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/core.py                                |
+| | FIXTURE: holosim/chain_continuity_fixture.py                   |
+| | Recall requires the latest current revalidation to be HELD.  |
+| | Historical reads continue to expose preserved earlier data.  |
+| | CI scores a condition generated from a disposable chain.      |
+| | The fixture covers one synthetic correction and unavailable   |
+| | source. Recall is scoped to the observed chain snapshot.      |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
