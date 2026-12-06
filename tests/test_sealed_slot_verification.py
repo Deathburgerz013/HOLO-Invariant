@@ -1,9 +1,11 @@
 import sqlite3
+from contextlib import closing
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
 
-from holosim.slot_merkle_sqlite import SlotMerkleDB
+from holosim.slot_merkle_sqlite import SlotMerkleDB, create_slot_snapshot
 from holosim.sealed_slot_verification import verify_sealed_slot_database
 
 
@@ -33,6 +35,43 @@ def test_sealed_verification_preserves_source_directory_and_content(tmp_path):
     assert result["entries"] == 1
     assert sorted(item.name for item in tmp_path.iterdir()) == before_entries
     assert db_path.read_bytes() == before_bytes
+
+
+def test_live_wal_export_preserves_durable_bytes_and_seals_copy(tmp_path):
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+    source = source_dir / "live.db"
+    source_wal = source_dir / "live.db-wal"
+    handoff_dir = tmp_path / "handoff"
+    handoff_dir.mkdir()
+    handoff = handoff_dir / "sealed.db"
+
+    with SlotMerkleDB(source) as writer:
+        writer.conn.execute("PRAGMA wal_autocheckpoint = 0")
+        writer.append_slot("committed in live WAL", retain_content=True)
+        expected_root = writer.get_current_root()
+
+        source_files = {path.name for path in source_dir.iterdir()}
+        assert source_files == {"live.db", "live.db-wal", "live.db-shm"}
+        durable_files = (source, source_wal)
+        before = [sha256(path.read_bytes()).hexdigest() for path in durable_files]
+
+        create_slot_snapshot(source, handoff)
+
+        assert {path.name for path in source_dir.iterdir()} == source_files
+        # The existing SHM file may change as SQLite coordinates WAL access.
+        after = [sha256(path.read_bytes()).hexdigest() for path in durable_files]
+        assert after == before
+
+        with closing(sqlite3.connect(str(handoff))) as connection:
+            mode = connection.execute("PRAGMA journal_mode = DELETE").fetchone()[0]
+        assert mode == "delete"
+
+        result = verify_sealed_slot_database(handoff)
+        assert result["status"] == "PASS"
+        assert result["entries"] == 1
+        assert result["current_root"] == expected_root
+        assert {path.name for path in handoff_dir.iterdir()} == {"sealed.db"}
 
 
 def test_wal_mode_source_is_rejected_before_sqlite_open(tmp_path):

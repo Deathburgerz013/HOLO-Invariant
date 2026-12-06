@@ -253,3 +253,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for public CLI status consistency.
 ARTIFACT_REF: README.md; tests/test_readme_status.py
 EVIDENCE_REF: Windows runner returned HELD for the Water reload check. The following suite reported 2 README status failures, 4984 passed, 7 skipped, and 2 xfailed.
+
+### ENTRY-013
+
+ENTRY_ID: ENTRY-013
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 25f3b84
+INFORMATION_CLASS: CLAIM
+CONTENT: Added a regression test for durable source bytes and sealed verification after export from an open WAL writer.
+SOURCE: Operator-supplied Windows fixture output, Linux fixture probe, and the snapshot and sealed verifier implementations.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: The test compares two source observations with sidecars already present. Transient writes and sources without sidecars are outside its scope. Independent review and Windows execution of the new test are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for live WAL export regression coverage.
+ARTIFACT_REF: tests/test_sealed_slot_verification.py
+EVIDENCE_REF: Windows fixture retained the source file list and DB and WAL hashes, observed a changed SHM hash, and verified a sealed copy with the matching Merkle root.
