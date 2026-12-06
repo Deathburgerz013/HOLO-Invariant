@@ -217,3 +217,39 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for test collection continuity.
 ARTIFACT_REF: tests/test_continuity_benchmark_ci.py
 EVIDENCE_REF: CI reported the original test ID missing after it was renamed.
+
+### ENTRY-011
+
+ENTRY_ID: ENTRY-011
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 228fba37274576a53ab8d1ab475c9283ac2cfd89
+INFORMATION_CLASS: CLAIM
+CONTENT: Added one declared EnvPath application check against a pinned Git snapshot.
+SOURCE: Operator-supplied Water reload baseline and inspection of the CLI, EnvPath tests, and implementation map.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows runner validation and independent review are pending. The runner reports to stdout and does not update the live spine or handoff.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for the first application check.
+ARTIFACT_REF: holosim/application_checking.py; holosim/holo_cli.py
+EVIDENCE_REF: Proposed diff and tests/test_application_checking.py.
+
+### ENTRY-012
+
+ENTRY_ID: ENTRY-012
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 228fba37274576a53ab8d1ab475c9283ac2cfd89
+INFORMATION_CLASS: CLAIM
+CONTENT: Updated the public command inventory and regenerated README status after adding check-application.
+SOURCE: Operator-supplied Windows full-suite output and the README status generator.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows full-suite verification of this correction and independent review are pending.
+CORRECTS_ENTRY: ENTRY-011
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for public CLI status consistency.
+ARTIFACT_REF: README.md; tests/test_readme_status.py
+EVIDENCE_REF: Windows runner returned HELD for the Water reload check. The following suite reported 2 README status failures, 4984 passed, 7 skipped, and 2 xfailed.

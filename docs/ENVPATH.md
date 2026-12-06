@@ -121,3 +121,17 @@ Focused verification:
 ```powershell
 python -m pytest -q tests/test_envpath.py
 ```
+
+### Check the Water reload behavior
+
+From the repository, use the full ID of a trusted local commit with
+`holo check-application --standard envpath-water-reload --revision <commit-id>`.
+The command exports the commit to a temporary directory and runs the declared
+Playwright test with the current Python environment and installed Chrome. The
+test checks that Water stays selected after a page reload and that the canvas
+remains visible and stable under reduced motion.
+
+The JSON result names the commit and pytest test ID. Exit codes are 0 for
+`HELD` (the check passed), 1 for `FAILED` (the test failed), and 2 for
+`PENDING` (the required result could not be established). The command leaves
+the live spine and operator handoffs untouched.

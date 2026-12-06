@@ -5391,3 +5391,16 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH APPLICATION CHECK                                     |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/application_checking.py               |
+| | FOCUSED_TEST: tests/test_application_checking.py               |
+| | holo check-application runs a declared Water reload test      |
+| | from a pinned local commit using the host test environment.    |
+| | Its result reports HELD, FAILED, or PENDING for that check.    |
+| | Live spine recording and handoff integration remain open.    |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
