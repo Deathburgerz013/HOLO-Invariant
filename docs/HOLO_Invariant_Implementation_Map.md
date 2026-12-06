@@ -5404,3 +5404,16 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | LIVE WAL EXPORT TO SEALED COPY                               |
+| | STATUS: PARTIAL                                               |
+| | FOCUSED_TEST: tests/test_sealed_slot_verification.py          |
+| | With the writer open and sidecars already present, compare    |
+| | source file names and the database and WAL hashes across      |
+| | export. SHM bytes may differ. Seal only the exported copy     |
+| | and verify its entry count and Merkle root.                   |
+| | Transient writes and absent-sidecar sources remain open.     |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
