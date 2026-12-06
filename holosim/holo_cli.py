@@ -939,6 +939,15 @@ def main() -> None:
         required=True,
     )
 
+    from .application_checking import STANDARD, check_application
+
+    application_parser = subparsers.add_parser(
+        "check-application",
+        help="Run a declared check against a trusted local Git commit",
+    )
+    application_parser.add_argument("--standard", choices=[STANDARD], required=True)
+    application_parser.add_argument("--revision", required=True, help="Full Git commit ID")
+
     idx_check_parser = subparsers.add_parser(
         "idx-check",
         help=(
@@ -1252,6 +1261,11 @@ def main() -> None:
     )
 
     args = parser.parse_args()
+
+    if args.command == "check-application":
+        result = check_application(args.revision, Path.cwd())
+        print(json.dumps(result, indent=2))
+        sys.exit({"HELD": 0, "FAILED": 1, "PENDING": 2}[result["status"]])
 
     chain = HoloChain(
         file_path=args.file
