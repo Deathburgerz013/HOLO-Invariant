@@ -271,3 +271,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for live WAL export regression coverage.
 ARTIFACT_REF: tests/test_sealed_slot_verification.py
 EVIDENCE_REF: Windows fixture retained the source file list and DB and WAL hashes, observed a changed SHM hash, and verified a sealed copy with the matching Merkle root.
+
+### ENTRY-014
+
+ENTRY_ID: ENTRY-014
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 350d24f
+INFORMATION_CLASS: CLAIM
+CONTENT: Added a read-only lookup for one claim in an admitted HoloChain snapshot.
+SOURCE: Operator's Information Dispensary direction, HoloChain claim index and snapshot admission, and the tracked-path inventory.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: The result describes one observed chain snapshot. External observation, routing, Windows verification, and independent review are outside the current evidence.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for the first Information Dispensary lookup.
+ARTIFACT_REF: holosim/information_dispensary.py; tests/test_information_dispensary.py
+EVIDENCE_REF: Focused tests for correction lineage, stale revalidation, missing claims, tampering, and a single read without writes.
