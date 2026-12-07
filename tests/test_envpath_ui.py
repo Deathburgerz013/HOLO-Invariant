@@ -314,6 +314,46 @@ def test_background_scene_persists_and_renders_with_reduced_motion(page, scene):
     assert canvas.evaluate('canvas => canvas.toDataURL()') == pixels
 
 
+def test_calendar_navigation_and_holosim_branding(page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    local_leap_day = page.evaluate("() => new Date(2028, 1, 29, 12).getTime()")
+    page.clock.set_fixed_time(datetime.fromtimestamp(local_leap_day / 1000, timezone.utc))
+    calendar = page.get_by_role("region", name="Calendar")
+    navigation = page.get_by_role("navigation", name="EnvPath sections")
+    open_calendar = navigation.get_by_role("button", name="Calendar")
+    month = page.locator("#calendar-month")
+    dates = page.locator("#calendar-days time")
+    today = page.locator('#calendar-days [aria-current="date"]')
+
+    assert page.title() == "EnvPath · Holo/Sim"
+    assert page.locator("#envpath-sidebar .platform-name").inner_text() == "Holo/Sim"
+    assert not calendar.is_visible()
+    open_calendar.press("Enter")
+    assert calendar.is_visible()
+    assert not page.locator("#workspace-home").is_visible()
+    assert open_calendar.get_attribute("aria-current") == "page"
+    assert page.evaluate("() => document.activeElement.id") == "calendar-heading"
+    assert month.get_attribute("datetime") == "2028-02"
+    assert dates.count() == 29
+    assert today.get_attribute("datetime") == "2028-02-29"
+
+    calendar.get_by_role("button", name="Next month").click()
+    assert month.get_attribute("datetime") == "2028-03"
+    assert dates.count() == 31
+    assert today.count() == 0
+    calendar.get_by_role("button", name="Previous month").click()
+    assert month.get_attribute("datetime") == "2028-02"
+    calendar.get_by_role("button", name="Previous month").click()
+    assert month.get_attribute("datetime") == "2028-01"
+    calendar.get_by_role("button", name="Today").click()
+    assert today.get_attribute("datetime") == "2028-02-29"
+    assert page.evaluate("() => document.documentElement.scrollWidth === innerWidth")
+
+    navigation.get_by_role("button", name="Home").click()
+    assert not calendar.is_visible()
+    assert page.locator("#workspace-home").is_visible()
+
+
 def test_local_time_display_updates_in_reduced_motion(page):
     clock = page.locator('#envpath-time')
     assert clock.is_visible()

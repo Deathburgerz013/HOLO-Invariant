@@ -289,3 +289,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for the first Information Dispensary lookup.
 ARTIFACT_REF: holosim/information_dispensary.py; tests/test_information_dispensary.py
 EVIDENCE_REF: Focused tests for correction lineage, stale revalidation, missing claims, tampering, and a single read without writes.
+
+### ENTRY-015
+
+ENTRY_ID: ENTRY-015
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: e96dc21
+INFORMATION_CLASS: CLAIM
+CONTENT: Added a local month calendar to EnvPath and surfaced Holo/Sim branding in the workspace.
+SOURCE: Operator request, the tracked-path inventory, and EnvPath's bundled interface and browser tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows browser validation and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for the EnvPath calendar and branding.
+ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
+EVIDENCE_REF: Proposed patch and browser regression for navigation, leap day, Today, and Holo/Sim branding.

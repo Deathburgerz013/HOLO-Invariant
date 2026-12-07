@@ -2,7 +2,7 @@
 
 PAGE = r'''<!doctype html>
 <html lang="en" data-theme="space"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>EnvPath · Local workspace</title>
+<title>EnvPath · Holo/Sim</title>
 <style nonce="__TOKEN__">
 :root{--ink:#20382f;--muted:#687970;--paper:#f6f5ef;--line:#dfe4d9;--green:#285d47;--accent:#d9e8b0;--error:#a34332}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #99b864;outline-offset:3px}button{border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);padding:9px 14px}button:hover:not(:disabled){background:#edf2e6}header{background:#18372c;color:#fff;padding:18px 30px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{font-size:24px;font-weight:750;letter-spacing:-1px}.brand span{color:#cfdfab}.tag{font-size:12px;color:#c9d6cb;letter-spacing:.04em}.local{font-size:12px;border:1px solid #507160;padding:5px 10px;border-radius:20px}.intro{padding:24px 30px 20px;display:flex;justify-content:space-between;gap:24px;align-items:end}h1{font-size:30px;line-height:1.1;margin:0 0 8px;letter-spacing:-1px}p{margin:0}.sub{color:var(--muted)}#status{font-size:12px;text-align:right;max-width:380px;overflow-wrap:anywhere}.layout{display:grid;grid-template-columns:300px minmax(300px,1fr) 300px;gap:16px;padding:0 24px 24px;min-height:calc(100vh - 190px)}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}.panel-head{padding:18px 18px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}.panel-head h2{font-size:15px;margin:0}.eyebrow{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}.small{font-size:12px;color:var(--muted)}.search{padding:16px;display:flex;gap:6px}input,textarea,select{border:1px solid var(--line);background:#fafbf7;border-radius:9px;padding:10px;color:var(--ink);max-width:100%}input{width:100%;min-width:0}.search button{padding:8px}#results{padding:0 16px 16px;max-height:32vh;overflow:auto}.source{width:100%;text-align:left;margin-bottom:8px;padding:12px;background:#f8faf5;border-radius:10px}.source strong{display:block;font-size:12px}.source .preview{display:block;font-size:12px;line-height:1.55;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}#record{border-top:1px solid var(--line);padding:16px;overflow:auto;max-height:44vh}.record-title{font-size:13px;font-weight:700}.hash{font:10px/1.6 ui-monospace,monospace;overflow-wrap:anywhere;color:var(--muted)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,monospace;background:#f8faf5;border:1px solid var(--line);padding:12px;border-radius:8px}#record pre{max-height:250px;overflow:auto}.links{display:flex;flex-wrap:wrap;gap:6px}.links button{font-size:11px;padding:5px 7px}.chat{min-height:520px}#transcript{flex:1;padding:22px;overflow:auto;max-height:58vh}.welcome{max-width:430px;margin:50px auto;text-align:center}.compass{font-size:38px;color:var(--green);margin-bottom:12px}.welcome .small{margin-top:22px}.welcome h3{font-size:23px;letter-spacing:-.6px;margin:0 0 8px}.suggestions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:24px}.suggestions button{font-size:12px}.message{margin:0 0 20px;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}.message.user{background:#edf3e7;border:1px solid #dce7d3;margin-left:10%;border-radius:12px;padding:12px 15px}.message.assistant{padding:4px 0}.message .who{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:750;color:var(--muted);margin-bottom:5px}.message.error{color:var(--error);border-left:3px solid var(--error);padding:8px 12px}.composer{border-top:1px solid var(--line);padding:16px}#message{resize:vertical;width:100%;min-height:90px;max-height:180px;display:block;background:white}.compose-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px}.primary{background:var(--green);color:white;border-color:var(--green)}.primary:hover:not(:disabled){background:#1c4935}.draft-body{padding:16px;display:flex;flex-direction:column;gap:12px}label{font-size:12px;font-weight:650}label select,label textarea{display:block;width:100%;margin-top:6px}#draft-content{resize:vertical;min-height:160px}#draft-target{padding:10px;border:1px dashed #b7c9aa;border-radius:8px;font-size:12px;overflow-wrap:anywhere}#draft-preview{max-height:180px;overflow:auto;margin:0}#tools{padding:0 16px 16px;overflow:auto;max-height:30vh}details{border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0;font-size:12px}summary{cursor:pointer}details pre{max-height:170px;overflow:auto;font-size:11px}#notice{font-size:12px;color:var(--error);padding:0 30px 14px;min-height:18px}.draft-status{font-size:12px;color:var(--green)}.chat-head button{font-size:11px;padding:6px 9px}.footer{font-size:11px;color:var(--muted);padding:0 26px 16px}@media(max-width:1180px){.layout{grid-template-columns:260px minmax(300px,1fr)}.draft-panel{grid-column:1/-1}.draft-body{display:grid;grid-template-columns:1fr 1fr}.draft-body label:first-child{grid-column:1}.draft-body label:nth-child(2){grid-column:2;grid-row:1/4}#draft-content{min-height:130px}.draft-panel #tools{max-height:200px}}@media(max-width:720px){header{padding:16px 18px}.tag{display:none}.intro{padding:22px 18px;display:block}#status{text-align:left;margin-top:14px}.layout{padding:0 12px 16px;display:flex;flex-direction:column}.chat{order:0}.evidence{order:1}.draft-panel{order:2}.draft-body{display:flex}h1{font-size:26px}#transcript{max-height:55vh}.welcome{margin:28px auto}#notice{padding-left:18px}}
 
@@ -146,8 +146,19 @@ body.background-view {overflow:hidden}
 #project-file-content{max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 #project-status{font-size:13px;color:var(--muted)}
 @media(max-width:720px){#projects-panel{margin-inline:12px}.projects-grid,.projects-references{grid-template-columns:1fr}#project-list{max-height:25vh}}
-#envpath-sidebar {position:fixed;inset:0 auto 0 0;width:188px;z-index:10;display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:20px 14px;border-right:1px solid var(--line)}
-#envpath-sidebar .local {align-self:flex-start;font-size:10px}
+#envpath-sidebar {position:fixed;inset:0 auto 0 0;width:188px;z-index:10;display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:20px 14px;overflow-y:auto;border-right:1px solid var(--line)}
+#envpath-sidebar .platform-name {display:block;color:#c9d6cb;font-size:13px;letter-spacing:0}
+#calendar-panel[hidden] {display:none}
+#calendar-panel {max-width:860px;margin:0 24px 24px;padding:16px 20px}
+#calendar-toolbar {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 14px}
+#calendar-toolbar div {display:flex;gap:6px;flex-wrap:wrap}
+#calendar-heading,#calendar-month {margin:0}
+#calendar-dates {width:100%;table-layout:fixed;border-collapse:separate;border-spacing:4px;text-align:center}
+#calendar-dates th {padding:4px 0;color:var(--muted);font-size:.85rem;font-weight:600}
+#calendar-dates td {border:1px solid var(--line);border-radius:8px;background:var(--field);height:clamp(34px,8vw,64px);font-variant-numeric:tabular-nums}
+#calendar-dates td:empty {border-color:transparent;background:transparent}
+#calendar-dates td:has([aria-current="date"]) {border-color:var(--accent);background:var(--surface-hover);font-weight:700}
+#calendar-dates time {display:grid;place-content:center;height:100%}
 #envpath-sidebar nav,.sidebar-actions {display:flex;flex-direction:column;gap:6px}
 .sidebar-actions {margin-top:auto}
 #envpath-sidebar .appearance-toggle {margin:0}
@@ -165,15 +176,16 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
   body {padding-left:0}
   #envpath-sidebar {position:sticky;top:0;inset-inline:auto;width:auto;gap:8px;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line)}
   #envpath-sidebar nav,.sidebar-actions {flex-direction:row;flex-wrap:wrap}
-  #envpath-sidebar .local {display:none}
+  #calendar-panel {margin-inline:12px;padding-inline:10px}
   #appearance-panel {inset:12px 12px auto auto}
 }
 </style></head><body><canvas id="workspace-scene" aria-hidden="true" hidden></canvas><canvas id="holo-fractal-field" aria-hidden="true"></canvas>
 <button id="workspace-reveal" type="button" aria-label="Show workspace" hidden>Show UI</button>
 <header id="envpath-sidebar">
-<div class="brand">Env<span>Path</span></div><span class="local">LOCAL · HOLO CONNECTED</span><time id="envpath-time" title="Local time"></time>
+<div class="brand">Env<span>Path</span><small class="platform-name">Holo/Sim</small></div><time id="envpath-time" title="Local time"></time>
 <nav aria-label="EnvPath sections"><button id="home-open" type="button" aria-current="page" aria-controls="workspace-home">Home</button>
 <button id="projects-open" type="button" aria-controls="projects-panel" aria-expanded="false">Projects</button>
+<button id="calendar-open" type="button" aria-controls="calendar-panel" aria-expanded="false">Calendar</button>
 <a id="book-open" hidden target="_blank" rel="noopener noreferrer">Continuity Book ↗</a>
 <button id="media-open" type="button" aria-controls="media-panel" aria-expanded="false">Media</button>
 <button id="games-open" hidden type="button" aria-controls="games-panel" aria-expanded="false">Games</button>
@@ -197,6 +209,18 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <section class="intro"><div><h1>A place to continue.</h1><p class="sub">Find what was retained. Explore what comes next.</p></div><div id="status" role="status">Checking selected evidence…</div></section>
 <div id="notice" role="alert"></div>
 <main>
+<section class="panel" id="calendar-panel" aria-labelledby="calendar-heading" hidden>
+<h2 id="calendar-heading" tabindex="-1">Calendar</h2>
+<div id="calendar-toolbar">
+<h3 aria-live="polite" aria-atomic="true"><time id="calendar-month"></time></h3>
+<div>
+<button id="calendar-previous" type="button">Previous month</button>
+<button id="calendar-today" type="button">Today</button>
+<button id="calendar-next" type="button">Next month</button>
+</div>
+</div>
+<table id="calendar-dates" aria-labelledby="calendar-month"><thead><tr id="calendar-weekdays"></tr></thead><tbody id="calendar-days"></tbody></table>
+</section>
 <section id="projects-panel" aria-labelledby="projects-heading" hidden>
 <div class="projects-heading"><h2 id="projects-heading">Projects</h2><button id="projects-close" type="button">Close</button></div>
 <div class="projects-grid">
@@ -262,7 +286,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <div class="layout" id="workspace-layout">
 <section class="panel evidence" id="workspace-evidence"><div class="panel-head"><div><div class="eyebrow">Retained evidence</div><h2>Find a record</h2></div><button id="refresh" aria-label="Refresh chain status">↻</button></div>
 <form class="search" id="search-form"><input id="query" placeholder="Search retained words…" maxlength="200" aria-label="Search retained evidence" required><button type="submit">Find</button></form>
-<div id="results"><p class="small">Search the selected HOLO chain. Original records and correction links stay visible.</p></div><div id="record" hidden></div></section>
+<div id="results"><p class="small">Search the selected Holo/Sim chain. Original records and correction links stay visible.</p></div><div id="record" hidden></div></section>
 <section class="panel chat" id="workspace-chat"><div class="panel-head chat-head"><div><div class="eyebrow">Local conversation</div><h2>Workspace chat</h2></div><button id="new-chat">New chat</button></div>
 <div id="transcript" role="log" aria-label="Chat transcript"><div id="welcome" class="welcome"><div class="compass" aria-hidden="true">↗</div><h3>Start with a question.</h3><p class="sub">Ask about retained evidence, explore an idea, or prepare a note for review.</p><div class="suggestions"><button data-prompt="Find retained records about continuity and show their correction links.">Find continuity evidence</button><button data-prompt="Help me prepare a short note about an idea I want to explore.">Explore an idea</button></div><p class="small">Chat uses your local Ollama model.<br>Search and draft export work independently.</p></div></div>
 <form id="chat-form" class="composer"><textarea id="message" maxlength="4000" placeholder="What would you like to work on?" aria-label="Your message" required></textarea><div class="compose-actions"><span id="turn-status" class="small" role="status">Ready</span><div><button id="stop" type="button" disabled>Stop</button> <button id="send" type="submit" class="primary">Send ↗</button></div></div></form></section>
@@ -272,7 +296,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <div id="draft-target" hidden>Open an original record, then select “Use as target.”</div>
 <button id="prepare">Prepare draft</button><p class="small">Preparation and download do not add to retained memory. Review and persistence remain separate.</p><div id="draft-status" class="draft-status" role="status"></div><pre id="draft-preview" hidden></pre><button id="download" disabled>Download proposal JSON</button></div>
 <div class="panel-head"><h2>Tool activity</h2><span class="small">This chat</span></div><div id="tools"><p class="small">Actual tool results appear here.</p></div></section>
-</div></div></main><div class="footer">Retained evidence is historical. Chat is model output. Drafts are proposals. None grants authority.</div>
+</div></div></main><div class="footer">Holo/Sim · Retained evidence is historical. Chat is model output. Drafts are proposals. None grants authority.</div>
 <script nonce="__TOKEN__">
 'use strict';
 const $=id=>document.getElementById(id),token='__TOKEN__';let history=[],turn=null,target=null,draft=null,stopped=false;
@@ -475,6 +499,81 @@ const localTime = $('envpath-time');
 const timeFormat = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit', second: '2-digit'});
 let clockTimer = 0;
 let displayedMinute = -1;
+let displayedDate = '';
+
+const calendarPanel = $('calendar-panel');
+const calendarButton = $('calendar-open');
+const monthFormat = new Intl.DateTimeFormat(undefined, {calendar: 'gregory', month: 'long', year: 'numeric'});
+const weekdayFormat = new Intl.DateTimeFormat(undefined, {weekday: 'short'});
+let calendarMonth;
+
+function renderCalendar(now = new Date()) {
+  const year = calendarMonth.getFullYear(), month = calendarMonth.getMonth();
+  const monthLabel = $('calendar-month');
+  const monthKey = String(year).padStart(4, '0') + '-' + String(month + 1).padStart(2, '0');
+  monthLabel.dateTime = monthKey;
+  monthLabel.textContent = monthFormat.format(calendarMonth);
+
+  const firstWeekday = calendarMonth.getDay();
+  const monthEnd = new Date(calendarMonth);
+  monthEnd.setMonth(month + 1, 0);
+  const lastDay = monthEnd.getDate();
+  const rows = [];
+  for (let week = 0; week < firstWeekday + lastDay; week += 7) {
+    const row = el('tr');
+    for (let column = 0; column < 7; column++) {
+      const day = week + column - firstWeekday + 1;
+      const cell = el('td');
+      if (day >= 1 && day <= lastDay) {
+        const date = el('time', String(day));
+        date.dateTime = monthKey + '-' + String(day).padStart(2, '0');
+        if (month === now.getMonth() && year === now.getFullYear() && day === now.getDate()) {
+          date.setAttribute('aria-current', 'date');
+        }
+        cell.append(date);
+      }
+      row.append(cell);
+    }
+    rows.push(row);
+  }
+  $('calendar-days').replaceChildren(...rows);
+}
+
+function showCalendar(show) {
+  calendarPanel.hidden = !show;
+  calendarButton.setAttribute('aria-expanded', String(show));
+  if (show) {
+    if (!calendarMonth) resetCalendarMonth();
+    else renderCalendar();
+    $('calendar-heading').focus();
+  } else {
+    calendarButton.focus();
+  }
+}
+
+function resetCalendarMonth() {
+  const now = new Date();
+  calendarMonth = new Date(now);
+  calendarMonth.setHours(12, 0, 0, 0);
+  calendarMonth.setDate(1);
+  renderCalendar(now);
+}
+
+function moveCalendarMonth(offset) {
+  calendarMonth.setMonth(calendarMonth.getMonth() + offset);
+  renderCalendar();
+}
+
+// February 1, 2026 is a Sunday. Format that week in the browser locale.
+for (let day = 1; day <= 7; day++) {
+  const heading = el('th', weekdayFormat.format(new Date(2026, 1, day, 12)));
+  heading.scope = 'col';
+  $('calendar-weekdays').append(heading);
+}
+calendarButton.onclick = () => selectSection('calendar');
+$('calendar-previous').onclick = () => moveCalendarMonth(-1);
+$('calendar-today').onclick = resetCalendarMonth;
+$('calendar-next').onclick = () => moveCalendarMonth(1);
 
 function updateLocalClock() {
   clearTimeout(clockTimer);
@@ -482,6 +581,9 @@ function updateLocalClock() {
   const now = new Date();
   localTime.dateTime = now.toISOString();
   localTime.textContent = timeFormat.format(now);
+  const date = now.toDateString();
+  if (date !== displayedDate && !calendarPanel.hidden) renderCalendar(now);
+  displayedDate = date;
   const minute = Math.floor(now.getTime() / 60000);
   if (minute !== displayedMinute && reducedMotion.matches && appearance.background === 'clock') {
     drawScene(0, appearance.accent);
@@ -1219,6 +1321,7 @@ function selectSection(section) {
     ['games', gamesPanel, gamesButton, showGames],
     ['media', mediaPanel, mediaButton, showMedia],
     ['projects', projectsPanel, projectsButton, showProjects],
+    ['calendar', calendarPanel, calendarButton, showCalendar],
   ];
   for (const [name, panel, button, show] of sections) {
     if (name !== section && !panel.hidden) show(false);
