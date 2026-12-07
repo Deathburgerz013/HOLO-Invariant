@@ -5417,3 +5417,16 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | INFORMATION DISPENSARY CLAIM LOOKUP                          |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/information_dispensary.py             |
+| | FOCUSED_TEST: tests/test_information_dispensary.py            |
+| | Look up one original claim index in a verified snapshot.     |
+| | Return its effective content, recorded status, and lineage   |
+| | with the root hash of that same snapshot.                     |
+| | The result describes recorded state within that snapshot.    |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
