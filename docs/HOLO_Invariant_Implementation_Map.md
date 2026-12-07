@@ -5430,3 +5430,15 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH LOCAL CALENDAR                                        |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_ui.py                         |
+| | FOCUSED_TEST: tests/test_envpath_ui.py                         |
+| | EnvPath displays a local month calendar with month navigation |
+| | and a current date marker. Holo/Sim appears in the workspace. |
+| | The calendar reads the browser's local date.                  |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

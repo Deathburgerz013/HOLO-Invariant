@@ -1,6 +1,6 @@
 # EnvPath
 
-A local workspace for chat, retained evidence lookup, and exportable drafts.
+Holo/Sim's local workspace for chat, retained evidence lookup, and exportable drafts.
 Author: Canyon Brock Haney. Implementation: Codex.
 
 From the repository directory:
@@ -13,6 +13,12 @@ This opens `http://127.0.0.1:8766/`. Stop the server with Ctrl+C in the terminal
 No new runtime packages are required. The selected chain defaults to the
 existing `holo_memory.jsonl`; an absent chain stays absent and displays zero
 records. EnvPath never seeds, repairs, appends, or overwrites that file.
+
+## Calendar
+
+Open **Calendar** in the sidebar to see the current month in the browser's
+local time zone. Previous and Next move one month. **Today** returns to the
+current month, where the current date is highlighted.
 
 ## Clock and interactive backgrounds
 
