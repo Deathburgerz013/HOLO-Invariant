@@ -25,6 +25,13 @@ EnvPath sends the selected file contents to its local server. The conversion
 runs through `holosim.csv_converter.csv_to_json`. The browser holds the result
 until you choose to download it.
 
+To convert from Workspace chat, select the file in **Create**, choose
+**Use in chat**, and send `/convert-csv`. You can also type the command
+directly after selecting the file. It calls the same local converter and
+shows its JSON preview and download, or its error, in the transcript. The
+command, file contents, and result stay outside the Ollama conversation
+history.
+
 ## Calendar
 
 Open **Calendar** in the sidebar to see the current month in the browser's

@@ -353,8 +353,25 @@ def test_create_converts_and_downloads_csv_through_envpath(page, tmp_path):
         with page.expect_download() as downloaded:
             download.click()
         assert downloaded.value.suggested_filename == 'converted.json'
-        assert json.loads(downloaded.value.path().read_text(encoding='utf-8')) == expected
+        expected_bytes = downloaded.value.path().read_bytes()
+        assert json.loads(expected_bytes) == expected
 
+        model_requests = []
+        page.on('request', lambda request: model_requests.append(request.url)
+                if request.url.endswith('/api/chat') else None)
+        create.get_by_role('button', name='Use in chat').click()
+        assert page.get_by_role('textbox', name='Your message').input_value() == '/convert-csv'
+        page.locator('#send').click()
+        transcript = page.get_by_role('log', name='Chat transcript')
+        chat_preview = transcript.locator('pre[aria-label="JSON preview"]')
+        chat_preview.wait_for()
+        assert chat_preview.text_content() == result['json']
+        assert chat_preview.locator('b').count() == 0
+        with page.expect_download() as chat_download:
+            transcript.get_by_role('button', name='Download JSON').click()
+        assert chat_download.value.path().read_bytes() == expected_bytes
+
+        page.get_by_role('button', name='Create', exact=True).click()
         field.set_input_files({
             'name': 'invalid.csv', 'mimeType': 'text/csv',
             'buffer': b'id,id\n1,2\n',
@@ -363,6 +380,12 @@ def test_create_converts_and_downloads_csv_through_envpath(page, tmp_path):
         create.get_by_text('CSV column names must be unique.').wait_for()
         assert download.is_disabled()
         assert not preview.is_visible()
+        expected_error = create.locator('#csv-status').inner_text()
+        create.get_by_role('button', name='Use in chat').click()
+        page.locator('#send').click()
+        transcript.get_by_text(expected_error, exact=True).wait_for()
+        assert transcript.get_by_role('button', name='Download JSON').count() == 1
+        assert not model_requests
         assert not chain.exists()
     finally:
         server.shutdown()

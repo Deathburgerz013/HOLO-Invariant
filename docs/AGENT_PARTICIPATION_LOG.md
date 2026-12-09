@@ -343,3 +343,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for test collection and Windows compatibility.
 ARTIFACT_REF: tests/test_csv_converter.py
 EVIDENCE_REF: First Windows run reported 90 passed and 2 errors in 73.74s. Setup and teardown of the same oversized UTF-8 case raised ValueError while setting PYTEST_CURRENT_TEST because the expanded test ID exceeded 32767 characters. The case produced no converter assertion result.
+
+### ENTRY-018
+
+ENTRY_ID: ENTRY-018
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 41183b2
+INFORMATION_CLASS: CLAIM
+CONTENT: Connected the selected Create CSV file to an explicit EnvPath chat conversion command.
+SOURCE: Operator direction, existing Create converter and Workspace chat UI, and browser integration test.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows browser verification and independent review of this change are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for the EnvPath chat conversion action.
+ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
+EVIDENCE_REF: Real loopback browser test compares Create and chat preview, download bytes, and errors and observes no model request.
