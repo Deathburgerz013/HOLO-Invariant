@@ -25,6 +25,7 @@ import webbrowser
 
 from holosim.config import DEFAULT_CHAIN_FILE
 from holosim.continuity_topology import build_continuity_topology
+from holosim.csv_converter import CsvConversionError, csv_to_json
 from holosim.envpath_games import make_player_server
 from holosim.envpath_media import search_youtube
 from holosim.envpath_projects import ProjectConflict, ProjectError, ProjectStore
@@ -468,6 +469,8 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                     raise EnvPathError("request must be an object")
                 if self.path == "/api/status" and not data:
                     self.send_data(200, {**workspace.status(), "model": model, "endpoint": endpoint})
+                elif self.path == "/api/convert-csv" and set(data) == {"text"}:
+                    self.send_data(200, {"json": csv_to_json(data["text"]), **AUTHORITY})
                 elif self.path == "/api/projects" and not data:
                     self.send_data(200, {"projects": projects.list()})
                 elif self.path == "/api/project-read" and set(data) == {"project_id"}:
@@ -507,7 +510,7 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                     self.send_data(400, {"error": "unknown route or request fields"})
             except ProjectConflict as exc:
                 self.send_data(409, {"error": str(exc)})
-            except ProjectError as exc:
+            except (ProjectError, CsvConversionError) as exc:
                 self.send_data(400, {"error": str(exc)})
             except sqlite3.Error:
                 self.send_data(500, {"error": "Could not read or write local project storage."})

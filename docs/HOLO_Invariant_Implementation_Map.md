@@ -5442,3 +5442,15 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH CREATE CSV CONVERSION                                 |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/csv_converter.py                       |
+| | FOCUSED_TEST: tests/test_csv_converter.py                     |
+| | Create previews and downloads JSON from a selected UTF-8 CSV. |
+| | The local converter requires headers and preserves strings.   |
+| | Conversion works on bounded text through the loopback server. |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

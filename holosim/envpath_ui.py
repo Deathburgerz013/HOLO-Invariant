@@ -1,5 +1,8 @@
 """Packaged, dependency-free EnvPath interface. All source/model text uses textContent."""
 
+from holosim.csv_converter import MAX_CSV_BYTES
+
+
 PAGE = r'''<!doctype html>
 <html lang="en" data-theme="space"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EnvPath · Holo/Sim</title>
@@ -148,7 +151,13 @@ body.background-view {overflow:hidden}
 @media(max-width:720px){#projects-panel{margin-inline:12px}.projects-grid,.projects-references{grid-template-columns:1fr}#project-list{max-height:25vh}}
 #envpath-sidebar {position:fixed;inset:0 auto 0 0;width:188px;z-index:10;display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:20px 14px;overflow-y:auto;border-right:1px solid var(--line)}
 #envpath-sidebar .platform-name {display:block;color:#c9d6cb;font-size:13px;letter-spacing:0}
-#calendar-panel[hidden] {display:none}
+#calendar-panel[hidden],#create-panel[hidden] {display:none}
+#create-panel {max-width:860px;margin:0 24px 24px;padding:16px 20px;gap:10px}
+#create-panel h2,#create-panel h3,#csv-preview {margin:0}
+#csv-form {display:grid;gap:8px}
+#csv-form button {justify-self:start}
+#csv-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#csv-preview {max-height:55vh;overflow:auto}
 #calendar-panel {max-width:860px;margin:0 24px 24px;padding:16px 20px}
 #calendar-toolbar {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 14px}
 #calendar-toolbar div {display:flex;gap:6px;flex-wrap:wrap}
@@ -176,7 +185,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
   body {padding-left:0}
   #envpath-sidebar {position:sticky;top:0;inset-inline:auto;width:auto;gap:8px;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line)}
   #envpath-sidebar nav,.sidebar-actions {flex-direction:row;flex-wrap:wrap}
-  #calendar-panel {margin-inline:12px;padding-inline:10px}
+  #calendar-panel,#create-panel {margin-inline:12px;padding-inline:10px}
   #appearance-panel {inset:12px 12px auto auto}
 }
 </style></head><body><canvas id="workspace-scene" aria-hidden="true" hidden></canvas><canvas id="holo-fractal-field" aria-hidden="true"></canvas>
@@ -186,6 +195,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <nav aria-label="EnvPath sections"><button id="home-open" type="button" aria-current="page" aria-controls="workspace-home">Home</button>
 <button id="projects-open" type="button" aria-controls="projects-panel" aria-expanded="false">Projects</button>
 <button id="calendar-open" type="button" aria-controls="calendar-panel" aria-expanded="false">Calendar</button>
+<button id="create-open" type="button" aria-controls="create-panel" aria-expanded="false">Create</button>
 <a id="book-open" hidden target="_blank" rel="noopener noreferrer">Continuity Book ↗</a>
 <button id="media-open" type="button" aria-controls="media-panel" aria-expanded="false">Media</button>
 <button id="games-open" hidden type="button" aria-controls="games-panel" aria-expanded="false">Games</button>
@@ -209,6 +219,18 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <section class="intro"><div><h1>A place to continue.</h1><p class="sub">Find what was retained. Explore what comes next.</p></div><div id="status" role="status">Checking selected evidence…</div></section>
 <div id="notice" role="alert"></div>
 <main>
+<section class="panel" id="create-panel" aria-labelledby="create-heading" hidden>
+<h2 id="create-heading" tabindex="-1">Create</h2>
+<h3>CSV to JSON</h3>
+<form id="csv-form" data-max-bytes="__CSV_MAX_BYTES__">
+<label for="csv-file">CSV file</label>
+<input id="csv-file" type="file" accept=".csv,text/csv" required aria-describedby="csv-help">
+<p id="csv-help" class="small">UTF-8 CSV with a header row, up to __CSV_MAX_KIB__ KiB.</p>
+<div id="csv-actions"><button type="submit" id="csv-convert" class="primary">Convert</button><button type="button" id="csv-download" disabled>Download JSON</button></div>
+</form>
+<p id="csv-status" role="status"></p>
+<pre id="csv-preview" tabindex="0" aria-label="JSON preview" hidden></pre>
+</section>
 <section class="panel" id="calendar-panel" aria-labelledby="calendar-heading" hidden>
 <h2 id="calendar-heading" tabindex="-1">Calendar</h2>
 <div id="calendar-toolbar">
@@ -1316,12 +1338,78 @@ function showProjects(show) {
   if (show) refreshProjects().catch(error => { projectStatus.textContent = error.message; });
 }
 
+const createPanel = $('create-panel');
+const createButton = $('create-open');
+const csvFile = $('csv-file');
+const csvDownload = $('csv-download');
+const csvPreview = $('csv-preview');
+const csvStatus = $('csv-status');
+
+function showCreate(show) {
+  createPanel.hidden = !show;
+  createButton.setAttribute('aria-expanded', String(show));
+  (show ? $('create-heading') : createButton).focus();
+}
+
+function clearCsvResult() {
+  csvPreview.textContent = '';
+  csvPreview.hidden = true;
+  csvDownload.disabled = true;
+  csvStatus.textContent = '';
+}
+
+createButton.onclick = () => selectSection('create');
+csvFile.onchange = clearCsvResult;
+$('csv-form').onsubmit = async event => {
+  event.preventDefault();
+  const button = $('csv-convert');
+  if (button.disabled || !csvFile.files.length) return;
+  clearCsvResult();
+  const file = csvFile.files[0];
+  if (file.size > Number(event.currentTarget.dataset.maxBytes)) {
+    csvStatus.textContent = 'Choose a smaller CSV file. See the size limit above.';
+    return;
+  }
+
+  button.disabled = csvFile.disabled = true;
+  csvStatus.textContent = 'Converting…';
+  try {
+    const bytes = await file.arrayBuffer();
+    let text;
+    try {
+      text = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+    } catch (_) {
+      throw Error('The CSV file must be valid UTF-8.');
+    }
+    const result = await api('convert-csv', {text});
+    csvPreview.textContent = result.json;
+    csvPreview.hidden = false;
+    csvDownload.disabled = false;
+    csvStatus.textContent = 'JSON ready to download.';
+  } catch (error) {
+    csvStatus.textContent = error.message;
+  } finally {
+    button.disabled = csvFile.disabled = false;
+    if (!createPanel.hidden) button.focus();
+  }
+};
+
+csvDownload.onclick = () => {
+  const url = URL.createObjectURL(new Blob([csvPreview.textContent], {type: 'application/json'}));
+  const link = el('a');
+  link.href = url;
+  link.download = 'converted.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
 function selectSection(section) {
   const sections = [
     ['games', gamesPanel, gamesButton, showGames],
     ['media', mediaPanel, mediaButton, showMedia],
     ['projects', projectsPanel, projectsButton, showProjects],
     ['calendar', calendarPanel, calendarButton, showCalendar],
+    ['create', createPanel, createButton, showCreate],
   ];
   for (const [name, panel, button, show] of sections) {
     if (name !== section && !panel.hidden) show(false);
@@ -1423,4 +1511,6 @@ projectsForm.onsubmit = async event => {
 applyAppearance(readAppearance());
 updateLocalClock();
 status();
-</script></body></html>'''
+</script></body></html>'''.replace('__CSV_MAX_BYTES__', str(MAX_CSV_BYTES)).replace(
+    '__CSV_MAX_KIB__', str(MAX_CSV_BYTES // 1024)
+)

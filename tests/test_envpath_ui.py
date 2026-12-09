@@ -314,6 +314,62 @@ def test_background_scene_persists_and_renders_with_reduced_motion(page, scene):
     assert canvas.evaluate('canvas => canvas.toDataURL()') == pixels
 
 
+def test_create_converts_and_downloads_csv_through_envpath(page, tmp_path):
+    from holosim.envpath import EnvPathWorkspace, make_server
+
+    chain = tmp_path / 'memory.jsonl'
+    server = make_server(EnvPathWorkspace(chain), port=0,
+                         projects_file=tmp_path / 'projects.sqlite3')
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        page.goto(f'http://127.0.0.1:{server.server_port}/')
+        page.get_by_role('button', name='Create', exact=True).click()
+        create = page.get_by_role('region', name='Create')
+        field = create.get_by_label('CSV file')
+        download = create.get_by_role('button', name='Download JSON')
+        preview = create.locator('#csv-preview')
+        convert = create.get_by_role('button', name='Convert', exact=True)
+        assert not page.locator('#workspace-home').is_visible()
+        assert download.is_disabled()
+
+        field.set_input_files({
+            'name': 'fixture.csv', 'mimeType': 'text/csv',
+            'buffer': b'id,note\n001,"<b>hello, world</b>"\n',
+        })
+        with page.expect_response(lambda response: response.url.endswith('/api/convert-csv')) as received:
+            convert.click()
+        result = received.value.json()
+        assert result['accepted'] is False
+        assert result['write_authority'] == 'NONE'
+        assert received.value.request.post_data_json == {
+            'text': 'id,note\n001,"<b>hello, world</b>"\n',
+        }
+        preview.wait_for()
+        expected = [{'id': '001', 'note': '<b>hello, world</b>'}]
+        assert json.loads(preview.text_content()) == expected
+        assert preview.locator('b').count() == 0
+
+        with page.expect_download() as downloaded:
+            download.click()
+        assert downloaded.value.suggested_filename == 'converted.json'
+        assert json.loads(downloaded.value.path().read_text(encoding='utf-8')) == expected
+
+        field.set_input_files({
+            'name': 'invalid.csv', 'mimeType': 'text/csv',
+            'buffer': b'id,id\n1,2\n',
+        })
+        convert.click()
+        create.get_by_text('CSV column names must be unique.').wait_for()
+        assert download.is_disabled()
+        assert not preview.is_visible()
+        assert not chain.exists()
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join(timeout=3)
+
+
 def test_calendar_navigation_and_holosim_branding(page):
     page.set_viewport_size({"width": 390, "height": 844})
     local_leap_day = page.evaluate("() => new Date(2028, 1, 29, 12).getTime()")
