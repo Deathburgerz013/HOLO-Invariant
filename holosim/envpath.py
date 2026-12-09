@@ -419,7 +419,7 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
             frame_policy += "; "
             self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'nonce-" + token
                              + "'; style-src 'nonce-" + token + "'; connect-src 'self'; "
-                             + frame_policy + "img-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+                             + frame_policy + "img-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(raw)
 

@@ -47,6 +47,15 @@ open new error entries as they arrive. You can still close or reopen each
 entry manually. The preference is off by default, is saved in the browser,
 and is cleared by the Options reset.
 
+### Microphone recorder
+
+Open Create and choose **Record**, then grant browser microphone permission.
+Choose **Stop** to release the microphone and play or download the clip.
+Leaving Create stops recording, and a recording stops automatically after five
+minutes. EnvPath keeps the latest clip in the open browser page. The audio stays
+in the browser, and downloading saves a copy to your device. Tool activity
+keeps permission errors visible after a retry or New chat until the page reloads.
+
 ## Calendar
 
 Open **Calendar** in the sidebar to see the current month in the browser's

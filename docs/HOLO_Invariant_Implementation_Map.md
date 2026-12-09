@@ -5502,3 +5502,15 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH MICROPHONE RECORDER                                   |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath.py; holosim/envpath_ui.py      |
+| | FOCUSED_TEST: tests/test_envpath_ui.py                         |
+| | Create records audio in the browser for playback or download. |
+| | Tool activity retains outcomes while the page stays open.    |
+| | Browser permission controls access to the microphone.        |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
