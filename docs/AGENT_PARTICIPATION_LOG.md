@@ -415,3 +415,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for CSV error diagnostics.
 ARTIFACT_REF: holosim/envpath.py; holosim/envpath_ui.py; tests/test_envpath_ui.py
 EVIDENCE_REF: Expanded browser regression distinguishing invalid UTF-8, an aborted request, and duplicate-header rejection, followed by a successful retry.
+
+### ENTRY-022
+
+ENTRY_ID: ENTRY-022
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 59839da
+INFORMATION_CLASS: CLAIM
+CONTENT: Added a browser-local microphone recorder to EnvPath Create.
+SOURCE: Operator direction, EnvPath Create, Tool activity, and the loopback server policy.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows browser verification, physical microphone verification, and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for the EnvPath microphone recorder.
+ARTIFACT_REF: holosim/envpath.py; holosim/envpath_ui.py; tests/test_envpath_ui.py
+EVIDENCE_REF: Browser regression exercising permission denial, retry, track release, playback, and download using a generated audio stream.

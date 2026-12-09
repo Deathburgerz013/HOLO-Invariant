@@ -154,6 +154,8 @@ body.background-view {overflow:hidden}
 #envpath-sidebar .platform-name {display:block;color:#c9d6cb;font-size:13px;letter-spacing:0}
 #calendar-panel[hidden],#create-panel[hidden] {display:none}
 #create-panel {max-width:860px;margin:0 24px 24px;padding:16px 20px;gap:10px}
+#microphone-preview {max-width:100%}
+#microphone-actions {display:flex;flex-wrap:wrap;gap:6px}
 #create-panel h2,#create-panel h3,#csv-preview {margin:0}
 #csv-form {display:grid;gap:8px}
 #csv-form button {justify-self:start}
@@ -235,6 +237,14 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 </form>
 <p id="csv-status" role="status"></p>
 <pre id="csv-preview" tabindex="0" aria-label="JSON preview" hidden></pre>
+<h3>Microphone recorder</h3>
+<div id="microphone-actions">
+<button id="microphone-record" type="button">Record</button>
+<button id="microphone-stop" type="button" disabled>Stop</button>
+<button id="microphone-download" type="button" disabled>Download audio</button>
+</div>
+<p id="microphone-status" role="status"></p>
+<audio id="microphone-preview" aria-label="Recording preview" controls hidden></audio>
 </section>
 <section class="panel" id="calendar-panel" aria-labelledby="calendar-heading" hidden>
 <h2 id="calendar-heading" tabindex="-1">Calendar</h2>
@@ -322,7 +332,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <label>Content<textarea id="draft-content" maxlength="4000" placeholder="Write a note, or propose a correction…"></textarea></label>
 <div id="draft-target" hidden>Open an original record, then select “Use as target.”</div>
 <button id="prepare">Prepare draft</button><p class="small">Preparation and download do not add to retained memory. Review and persistence remain separate.</p><div id="draft-status" class="draft-status" role="status"></div><pre id="draft-preview" hidden></pre><button id="download" disabled>Download proposal JSON</button></div>
-<div class="panel-head"><h2>Tool activity</h2><span class="small">This page</span></div><div id="tools"><div id="csv-tool-activity"></div><div id="chat-tool-activity"><p class="small">Chat tool results appear here.</p></div></div></section>
+<div class="panel-head"><h2>Tool activity</h2><span class="small">This page</span></div><div id="tools"><div id="csv-tool-activity"></div><div id="microphone-tool-activity"></div><div id="chat-tool-activity"><p class="small">Chat tool results appear here.</p></div></div></section>
 </div></div></main><div class="footer">Holo/Sim · Retained evidence is historical. Chat is model output. Drafts are proposals. None grants authority.</div>
 <script nonce="__TOKEN__">
 'use strict';
@@ -1368,10 +1378,117 @@ const csvPreview = $('csv-preview');
 const csvStatus = $('csv-status');
 
 function showCreate(show) {
+  if (!show) stopMicrophone();
   createPanel.hidden = !show;
   createButton.setAttribute('aria-expanded', String(show));
   (show ? $('create-heading') : createButton).focus();
 }
+
+const microphoneRecord = $('microphone-record');
+const microphoneStop = $('microphone-stop');
+const microphoneDownload = $('microphone-download');
+const microphonePreview = $('microphone-preview');
+const microphoneStatus = $('microphone-status');
+let microphoneAttempt = null;
+let microphoneClip = null;
+
+function releaseMicrophone(stream) {
+  stream?.getTracks().forEach(track => track.stop());
+}
+
+function finishMicrophone(attempt, outcome, message) {
+  if (microphoneAttempt !== attempt) return;
+  microphoneAttempt = null;
+  clearTimeout(attempt.limit);
+  releaseMicrophone(attempt.stream);
+  attempt.summary.textContent = 'Microphone · Create · ' + outcome;
+  attempt.detail.textContent = message;
+  if (outcome === 'Error' && appearance.expandToolErrors) attempt.activity.open = true;
+  microphoneStatus.textContent = message;
+  microphoneRecord.disabled = false;
+  microphoneStop.disabled = true;
+}
+
+function stopMicrophone() {
+  const attempt = microphoneAttempt;
+  if (!attempt) return;
+  if (!attempt.recorder) {
+    finishMicrophone(attempt, 'Cancelled', 'Microphone request cancelled.');
+    return;
+  }
+  microphoneStop.disabled = true;
+  if (attempt.recorder.state !== 'inactive') attempt.recorder.stop();
+  releaseMicrophone(attempt.stream);
+}
+
+microphoneRecord.onclick = async () => {
+  const activity = el('details');
+  const summary = el('summary', 'Microphone · Create · Running');
+  const detail = el('p', '', 'small');
+  activity.append(summary, detail);
+  $('microphone-tool-activity').append(activity);
+  const attempt = {activity, summary, detail};
+  microphoneAttempt = attempt;
+  microphoneRecord.disabled = true;
+  microphoneStop.disabled = false;
+  microphoneStatus.textContent = 'Waiting for microphone permission…';
+  try {
+    const format = [
+      ['audio/webm', 'webm'], ['audio/ogg', 'ogg'], ['audio/mp4', 'm4a'],
+    ].find(([type]) => window.MediaRecorder?.isTypeSupported(type));
+    if (!format || !navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Microphone recording is unavailable in this browser.');
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    if (microphoneAttempt !== attempt) {
+      releaseMicrophone(stream);
+      return;
+    }
+    attempt.stream = stream;
+    const [mimeType, extension] = format;
+    const recorder = new MediaRecorder(stream, {mimeType});
+    attempt.recorder = recorder;
+    const chunks = [];
+    recorder.ondataavailable = event => {
+      if (event.data.size) chunks.push(event.data);
+    };
+    recorder.onerror = event => {
+      finishMicrophone(attempt, 'Error', event.error.message || 'Microphone recording failed.');
+    };
+    recorder.onstop = () => {
+      if (microphoneAttempt !== attempt) return;
+      if (!chunks.length) {
+        finishMicrophone(attempt, 'Error', 'The microphone produced no audio.');
+        return;
+      }
+      const url = URL.createObjectURL(new Blob(chunks, {type: mimeType}));
+      if (microphoneClip) URL.revokeObjectURL(microphoneClip.url);
+      microphoneClip = {url, extension};
+      microphonePreview.src = url;
+      microphonePreview.hidden = false;
+      microphoneDownload.disabled = false;
+      finishMicrophone(attempt, 'Succeeded', 'Recording ready to play or download.');
+    };
+    recorder.start();
+    attempt.limit = setTimeout(stopMicrophone, 5 * 60 * 1000);
+    microphoneStatus.textContent = 'Recording…';
+  } catch (error) {
+    const message = error.name === 'NotAllowedError'
+      ? 'Microphone permission denied.' : error.message;
+    finishMicrophone(attempt, 'Error', message);
+  }
+};
+
+microphoneStop.onclick = stopMicrophone;
+microphoneDownload.onclick = () => {
+  if (!microphoneClip) return;
+  const link = el('a');
+  link.href = microphoneClip.url;
+  link.download = 'recording.' + microphoneClip.extension;
+  link.click();
+};
+
+window.addEventListener('pagehide', stopMicrophone);
 
 function clearCsvResult() {
   csvPreview.textContent = '';

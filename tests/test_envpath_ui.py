@@ -613,3 +613,74 @@ def test_binary_matrix_streams_decode_with_reduced_motion(page, width):
     assert page.locator('html').get_attribute('data-background') == 'binary-matrix'
     page.locator('#workspace-hide').click()
     assert page.locator('#workspace-scene').is_visible()
+
+
+def test_microphone_recording_stays_in_envpath_browser(page, tmp_path):
+    from holosim.envpath import EnvPathWorkspace, make_server
+
+    chain = tmp_path / 'memory.jsonl'
+    server = make_server(EnvPathWorkspace(chain), port=0,
+                         projects_file=tmp_path / 'projects.sqlite3')
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        posts = []
+        page.on('request', lambda request: posts.append(request.url)
+                if request.method == 'POST' and not request.url.endswith('/api/status') else None)
+        page.goto(f'http://127.0.0.1:{server.server_port}/')
+        page.evaluate("""() => {
+          let denied = false;
+          navigator.mediaDevices.getUserMedia = async () => {
+            if (!denied) {
+              denied = true;
+              throw new DOMException('Permission denied', 'NotAllowedError');
+            }
+            const context = new AudioContext();
+            const oscillator = context.createOscillator();
+            const destination = context.createMediaStreamDestination();
+            oscillator.connect(destination);
+            window.testMicTrack = destination.stream.getAudioTracks()[0];
+            oscillator.start();
+            await context.resume();
+            return destination.stream;
+          };
+        }""")
+        page.get_by_role('button', name='Create', exact=True).click()
+        record = page.get_by_role('button', name='Record', exact=True)
+        stop = page.get_by_role('button', name='Stop', exact=True)
+        download = page.get_by_role('button', name='Download audio')
+        status = page.locator('#microphone-status')
+        assert download.is_disabled()
+        record.click()
+        status.filter(has_text='Microphone permission denied.').wait_for()
+        record.click()
+        status.filter(has_text='Recording…').wait_for()
+        page.wait_for_function("() => testMicTrack.readyState === 'live'")
+        preview = page.locator('#microphone-preview')
+        # Give the real encoder enough samples to produce playable audio.
+        page.wait_for_timeout(350)
+        stop.click()
+        assert page.evaluate('testMicTrack.readyState') == 'ended'
+        preview.wait_for()
+        preview.evaluate('(audio) => audio.play()')
+        page.wait_for_function("() => document.querySelector('#microphone-preview').currentTime > 0")
+        with page.expect_download() as received:
+            download.click()
+        audio = received.value
+        assert audio.suggested_filename == 'recording.webm'
+        assert audio.path().read_bytes().startswith(bytes.fromhex('1a45dfa3'))
+
+        page.get_by_role('button', name='Home', exact=True).click()
+        page.get_by_role('button', name='New chat').click()
+        activity = page.locator('#microphone-tool-activity')
+        assert activity.locator('summary').all_text_contents() == [
+            'Microphone · Create · Error', 'Microphone · Create · Succeeded',
+        ]
+        activity.locator('summary').first.click()
+        assert activity.get_by_text('Microphone permission denied.', exact=True).is_visible()
+        assert not posts
+        assert not chain.exists()
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join(timeout=3)
