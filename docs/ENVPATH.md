@@ -37,6 +37,11 @@ they started. Expand an error entry to read the reason. Retrying or starting a
 new chat preserves earlier CSV entries on the open page. Entries contain the
 source, outcome, and error message. Reloading the page clears them.
 
+CSV errors also show the stage. **File check** covers file selection,
+reading, size, and UTF-8 decoding. **Request** covers transport errors or
+a response without a converter error. **Conversion** means the local
+converter rejected the input. The original message is shown beside the stage.
+
 Enable **Options → Tool activity → Automatically expand tool errors** to
 open new error entries as they arrive. You can still close or reopen each
 entry manually. The preference is off by default, is saved in the browser,

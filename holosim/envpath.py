@@ -510,7 +510,9 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                     self.send_data(400, {"error": "unknown route or request fields"})
             except ProjectConflict as exc:
                 self.send_data(409, {"error": str(exc)})
-            except (ProjectError, CsvConversionError) as exc:
+            except CsvConversionError as exc:
+                self.send_data(400, {"error": str(exc), "error_stage": "conversion"})
+            except ProjectError as exc:
                 self.send_data(400, {"error": str(exc)})
             except sqlite3.Error:
                 self.send_data(500, {"error": "Could not read or write local project storage."})

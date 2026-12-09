@@ -396,9 +396,24 @@ def test_create_converts_and_downloads_csv_through_envpath(page, tmp_path):
 
         page.get_by_role('button', name='Create', exact=True).click()
         field.set_input_files({
+            'name': 'invalid-utf8.csv', 'mimeType': 'text/csv',
+            'buffer': b'id\n\xff\n',
+        })
+        convert.click()
+        file_error = 'The CSV file must be valid UTF-8.'
+        create.get_by_text(file_error, exact=True).wait_for()
+
+        field.set_input_files({
             'name': 'retry.csv', 'mimeType': 'text/csv',
             'buffer': b'id,note\n002,retry payload\n',
         })
+        page.route('**/api/convert-csv', lambda route: route.abort(), times=1)
+        with page.expect_event('requestfailed', predicate=lambda request: request.url.endswith('/api/convert-csv')):
+            convert.click()
+        page.wait_for_function("() => !document.querySelector('#csv-convert').disabled")
+        request_error = create.locator('#csv-status').inner_text()
+        assert request_error and request_error != 'Converting…'
+        assert not preview.is_visible()
         convert.click()
         preview.wait_for()
         assert json.loads(preview.text_content()) == [{'id': '002', 'note': 'retry payload'}]
@@ -409,14 +424,24 @@ def test_create_converts_and_downloads_csv_through_envpath(page, tmp_path):
             'CSV to JSON · Chat · Succeeded',
             'CSV to JSON · Create · Error',
             'CSV to JSON · Chat · Error',
+            'CSV to JSON · Create · Error',
+            'CSV to JSON · Create · Error',
             'CSV to JSON · Create · Succeeded',
         ]
         assert activity.locator('summary').all_text_contents() == expected_attempts
-        for source in ('Create', 'Chat'):
-            error_entry = activity.locator('details').filter(has_text=f'CSV to JSON · {source} · Error')
-            assert error_entry.get_by_text(expected_error, exact=True).is_visible()
+        errors = activity.locator('details').filter(has_text='· Error')
+        expected_errors = [
+            ('Conversion', expected_error),
+            ('Conversion', expected_error),
+            ('File check', file_error),
+            ('Request', request_error),
+        ]
+        assert errors.count() == len(expected_errors)
+        for error_entry, (stage, reason) in zip(errors.all(), expected_errors):
+            assert error_entry.get_by_text(f'Stage: {stage}', exact=True).is_visible()
+            assert error_entry.get_by_text(reason, exact=True).is_visible()
             error_entry.locator('summary').click()
-            assert not error_entry.get_by_text(expected_error, exact=True).is_visible()
+            assert not error_entry.get_by_text(reason, exact=True).is_visible()
             error_entry.locator('summary').click()
         success_entries = activity.locator('details').filter(has_text='Succeeded')
         assert success_entries.evaluate_all("(entries) => entries.every(entry => !entry.open)")
