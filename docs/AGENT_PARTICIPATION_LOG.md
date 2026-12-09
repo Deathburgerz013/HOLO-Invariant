@@ -397,3 +397,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for the EnvPath tool error display option.
 ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
 EVIDENCE_REF: Browser assertions for default state, reload, reset, and error visibility after a successful CSV retry.
+
+### ENTRY-021
+
+ENTRY_ID: ENTRY-021
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: c09743b
+INFORMATION_CLASS: CLAIM
+CONTENT: Added error stages to EnvPath CSV Tool activity.
+SOURCE: Operator direction, the shared CSV UI path, the local CSV endpoint, and the browser fixture.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows browser verification and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for CSV error diagnostics.
+ARTIFACT_REF: holosim/envpath.py; holosim/envpath_ui.py; tests/test_envpath_ui.py
+EVIDENCE_REF: Expanded browser regression distinguishing invalid UTF-8, an aborted request, and duplicate-header rejection, followed by a successful retry.

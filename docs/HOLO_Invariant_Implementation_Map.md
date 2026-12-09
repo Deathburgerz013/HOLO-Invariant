@@ -5490,3 +5490,15 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH CSV ERROR STAGES                                      |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath.py; holosim/envpath_ui.py      |
+| | FOCUSED_TEST: tests/test_envpath_ui.py                         |
+| | CSV activity shows File check, Request, or Conversion errors.|
+| | The stage uses the failed operation or a converter response. |
+| | The activity keeps the original error message visible.       |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

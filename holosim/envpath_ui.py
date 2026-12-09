@@ -328,7 +328,20 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 'use strict';
 const $=id=>document.getElementById(id),token='__TOKEN__';let history=[],turn=null,target=null,draft=null,stopped=false;
 function notice(text=''){$('notice').textContent=text}
-async function api(route,data){const response=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed');return result}
+async function api(route, data) {
+  const response = await fetch('/api/' + route, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-EnvPath-Token': token},
+    body: JSON.stringify(data),
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    const error = Error(result.error || 'Request failed');
+    error.stage = result.error_stage;
+    throw error;
+  }
+  return result;
+}
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
 function busy(on){$('send').disabled=on;$('stop').disabled=!on;$('new-chat').disabled=on;$('turn-status').textContent=on?'Working locally…':'Ready'}
 async function status(){try{const s=await api('status',{});$('status').replaceChildren(el('div',s.entries?s.entries+' retained records · chain intact':'No retained records yet'),el('div','Model: '+s.model,'small'));$('status').title=s.chain_file+'\nHead: '+(s.head_hash||'empty');notice()}catch(e){$('status').textContent='Evidence unavailable';notice(e.message)}}
@@ -1375,6 +1388,7 @@ async function convertSelectedCsv(source) {
   activity.append(summary, result);
   $('csv-tool-activity').append(activity);
 
+  let stage = 'File check';
   try {
     const file = csvFile.files[0];
     if (!file) throw Error('Select a CSV file in Create first.');
@@ -1388,6 +1402,7 @@ async function convertSelectedCsv(source) {
     } catch (_) {
       throw Error('The CSV file must be valid UTF-8.');
     }
+    stage = 'Request';
     const converted = await api('convert-csv', {text});
     summary.textContent = label + 'Succeeded';
     result.textContent = 'JSON ready to download.';
@@ -1395,6 +1410,8 @@ async function convertSelectedCsv(source) {
   } catch (error) {
     summary.textContent = label + 'Error';
     activity.open = appearance.expandToolErrors;
+    const errorStage = error.stage === 'conversion' ? 'Conversion' : stage;
+    result.before(el('p', 'Stage: ' + errorStage, 'small'));
     result.textContent = error.message;
     throw error;
   }
