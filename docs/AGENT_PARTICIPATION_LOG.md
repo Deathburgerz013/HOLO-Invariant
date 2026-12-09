@@ -361,3 +361,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for the EnvPath chat conversion action.
 ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
 EVIDENCE_REF: Real loopback browser test compares Create and chat preview, download bytes, and errors and observes no model request.
+
+### ENTRY-019
+
+ENTRY_ID: ENTRY-019
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: e03c7b6
+INFORMATION_CLASS: CLAIM
+CONTENT: Added page-local CSV activity entries that preserve earlier errors across retries.
+SOURCE: Operator direction, existing Create and chat conversion path, and the EnvPath browser test.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows browser verification and independent review of this change are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for EnvPath CSV attempt history.
+ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
+EVIDENCE_REF: Browser integration test for Create and chat errors, a successful retry, activity order, and exclusion of CSV contents.

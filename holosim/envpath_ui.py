@@ -317,7 +317,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <label>Content<textarea id="draft-content" maxlength="4000" placeholder="Write a note, or propose a correction…"></textarea></label>
 <div id="draft-target" hidden>Open an original record, then select “Use as target.”</div>
 <button id="prepare">Prepare draft</button><p class="small">Preparation and download do not add to retained memory. Review and persistence remain separate.</p><div id="draft-status" class="draft-status" role="status"></div><pre id="draft-preview" hidden></pre><button id="download" disabled>Download proposal JSON</button></div>
-<div class="panel-head"><h2>Tool activity</h2><span class="small">This chat</span></div><div id="tools"><p class="small">Actual tool results appear here.</p></div></section>
+<div class="panel-head"><h2>Tool activity</h2><span class="small">This page</span></div><div id="tools"><div id="csv-tool-activity"></div><div id="chat-tool-activity"><p class="small">Chat tool results appear here.</p></div></div></section>
 </div></div></main><div class="footer">Holo/Sim · Retained evidence is historical. Chat is model output. Drafts are proposals. None grants authority.</div>
 <script nonce="__TOKEN__">
 'use strict';
@@ -334,13 +334,13 @@ function syncTarget(){$('draft-target').hidden=$('draft-kind').value!=='correcti
 function invalidateDraft(){draft=null;$('download').disabled=true;$('draft-preview').hidden=true;$('draft-status').textContent=''}
 function showDraft(value){draft=value;$('draft-preview').hidden=false;$('draft-preview').textContent=JSON.stringify(value,null,2);$('download').disabled=false;$('draft-status').textContent='Proposal ready for review · not persisted';$('draft-content').value=value.content;$('draft-kind').value=value.kind;target=value.target;syncTarget()}
 function message(role,text){$('welcome')?.remove();const box=el('div',undefined,'message '+role);box.append(el('div',role==='user'?'You':role==='error'?'Turn incomplete':'EnvPath','who'));const body=el('div',text);box.append(body);$('transcript').append(box);$('transcript').scrollTop=$('transcript').scrollHeight;return body}
-function toolEvent(event){const d=el('details');d.append(el('summary',event.name+(event.result.error?' · failed':' · returned')),el('pre',JSON.stringify(event.result,null,2)));$('tools').append(d);if(event.name==='prepare_draft'&&!event.result.error)showDraft(event.result)}
+function toolEvent(event){const d=el('details');d.append(el('summary',event.name+(event.result.error?' · failed':' · returned')),el('pre',JSON.stringify(event.result,null,2)));$('chat-tool-activity').append(d);if(event.name==='prepare_draft'&&!event.result.error)showDraft(event.result)}
 $('search-form').onsubmit=async e=>{e.preventDefault();try{notice();await search($('query').value)}catch(err){notice(err.message)}};
 $('refresh').onclick=status;$('draft-kind').onchange=()=>{syncTarget();invalidateDraft()};$('draft-content').oninput=invalidateDraft;
 $('prepare').onclick=async()=>{try{notice();const data={kind:$('draft-kind').value,content:$('draft-content').value};if(data.kind==='correction'){if(!target)throw Error('Open an original record and choose a correction target first.');data.target_idx=target.idx;data.target_hash=target.hash}showDraft(await api('draft',data))}catch(e){invalidateDraft();notice(e.message)}};
 $('download').onclick=()=>{if(!draft)return;const blob=new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='envpath-'+draft.kind+'-proposal.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('stop').onclick=async()=>{if(!turn)return;stopped=true;$('turn-status').textContent='Stopping…';try{await api('cancel',{turn_id:turn})}catch(e){notice(e.message)}};
-$('new-chat').onclick=()=>{history=[];$('transcript').replaceChildren();$('tools').replaceChildren(el('p','Actual tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
+$('new-chat').onclick=()=>{history=[];$('transcript').replaceChildren();$('chat-tool-activity').replaceChildren(el('p','Chat tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
 document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('message').value=b.dataset.prompt;$('message').focus()});
 $('message').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(!turn)$('chat-form').requestSubmit()}};
 $('chat-form').onsubmit=async e=>{e.preventDefault();if(turn||csvChatPending)return;const prompt=$('message').value.trim();if(!prompt)return;notice();message('user',prompt);
@@ -1360,20 +1360,36 @@ function clearCsvResult() {
   csvStatus.textContent = '';
 }
 
-async function convertSelectedCsv() {
-  const file = csvFile.files[0];
-  if (!file) throw Error('Select a CSV file in Create first.');
-  if (file.size > Number($('csv-form').dataset.maxBytes)) {
-    throw Error('Choose a CSV file within the size limit shown in Create.');
-  }
-  const bytes = await file.arrayBuffer();
-  let text;
+async function convertSelectedCsv(source) {
+  const activity = el('details');
+  const label = 'CSV to JSON · ' + source + ' · ';
+  const summary = el('summary', label + 'Running');
+  const result = el('p');
+  activity.append(summary, result);
+  $('csv-tool-activity').append(activity);
+
   try {
-    text = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
-  } catch (_) {
-    throw Error('The CSV file must be valid UTF-8.');
+    const file = csvFile.files[0];
+    if (!file) throw Error('Select a CSV file in Create first.');
+    if (file.size > Number($('csv-form').dataset.maxBytes)) {
+      throw Error('Choose a CSV file within the size limit shown in Create.');
+    }
+    const bytes = await file.arrayBuffer();
+    let text;
+    try {
+      text = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+    } catch (_) {
+      throw Error('The CSV file must be valid UTF-8.');
+    }
+    const converted = await api('convert-csv', {text});
+    summary.textContent = label + 'Succeeded';
+    result.textContent = 'JSON ready to download.';
+    return converted.json;
+  } catch (error) {
+    summary.textContent = label + 'Error';
+    result.textContent = error.message;
+    throw error;
   }
-  return (await api('convert-csv', {text})).json;
 }
 
 const csvChatCommand = '/convert-csv';
@@ -1392,7 +1408,7 @@ async function convertCsvInChat() {
   const output = message('assistant', 'Converting…');
   csvChatPending = send.disabled = newChat.disabled = true;
   try {
-    const json = await convertSelectedCsv();
+    const json = await convertSelectedCsv('Chat');
     const preview = el('pre', json);
     preview.setAttribute('aria-label', 'JSON preview');
     preview.tabIndex = 0;
@@ -1419,7 +1435,7 @@ $('csv-form').onsubmit = async event => {
   button.disabled = csvFile.disabled = true;
   csvStatus.textContent = 'Converting…';
   try {
-    csvPreview.textContent = await convertSelectedCsv();
+    csvPreview.textContent = await convertSelectedCsv('Create');
     csvPreview.hidden = false;
     csvDownload.disabled = false;
     csvStatus.textContent = 'JSON ready to download.';

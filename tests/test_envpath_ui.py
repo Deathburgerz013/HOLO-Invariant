@@ -385,6 +385,35 @@ def test_create_converts_and_downloads_csv_through_envpath(page, tmp_path):
         page.locator('#send').click()
         transcript.get_by_text(expected_error, exact=True).wait_for()
         assert transcript.get_by_role('button', name='Download JSON').count() == 1
+
+        page.get_by_role('button', name='Create', exact=True).click()
+        field.set_input_files({
+            'name': 'retry.csv', 'mimeType': 'text/csv',
+            'buffer': b'id,note\n002,retry payload\n',
+        })
+        convert.click()
+        preview.wait_for()
+        assert json.loads(preview.text_content()) == [{'id': '002', 'note': 'retry payload'}]
+        page.get_by_role('button', name='Home', exact=True).click()
+        activity = page.locator('#csv-tool-activity')
+        expected_attempts = [
+            'CSV to JSON · Create · Succeeded',
+            'CSV to JSON · Chat · Succeeded',
+            'CSV to JSON · Create · Error',
+            'CSV to JSON · Chat · Error',
+            'CSV to JSON · Create · Succeeded',
+        ]
+        assert activity.locator('summary').all_text_contents() == expected_attempts
+        for source in ('Create', 'Chat'):
+            error_entry = activity.locator('details').filter(has_text=f'CSV to JSON · {source} · Error')
+            error_entry.locator('summary').click()
+            assert error_entry.get_by_text(expected_error, exact=True).is_visible()
+        assert 'retry payload' not in activity.text_content()
+        assert 'hello, world' not in activity.text_content()
+        assert 'fixture.csv' not in activity.text_content()
+
+        page.get_by_role('button', name='New chat').click()
+        assert activity.locator('summary').all_text_contents() == expected_attempts
         assert not model_requests
         assert not chain.exists()
     finally:
