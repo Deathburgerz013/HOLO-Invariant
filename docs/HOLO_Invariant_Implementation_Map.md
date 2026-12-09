@@ -5454,3 +5454,15 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH CHAT CSV CONVERSION                                    |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_ui.py                         |
+| | FOCUSED_TEST: tests/test_envpath_ui.py                         |
+| | An explicit chat command converts the file selected in Create.|
+| | Both paths use the same local converter and show its result.  |
+| | The CSV command and result stay outside model history.        |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

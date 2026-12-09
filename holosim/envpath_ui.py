@@ -226,7 +226,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <label for="csv-file">CSV file</label>
 <input id="csv-file" type="file" accept=".csv,text/csv" required aria-describedby="csv-help">
 <p id="csv-help" class="small">UTF-8 CSV with a header row, up to __CSV_MAX_KIB__ KiB.</p>
-<div id="csv-actions"><button type="submit" id="csv-convert" class="primary">Convert</button><button type="button" id="csv-download" disabled>Download JSON</button></div>
+<div id="csv-actions"><button type="submit" id="csv-convert" class="primary">Convert</button><button id="csv-chat" type="button">Use in chat</button><button type="button" id="csv-download" disabled>Download JSON</button></div>
 </form>
 <p id="csv-status" role="status"></p>
 <pre id="csv-preview" tabindex="0" aria-label="JSON preview" hidden></pre>
@@ -343,7 +343,9 @@ $('stop').onclick=async()=>{if(!turn)return;stopped=true;$('turn-status').textCo
 $('new-chat').onclick=()=>{history=[];$('transcript').replaceChildren();$('tools').replaceChildren(el('p','Actual tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
 document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('message').value=b.dataset.prompt;$('message').focus()});
 $('message').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(!turn)$('chat-form').requestSubmit()}};
-$('chat-form').onsubmit=async e=>{e.preventDefault();if(turn)return;const prompt=$('message').value.trim();if(!prompt)return;notice();message('user',prompt);const output=message('assistant','');turn=crypto.randomUUID();stopped=false;busy(true);let completed=false,cancelled=false;
+$('chat-form').onsubmit=async e=>{e.preventDefault();if(turn||csvChatPending)return;const prompt=$('message').value.trim();if(!prompt)return;notice();message('user',prompt);
+if(prompt===csvChatCommand){$('message').value='';await convertCsvInChat();return}
+const output=message('assistant','');turn=crypto.randomUUID();stopped=false;busy(true);let completed=false,cancelled=false;
 try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:JSON.stringify({message:prompt,history,turn_id:turn})});if(!response.ok){const failure=await response.json();throw Error(failure.error||'Chat unavailable')}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let at;while((at=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,at);buffer=buffer.slice(at+1);if(!line)continue;const event=JSON.parse(line);if(event.event==='delta'){output.textContent+=event.text;$('transcript').scrollTop=$('transcript').scrollHeight}if(event.event==='tool')toolEvent(event);if(event.event==='error')throw Error(event.message);if(event.event==='cancelled'){cancelled=true;$('turn-status').textContent='Stopped · partial answer excluded from history'}if(event.event==='done'){completed=true;output.textContent=event.answer}}if(chunk.done)break}if(completed&&!stopped){history.push({role:'user',content:prompt},{role:'assistant',content:output.textContent});while(history.length>12||new TextEncoder().encode(JSON.stringify(history)).length>24000)history.splice(0,2);$('message').value=''}else if(cancelled||stopped){message('error','Stopped. Any partial text above is incomplete and was not added to chat history.')}else throw Error('Stream ended without a completed answer');
 }catch(err){invalidateDraft();message('error',err.message);notice(err.message)}finally{turn=null;busy(false);if(!completed||stopped)$('turn-status').textContent=stopped?'Stopped':'Turn incomplete'}};
 
@@ -1358,6 +1360,55 @@ function clearCsvResult() {
   csvStatus.textContent = '';
 }
 
+async function convertSelectedCsv() {
+  const file = csvFile.files[0];
+  if (!file) throw Error('Select a CSV file in Create first.');
+  if (file.size > Number($('csv-form').dataset.maxBytes)) {
+    throw Error('Choose a CSV file within the size limit shown in Create.');
+  }
+  const bytes = await file.arrayBuffer();
+  let text;
+  try {
+    text = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+  } catch (_) {
+    throw Error('The CSV file must be valid UTF-8.');
+  }
+  return (await api('convert-csv', {text})).json;
+}
+
+const csvChatCommand = '/convert-csv';
+let csvChatPending = false;
+
+$('csv-chat').onclick = () => {
+  selectSection('home');
+  if ($('workspace-chat').hidden) document.querySelector('[data-workspace-pane="chat"]').click();
+  const input = $('message');
+  if (!input.value.trim()) input.value = csvChatCommand;
+  input.focus();
+};
+
+async function convertCsvInChat() {
+  const send = $('send'), newChat = $('new-chat');
+  const output = message('assistant', 'Converting…');
+  csvChatPending = send.disabled = newChat.disabled = true;
+  try {
+    const json = await convertSelectedCsv();
+    const preview = el('pre', json);
+    preview.setAttribute('aria-label', 'JSON preview');
+    preview.tabIndex = 0;
+    const download = el('button', 'Download JSON');
+    download.onclick = () => downloadCsvJson(json);
+    output.replaceChildren(preview, download);
+  } catch (error) {
+    output.textContent = error.message;
+    output.parentElement.classList.add('error');
+  } finally {
+    csvChatPending = send.disabled = newChat.disabled = false;
+    const transcript = $('transcript');
+    transcript.scrollTop = transcript.scrollHeight;
+  }
+}
+
 createButton.onclick = () => selectSection('create');
 csvFile.onchange = clearCsvResult;
 $('csv-form').onsubmit = async event => {
@@ -1365,24 +1416,10 @@ $('csv-form').onsubmit = async event => {
   const button = $('csv-convert');
   if (button.disabled || !csvFile.files.length) return;
   clearCsvResult();
-  const file = csvFile.files[0];
-  if (file.size > Number(event.currentTarget.dataset.maxBytes)) {
-    csvStatus.textContent = 'Choose a smaller CSV file. See the size limit above.';
-    return;
-  }
-
   button.disabled = csvFile.disabled = true;
   csvStatus.textContent = 'Converting…';
   try {
-    const bytes = await file.arrayBuffer();
-    let text;
-    try {
-      text = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
-    } catch (_) {
-      throw Error('The CSV file must be valid UTF-8.');
-    }
-    const result = await api('convert-csv', {text});
-    csvPreview.textContent = result.json;
+    csvPreview.textContent = await convertSelectedCsv();
     csvPreview.hidden = false;
     csvDownload.disabled = false;
     csvStatus.textContent = 'JSON ready to download.';
@@ -1394,14 +1431,16 @@ $('csv-form').onsubmit = async event => {
   }
 };
 
-csvDownload.onclick = () => {
-  const url = URL.createObjectURL(new Blob([csvPreview.textContent], {type: 'application/json'}));
+function downloadCsvJson(json) {
+  const url = URL.createObjectURL(new Blob([json], {type: 'application/json'}));
   const link = el('a');
   link.href = url;
   link.download = 'converted.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+}
+
+csvDownload.onclick = () => downloadCsvJson(csvPreview.textContent);
 
 function selectSection(section) {
   const sections = [
