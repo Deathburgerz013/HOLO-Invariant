@@ -98,14 +98,19 @@ def test_options_open_close_and_escape(page):
 
 def test_theme_accent_persistence_and_reset(page):
     open_options(page)
+    expand_errors = page.get_by_role('checkbox', name='Automatically expand tool errors')
+    assert not expand_errors.is_checked()
+    expand_errors.check()
     page.locator('#appearance-theme').select_option('light')
     page.locator('#appearance-accent').fill('#ff3300')
     assert page.locator('html').get_attribute('data-theme') == 'light'
     page.reload()
     open_options(page)
     assert page.locator('#appearance-theme').input_value() == 'light'
+    assert expand_errors.is_checked()
     assert page.locator('#appearance-accent').input_value() == '#ff3300'
     page.locator('#appearance-reset').click()
+    assert not expand_errors.is_checked()
     assert page.locator('#appearance-theme').input_value() == 'space'
     assert page.evaluate("localStorage.getItem('envpath.appearance.v1')") is None
     page.reload()
@@ -371,6 +376,9 @@ def test_create_converts_and_downloads_csv_through_envpath(page, tmp_path):
             transcript.get_by_role('button', name='Download JSON').click()
         assert chat_download.value.path().read_bytes() == expected_bytes
 
+        open_options(page)
+        page.get_by_role('checkbox', name='Automatically expand tool errors').check()
+        page.locator('#appearance-close').click()
         page.get_by_role('button', name='Create', exact=True).click()
         field.set_input_files({
             'name': 'invalid.csv', 'mimeType': 'text/csv',
@@ -406,8 +414,12 @@ def test_create_converts_and_downloads_csv_through_envpath(page, tmp_path):
         assert activity.locator('summary').all_text_contents() == expected_attempts
         for source in ('Create', 'Chat'):
             error_entry = activity.locator('details').filter(has_text=f'CSV to JSON · {source} · Error')
-            error_entry.locator('summary').click()
             assert error_entry.get_by_text(expected_error, exact=True).is_visible()
+            error_entry.locator('summary').click()
+            assert not error_entry.get_by_text(expected_error, exact=True).is_visible()
+            error_entry.locator('summary').click()
+        success_entries = activity.locator('details').filter(has_text='Succeeded')
+        assert success_entries.evaluate_all("(entries) => entries.every(entry => !entry.open)")
         assert 'retry payload' not in activity.text_content()
         assert 'hello, world' not in activity.text_content()
         assert 'fixture.csv' not in activity.text_content()

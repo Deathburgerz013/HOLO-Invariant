@@ -37,6 +37,11 @@ they started. Expand an error entry to read the reason. Retrying or starting a
 new chat preserves earlier CSV entries on the open page. Entries contain the
 source, outcome, and error message. Reloading the page clears them.
 
+Enable **Options → Tool activity → Automatically expand tool errors** to
+open new error entries as they arrive. You can still close or reopen each
+entry manually. The preference is off by default, is saved in the browser,
+and is cleared by the Options reset.
+
 ## Calendar
 
 Open **Calendar** in the sidebar to see the current month in the browser's

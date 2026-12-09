@@ -33,6 +33,7 @@ button:hover:not(:disabled) {background:var(--surface-hover)}
 .appearance-panel label {display:block;margin:12px 0}
 .appearance-panel select,.appearance-panel input[type="color"] {display:block;width:100%;margin-top:6px}
 .appearance-panel input[type="color"] {height:44px;padding:4px;cursor:pointer}
+#tool-errors-expand {width:auto;margin:0 5px 0 0;accent-color:var(--green)}
 .appearance-actions {display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 @media(max-width:720px){.appearance-panel{top:70px}}
 
@@ -213,6 +214,10 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 </div>
 <button id="workspace-reset" type="button">Reset layout</button>
 </section>
+<section aria-labelledby="tool-activity-options-heading">
+<h3 id="tool-activity-options-heading">Tool activity</h3>
+<label><input id="tool-errors-expand" type="checkbox"> Automatically expand tool errors</label>
+</section>
 <h3>Appearance</h3>
 <label for="appearance-theme">Theme<select id="appearance-theme"><option value="space">Black space</option><option value="light">Original light</option></select></label><label for="appearance-background">Background<select id="appearance-background"><option value="default">Theme default</option><option value="stars">Starfield</option><option value="black-hole">Black hole</option><option value="electric">Electric</option><option value="matrix">Matrix-style rain</option><option value="binary-matrix">Binary Matrix</option><option value="clock">Clock</option><option value="water">Water</option></select></label><label for="appearance-accent">Accent color<input id="appearance-accent" type="color" value="#b8c7d5"></label><label for="appearance-effect">Color motion<select id="appearance-effect"><option value="off">Off (static color)</option><option value="rgb">RGB cycle</option><option value="kaleidoscope">Kaleidoscope</option><option value="fractal">Fractal</option><option value="fractal-kaleidoscope">Fractal kaleidoscope</option></select></label><label for="appearance-brightness">Fractal brightness<input id="appearance-brightness" type="range" min="1" max="10" step="1" value="4"></label><label for="appearance-complexity">Fractal complexity<input id="appearance-complexity" type="range" min="1" max="10" step="1" value="4"></label><label for="appearance-speed">Motion speed<input id="appearance-speed" type="range" min="1" max="10" step="1" value="4"></label><p class="small motion-hint">Animation stays behind controls. Reduced-motion settings are respected.</p><p class="small">Preferences stay in this browser. No changes to retained evidence.</p><div class="appearance-actions"><button id="appearance-reset" type="button">Reset</button><button id="appearance-close" type="button">Close</button></div></aside>
 
@@ -334,7 +339,7 @@ function syncTarget(){$('draft-target').hidden=$('draft-kind').value!=='correcti
 function invalidateDraft(){draft=null;$('download').disabled=true;$('draft-preview').hidden=true;$('draft-status').textContent=''}
 function showDraft(value){draft=value;$('draft-preview').hidden=false;$('draft-preview').textContent=JSON.stringify(value,null,2);$('download').disabled=false;$('draft-status').textContent='Proposal ready for review · not persisted';$('draft-content').value=value.content;$('draft-kind').value=value.kind;target=value.target;syncTarget()}
 function message(role,text){$('welcome')?.remove();const box=el('div',undefined,'message '+role);box.append(el('div',role==='user'?'You':role==='error'?'Turn incomplete':'EnvPath','who'));const body=el('div',text);box.append(body);$('transcript').append(box);$('transcript').scrollTop=$('transcript').scrollHeight;return body}
-function toolEvent(event){const d=el('details');d.append(el('summary',event.name+(event.result.error?' · failed':' · returned')),el('pre',JSON.stringify(event.result,null,2)));$('chat-tool-activity').append(d);if(event.name==='prepare_draft'&&!event.result.error)showDraft(event.result)}
+function toolEvent(event){const d=el('details');d.open=appearance.expandToolErrors&&Boolean(event.result.error);d.append(el('summary',event.name+(event.result.error?' · failed':' · returned')),el('pre',JSON.stringify(event.result,null,2)));$('chat-tool-activity').append(d);if(event.name==='prepare_draft'&&!event.result.error)showDraft(event.result)}
 $('search-form').onsubmit=async e=>{e.preventDefault();try{notice();await search($('query').value)}catch(err){notice(err.message)}};
 $('refresh').onclick=status;$('draft-kind').onchange=()=>{syncTarget();invalidateDraft()};$('draft-content').oninput=invalidateDraft;
 $('prepare').onclick=async()=>{try{notice();const data={kind:$('draft-kind').value,content:$('draft-content').value};if(data.kind==='correction'){if(!target)throw Error('Open an original record and choose a correction target first.');data.target_idx=target.idx;data.target_hash=target.hash}showDraft(await api('draft',data))}catch(e){invalidateDraft();notice(e.message)}};
@@ -352,13 +357,13 @@ try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type
 // Appearance preferences are local UI state, not HOLO evidence or authority.
 // Appearance preferences are local presentation state, never retained HOLO evidence.
 const appearanceKey='envpath.appearance.v1';
-const appearanceDefaults={theme:'space',accent:'#b8c7d5',effect:'off',speed:4,brightness:4,complexity:4,background:'default'};
+const appearanceDefaults={theme:'space',accent:'#b8c7d5',effect:'off',speed:4,brightness:4,complexity:4,background:'default',expandToolErrors:false};
 const backgroundScenes=['default','stars','black-hole','electric','matrix','binary-matrix','clock','water'];
 const motionEffects=['off','rgb','kaleidoscope','fractal','fractal-kaleidoscope'];
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 let appearance={...appearanceDefaults},motionFrame=0,lastMotionFrame=0,fractalFrame=0,lastFractalFrame=0;
 function validAccent(v){return typeof v==='string'&&/^#[0-9a-fA-F]{6}$/.test(v)}
-function readAppearance(){try{const p=JSON.parse(localStorage.getItem(appearanceKey));return {background:backgroundScenes.includes(p?.background)?p.background:'default',theme:p&&p.theme==='light'?'light':'space',accent:p&&validAccent(p.accent)?p.accent:appearanceDefaults.accent,effect:p&&motionEffects.includes(p.effect)?p.effect:'off',speed:p&&Number.isInteger(p.speed)&&p.speed>=1&&p.speed<=10?p.speed:4,brightness:p&&Number.isInteger(p.brightness)&&p.brightness>=1&&p.brightness<=10?p.brightness:4,complexity:p&&Number.isInteger(p.complexity)&&p.complexity>=1&&p.complexity<=10?p.complexity:4}}catch(_){return {...appearanceDefaults}}}
+function readAppearance(){try{const p=JSON.parse(localStorage.getItem(appearanceKey));return {expandToolErrors:p?.expandToolErrors===true,background:backgroundScenes.includes(p?.background)?p.background:'default',theme:p&&p.theme==='light'?'light':'space',accent:p&&validAccent(p.accent)?p.accent:appearanceDefaults.accent,effect:p&&motionEffects.includes(p.effect)?p.effect:'off',speed:p&&Number.isInteger(p.speed)&&p.speed>=1&&p.speed<=10?p.speed:4,brightness:p&&Number.isInteger(p.brightness)&&p.brightness>=1&&p.brightness<=10?p.brightness:4,complexity:p&&Number.isInteger(p.complexity)&&p.complexity>=1&&p.complexity<=10?p.complexity:4}}catch(_){return {...appearanceDefaults}}}
 function setAccent(value){document.documentElement.style.setProperty('--green',value);document.documentElement.style.setProperty('--accent',value)}
 const sceneCanvas = $('workspace-scene');
 const sceneContext = sceneCanvas.getContext('2d');
@@ -834,6 +839,7 @@ function applyAppearance(p){
   appearance={...p};
   document.documentElement.dataset.theme=p.theme;
   $('appearance-theme').value=p.theme;
+  $('tool-errors-expand').checked=p.expandToolErrors;
   $('appearance-background').value=p.background;
   $('appearance-accent').value=p.accent;
   $('appearance-effect').value=p.effect;
@@ -852,6 +858,7 @@ function toggleAppearance(open) {
 }
 $('appearance-toggle').onclick=()=>toggleAppearance($('appearance-panel').hidden);
 $('appearance-close').onclick=()=>toggleAppearance(false);
+$('tool-errors-expand').onchange=()=>updateAppearance({expandToolErrors:$('tool-errors-expand').checked});
 $('appearance-theme').onchange=()=>updateAppearance({theme:$('appearance-theme').value});
 $('appearance-accent').oninput=()=>updateAppearance({accent:$('appearance-accent').value});
 $('appearance-effect').onchange=()=>updateAppearance({effect:$('appearance-effect').value});
@@ -1387,6 +1394,7 @@ async function convertSelectedCsv(source) {
     return converted.json;
   } catch (error) {
     summary.textContent = label + 'Error';
+    activity.open = appearance.expandToolErrors;
     result.textContent = error.message;
     throw error;
   }

@@ -379,3 +379,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for EnvPath CSV attempt history.
 ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
 EVIDENCE_REF: Browser integration test for Create and chat errors, a successful retry, activity order, and exclusion of CSV contents.
+
+### ENTRY-020
+
+ENTRY_ID: ENTRY-020
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: e4bf87a
+INFORMATION_CLASS: CLAIM
+CONTENT: Added an EnvPath preference that automatically opens new Tool activity errors.
+SOURCE: Operator direction, existing appearance preferences, Tool activity, and browser tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows browser verification and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for the EnvPath tool error display option.
+ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
+EVIDENCE_REF: Browser assertions for default state, reload, reset, and error visibility after a successful CSV retry.
