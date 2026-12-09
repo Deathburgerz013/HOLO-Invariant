@@ -14,6 +14,17 @@ No new runtime packages are required. The selected chain defaults to the
 existing `holo_memory.jsonl`; an absent chain stays absent and displays zero
 records. EnvPath never seeds, repairs, appends, or overwrites that file.
 
+## Create
+
+Open **Create**, choose a UTF-8 CSV file, then select **Convert** to preview
+and download JSON. The comma-separated file needs a header row with distinct,
+non-empty names. Fields remain strings, including leading zeros. The input
+limit is 8 KiB and the JSON output limit is 256 KiB.
+
+EnvPath sends the selected file contents to its local server. The conversion
+runs through `holosim.csv_converter.csv_to_json`. The browser holds the result
+until you choose to download it.
+
 ## Calendar
 
 Open **Calendar** in the sidebar to see the current month in the browser's

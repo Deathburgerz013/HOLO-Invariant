@@ -307,3 +307,39 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for the EnvPath calendar and branding.
 ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
 EVIDENCE_REF: Proposed patch and browser regression for navigation, leap day, Today, and Holo/Sim branding.
+
+### ENTRY-016
+
+ENTRY_ID: ENTRY-016
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 6bdf19e
+INFORMATION_CLASS: CLAIM
+CONTENT: Added bounded CSV-to-JSON conversion and an EnvPath Create tab for file selection, preview, and download.
+SOURCE: Operator's Create and converter direction, EnvPath's HTTP handlers and interface, and the tracked-path inventory.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows browser verification and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for the first EnvPath Create tool.
+ARTIFACT_REF: holosim/csv_converter.py; holosim/envpath.py; holosim/envpath_ui.py
+EVIDENCE_REF: Proposed patch and tests for conversion limits, CSV errors, browser preview, and download.
+
+### ENTRY-017
+
+ENTRY_ID: ENTRY-017
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 6bdf19e
+INFORMATION_CLASS: CLAIM
+CONTENT: Assigned short IDs to the CSV parameter cases so pytest can publish their names on Windows.
+SOURCE: Operator-supplied Windows pytest output for the EnvPath CSV converter patch.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows rerun and independent review of the correction are pending.
+CORRECTS_ENTRY: ENTRY-016
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for test collection and Windows compatibility.
+ARTIFACT_REF: tests/test_csv_converter.py
+EVIDENCE_REF: First Windows run reported 90 passed and 2 errors in 73.74s. Setup and teardown of the same oversized UTF-8 case raised ValueError while setting PYTEST_CURRENT_TEST because the expanded test ID exceeded 32767 characters. The case produced no converter assertion result.
