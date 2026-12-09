@@ -32,6 +32,11 @@ shows its JSON preview and download, or its error, in the transcript. The
 command, file contents, and result stay outside the Ollama conversation
 history.
 
+**Home → Tool activity** lists CSV attempts from Create and chat in the order
+they started. Expand an error entry to read the reason. Retrying or starting a
+new chat preserves earlier CSV entries on the open page. Entries contain the
+source, outcome, and error message. Reloading the page clears them.
+
 ## Calendar
 
 Open **Calendar** in the sidebar to see the current month in the browser's

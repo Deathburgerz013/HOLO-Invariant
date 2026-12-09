@@ -5466,3 +5466,15 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH CSV TOOL ACTIVITY                                     |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_ui.py                         |
+| | FOCUSED_TEST: tests/test_envpath_ui.py                         |
+| | Shows each CSV attempt from Create or chat on the open page. |
+| | A retry retains the previous result and error message.       |
+| | The activity records source and outcome without CSV content. |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
