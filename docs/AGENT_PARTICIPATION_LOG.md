@@ -433,3 +433,39 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for the EnvPath microphone recorder.
 ARTIFACT_REF: holosim/envpath.py; holosim/envpath_ui.py; tests/test_envpath_ui.py
 EVIDENCE_REF: Browser regression exercising permission denial, retry, track release, playback, and download using a generated audio stream.
+
+### ENTRY-023
+
+ENTRY_ID: ENTRY-023
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 7c795f1
+INFORMATION_CLASS: CLAIM
+CONTENT: Added browser-local screen recording to EnvPath Create using the microphone recorder lifecycle.
+SOURCE: Operator direction, EnvPath Create and Tool activity, and the browser screen-sharing API.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows browser verification with the real sharing picker and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for the EnvPath screen recorder.
+ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
+EVIDENCE_REF: Browser regression exercising picker rejection, a generated video stream, a simulated sharing-end event, playback, download, and activity retention.
+
+### ENTRY-024
+
+ENTRY_ID: ENTRY-024
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 7c795f1
+INFORMATION_CLASS: CLAIM
+CONTENT: The first Windows run reported 92 passed and one screen preview playback failure. Chrome rejected the recorded source with NotSupportedError.
+SOURCE: Operator-provided Windows pytest output.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: The exact cause of the rejected source is unknown. Windows retest and independent review are pending.
+CORRECTS_ENTRY: ENTRY-023
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for screen recording playback compatibility.
+ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
+EVIDENCE_REF: Explicit video codecs with a playback support check, and a browser test that waits for recorder output before simulating the share ending.
