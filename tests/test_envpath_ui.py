@@ -684,3 +684,85 @@ def test_microphone_recording_stays_in_envpath_browser(page, tmp_path):
         server.shutdown()
         server.server_close()
         worker.join(timeout=3)
+
+
+def test_screen_recording_finishes_when_browser_stops_sharing(page, tmp_path):
+    from holosim.envpath import EnvPathWorkspace, make_server
+
+    chain = tmp_path / 'memory.jsonl'
+    server = make_server(EnvPathWorkspace(chain), port=0,
+                         projects_file=tmp_path / 'projects.sqlite3')
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        posts = []
+        page.on('request', lambda request: posts.append(request.url)
+                if request.method == 'POST' and not request.url.endswith('/api/status') else None)
+        page.goto(f'http://127.0.0.1:{server.server_port}/')
+        page.evaluate("""() => {
+          const start = MediaRecorder.prototype.start;
+          MediaRecorder.prototype.start = function () {
+            this.addEventListener('dataavailable', event => {
+              if (event.data.size) window.screenVideoEncoded = true;
+            });
+            return start.call(this, 100);
+          };
+          navigator.mediaDevices.getDisplayMedia = async options => {
+            window.screenOptions = options;
+            if (!window.screenPickerOpened) {
+              window.screenPickerOpened = true;
+              throw new DOMException('Cancelled', 'NotAllowedError');
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const stream = canvas.captureStream(30);
+            window.testScreenTrack = stream.getVideoTracks()[0];
+            let frame = 0;
+            const draw = setInterval(() => {
+              ctx.fillStyle = frame++ % 2 ? 'blue' : 'red';
+              ctx.fillRect(0, 0, 64, 64);
+            }, 33);
+            testScreenTrack.addEventListener('ended', () => clearInterval(draw));
+            return stream;
+          };
+        }""")
+        page.get_by_role('button', name='Create', exact=True).click()
+        record = page.get_by_role('button', name='Record screen')
+        download = page.get_by_role('button', name='Download video')
+        status = page.locator('#screen-status')
+        assert download.is_disabled()
+        record.click()
+        status.filter(has_text='Screen sharing was cancelled or denied.').wait_for()
+        record.click()
+        status.filter(has_text='Recording…').wait_for()
+        assert page.evaluate('() => screenOptions') == {'video': True, 'audio': False}
+
+        # Wait for the encoder before simulating the browser's Stop sharing action.
+        page.wait_for_function("() => window.screenVideoEncoded === true")
+        page.evaluate("() => testScreenTrack.dispatchEvent(new Event('ended'))")
+        preview = page.locator('#screen-preview')
+        preview.wait_for()
+        assert page.evaluate('() => testScreenTrack.readyState') == 'ended'
+        preview.evaluate('(video) => video.play()')
+        page.wait_for_function("() => document.querySelector('#screen-preview').currentTime > 0")
+        with page.expect_download() as received:
+            download.click()
+        video = received.value
+        assert video.suggested_filename == 'screen-recording.webm'
+        assert video.path().read_bytes().startswith(bytes.fromhex('1a45dfa3'))
+
+        page.get_by_role('button', name='Home', exact=True).click()
+        page.get_by_role('button', name='New chat').click()
+        activity = page.locator('#screen-tool-activity')
+        assert activity.locator('summary').all_text_contents() == [
+            'Screen · Create · Error', 'Screen · Create · Succeeded',
+        ]
+        activity.locator('summary').first.click()
+        assert activity.get_by_text('Screen sharing was cancelled or denied.').is_visible()
+        assert not posts
+        assert not chain.exists()
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join(timeout=3)

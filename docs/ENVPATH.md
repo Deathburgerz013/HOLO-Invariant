@@ -56,6 +56,15 @@ minutes. EnvPath keeps the latest clip in the open browser page. The audio stays
 in the browser, and downloading saves a copy to your device. Tool activity
 keeps permission errors visible after a retry or New chat until the page reloads.
 
+### Screen recorder
+
+Open Create and choose **Record screen**. Pick a tab, window, or screen in the
+browser’s sharing dialog. EnvPath captures video only. **Stop screen recording**
+or the browser’s **Stop sharing** control finishes the clip for local playback
+and download. Leaving Create also stops capture. EnvPath uses the same five-minute
+stop timer as the microphone recorder. Tool activity keeps earlier attempts
+through retries and New chat until the page reloads.
+
 ## Calendar
 
 Open **Calendar** in the sidebar to see the current month in the browser's
