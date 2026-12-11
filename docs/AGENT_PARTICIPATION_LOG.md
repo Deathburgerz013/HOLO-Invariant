@@ -505,3 +505,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for retry-only suite evidence.
 ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
 EVIDENCE_REF: CLI regression checks explicit selection, exact report bytes and hashes, and a failure followed by a passing retry.
+
+### ENTRY-027
+
+ENTRY_ID: ENTRY-027
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 438a061
+INFORMATION_CLASS: CLAIM
+CONTENT: Added exact testcase selection for pytest snapshots from reports with multiple identities.
+SOURCE: Operator direction and existing pytest correction snapshot reports.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows verification and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for snapshot testcase selection.
+ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
+EVIDENCE_REF: Regression checks exact selection, repeated findings for one identity, and byte retention for both reports.

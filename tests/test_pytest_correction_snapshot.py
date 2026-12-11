@@ -113,3 +113,54 @@ def test_retry_without_patch_requires_explicit_cli_choice(tmp_path):
         retained = snapshot[key]["junit_xml"]
         assert base64.b64decode(retained["base64"]) == source.read_bytes()
         assert retained["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+
+
+def test_select_case_from_full_report_and_keep_focused_retry(tmp_path):
+    before = tmp_path / "before.xml"
+    retry = tmp_path / "retry.xml"
+    output = tmp_path / "snapshot.json"
+    before.write_bytes(
+        b'<testsuites><testsuite>'
+        b'<testcase classname="suite" name="test_fetch[offline]">'
+        b'<failure message="Connection reset"/></testcase>'
+        b'<testcase classname="suite" name="test_fetch[offline]">'
+        b'<error message="Cleanup failed"/></testcase>'
+        b'<testcase classname="suite" name="test_fetch[online]">'
+        b'<failure message="Unrelated failure"/></testcase>'
+        b'</testsuite></testsuites>'
+    )
+    retry.write_bytes(
+        b'<testsuite><testcase classname="suite" name="test_fetch[offline]"/></testsuite>'
+    )
+    command = [
+        sys.executable, "-m", "holosim.pytest_correction_snapshot",
+        "--before", str(before), "--no-patch", "--retry", str(retry),
+        "--output", str(output),
+    ]
+    for selection in ([], ["--before-case", "suite", "test_fetch"]):
+        rejected = subprocess.run(command + selection, capture_output=True, timeout=30)
+        assert rejected.returncode == 1
+        assert not output.exists()
+
+    subprocess.run(
+        command + ["--before-case", "suite", "test_fetch[offline]"],
+        check=True, timeout=30,
+    )
+    snapshot = json.loads(output.read_bytes())
+    assert snapshot["before"]["name"] == "test_fetch[offline]"
+    assert snapshot["before"]["outcome"] == "ERROR"
+    assert [finding["message"] for finding in snapshot["before"]["findings"]] == [
+        "Connection reset", "Cleanup failed",
+    ]
+    assert snapshot["retry"]["outcome"] == "PASSED"
+    for side, source in (("before", before), ("retry", retry)):
+        retained = snapshot[side]["junit_xml"]
+        assert base64.b64decode(retained["base64"]) == source.read_bytes()
+        assert retained["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+
+    selected_retry = build_snapshot(
+        before, None, before,
+        before_case=("suite", "test_fetch[offline]"),
+        retry_case=("suite", "test_fetch[online]"),
+    )
+    assert selected_retry["retry"]["findings"][0]["message"] == "Unrelated failure"

@@ -5550,3 +5550,15 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | PYTEST SNAPSHOT CASE SELECTION                                 |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/pytest_correction_snapshot.py         |
+| | FOCUSED_TEST: tests/test_pytest_correction_snapshot.py         |
+| | Selects by exact JUnit classname and name per report.         |
+| | Retains every finding for the selected identity.              |
+| | Both input reports remain embedded byte for byte.            |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
