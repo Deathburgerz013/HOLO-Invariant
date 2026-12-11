@@ -21,3 +21,18 @@ to 4 MiB. The output must be a new file.
 The pairing is operator supplied. A passing report records a passing retry
 under the conditions of that run. Patch application, test equivalence, and root
 cause require additional evidence.
+
+## Retry without a patch
+
+For an incident such as an interrupted dependency fetch, capture the failing case
+and its retry as separate single-case JUnit reports. Use `--no-patch` when you have
+no patch to attach.
+
+```powershell
+python -m holosim.pytest_correction_snapshot --before D:/before.xml --no-patch --retry D:/retry.xml --output D:/snapshot.json
+```
+
+This writes version 2 with `correction_patch: null` and preserves both reports
+with their hashes. This records the absence of a supplied patch. Verifying that
+the code and environment were unchanged requires separate evidence. Snapshots
+created with `--patch` keep the version 1 format.
