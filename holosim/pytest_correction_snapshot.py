@@ -1,0 +1,107 @@
+"""Preserve one pytest problem, a supplied correction, and one retry."""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+MAX_ARTIFACT_BYTES = 4 * 1024 * 1024
+
+
+def _read_artifact(path: Path) -> bytes:
+    with path.open("rb") as artifact:
+        data = artifact.read(MAX_ARTIFACT_BYTES + 1)
+    if not data or len(data) > MAX_ARTIFACT_BYTES:
+        raise ValueError(f"{path}: expected a nonempty artifact up to 4 MiB")
+    return data
+
+
+def _preserve(data: bytes) -> dict[str, str]:
+    return {
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "base64": base64.b64encode(data).decode("ascii"),
+    }
+
+
+def _observe(report: bytes, label: str) -> dict:
+    xml = report.decode("utf-8")
+    if "<!DOCTYPE" in xml:
+        raise ValueError(f"{label}: document types are unsupported")
+    root = ET.fromstring(xml)
+    if root.tag == "testsuites":
+        cases = root.findall("./testsuite/testcase")
+    elif root.tag == "testsuite":
+        cases = root.findall("./testcase")
+    else:
+        cases = []
+    identities = {(case.get("classname"), case.get("name")) for case in cases}
+    if len(identities) != 1:
+        raise ValueError(f"{label}: expected a pytest JUnit report with exactly one testcase identity")
+    classname, name = identities.pop()
+    if not classname or not name:
+        raise ValueError(f"{label}: testcase identity is missing")
+    findings = [
+        {"kind": child.tag.upper(), "message": child.get("message"), "detail": child.text}
+        for case in cases
+        for child in case
+        if child.tag in {"error", "failure", "skipped"}
+    ]
+    outcomes = {finding["kind"] for finding in findings}
+    outcome = next(
+        (kind for kind in ("ERROR", "FAILURE", "SKIPPED") if kind in outcomes), "PASSED"
+    )
+    return {
+        "classname": classname,
+        "name": name,
+        "outcome": outcome,
+        "findings": findings,
+        "junit_xml": _preserve(report),
+    }
+
+
+def build_snapshot(before: Path, patch: Path, retry: Path) -> dict:
+    """Pair operator-supplied artifacts without asserting causality or authority."""
+    original = _observe(_read_artifact(before), "before")
+    rerun = _observe(_read_artifact(retry), "retry")
+    if original["outcome"] not in {"ERROR", "FAILURE"}:
+        raise ValueError("before: expected an ERROR or FAILURE")
+    return {
+        "type": "pytest_correction_snapshot",
+        "version": 1,
+        "before": original,
+        "correction_patch": _preserve(_read_artifact(patch)),
+        "retry": rerun,
+        "association": "OPERATOR_SUPPLIED",
+        "interpretation_notice": (
+            "The reports show their recorded outcomes. The supplied files alone do not "
+            "prove patch application, test equivalence, or root cause."
+        ),
+        "truth_claimed": False,
+        "accepted": False,
+        "execution_authority": "NONE",
+        "write_authority": "NONE",
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--before", type=Path, required=True, help="Original single-case JUnit XML")
+    parser.add_argument("--patch", type=Path, required=True, help="Exact correction patch")
+    parser.add_argument("--retry", type=Path, required=True, help="Retry single-case JUnit XML")
+    parser.add_argument("--output", type=Path, required=True, help="New snapshot JSON file")
+    args = parser.parse_args()
+    try:
+        snapshot = build_snapshot(args.before, args.patch, args.retry)
+        encoded = (json.dumps(snapshot, indent=2, sort_keys=True) + "\n").encode("utf-8")
+        with args.output.open("xb") as output:
+            output.write(encoded)
+    except (OSError, ValueError, ET.ParseError) as error:
+        parser.exit(1, f"{parser.prog}: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

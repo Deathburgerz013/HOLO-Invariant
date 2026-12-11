@@ -469,3 +469,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for screen recording playback compatibility.
 ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
 EVIDENCE_REF: Explicit video codecs with a playback support check, and a browser test that waits for recorder output before simulating the share ending.
+
+### ENTRY-025
+
+ENTRY_ID: ENTRY-025
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 5c4d7da
+INFORMATION_CLASS: CLAIM
+CONTENT: Added a pytest correction snapshot that preserves a problem report, the supplied patch, and a retry report.
+SOURCE: Operator direction and pytest JUnit reports.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows verification and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for suite correction evidence.
+ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
+EVIDENCE_REF: Focused regression runs a fixture error before a correction and a passing assertion afterward, checking exact retained bytes and hashes.

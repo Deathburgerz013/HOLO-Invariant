@@ -5526,3 +5526,15 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | PYTEST CORRECTION SNAPSHOT                                     |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/pytest_correction_snapshot.py         |
+| | FOCUSED_TEST: tests/test_pytest_correction_snapshot.py         |
+| | Retains original and retry JUnit reports and a supplied patch.|
+| | Artifact bytes are preserved with SHA-256 identities.        |
+| | Association is operator supplied. Causality is unverified.   |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
