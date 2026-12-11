@@ -1,0 +1,85 @@
+import base64
+import hashlib
+import json
+import subprocess
+import sys
+
+import pytest
+
+from holosim.pytest_correction_snapshot import build_snapshot
+
+
+def test_snapshot_retains_pytest_error_patch_and_passing_retry(tmp_path):
+    case = tmp_path / "test_example.py"
+    original = b"""import pytest
+
+@pytest.fixture
+def value():
+    raise ValueError("fixture could not start")
+
+def test_example(value):
+    assert value == 3
+"""
+    corrected = original.replace(b'raise ValueError("fixture could not start")', b"return 3")
+    before = tmp_path / "before.xml"
+    retry = tmp_path / "retry.xml"
+    patch = tmp_path / "fix.diff"
+    patch.write_bytes(
+        b"diff --git a/test_example.py b/test_example.py\n"
+        b"--- a/test_example.py\n+++ b/test_example.py\n"
+        b"@@ -5 +5 @@\n"
+        b'-    raise ValueError("fixture could not start")\n+    return 3\n'
+    )
+    for source, report, exit_code in ((original, before, 1), (corrected, retry, 0)):
+        case.write_bytes(source)
+        result = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", case.name, f"--junitxml={report}"],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert result.returncode == exit_code, result.stdout + result.stderr
+
+    output = tmp_path / "snapshot.json"
+    command = [
+        sys.executable, "-m", "holosim.pytest_correction_snapshot",
+        "--before", str(before), "--patch", str(patch), "--retry", str(retry),
+        "--output", str(output),
+    ]
+    subprocess.run(command, check=True, timeout=30)
+    saved = output.read_bytes()
+    snapshot = json.loads(saved)
+    duplicate = subprocess.run(command, capture_output=True, timeout=30)
+    assert duplicate.returncode == 1
+    assert output.read_bytes() == saved
+    assert snapshot["before"]["outcome"] == "ERROR"
+    assert "ValueError" in snapshot["before"]["findings"][0]["detail"]
+    assert snapshot["retry"]["outcome"] == "PASSED"
+    assert snapshot["association"] == "OPERATOR_SUPPLIED"
+    for retained, source in (
+        (snapshot["before"]["junit_xml"], before),
+        (snapshot["correction_patch"], patch),
+        (snapshot["retry"]["junit_xml"], retry),
+    ):
+        assert base64.b64decode(retained["base64"]) == source.read_bytes()
+        assert retained["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+
+
+def test_snapshot_retains_failure_after_retry_and_rejects_multi_case_report(tmp_path):
+    report = tmp_path / "report.xml"
+    patch = tmp_path / "fix.diff"
+    patch.write_bytes(b"correction input")
+    case = '<testcase classname="test_example" name="test_example"><failure/></testcase>'
+    report.write_text(f"<testsuite>{case}</testsuite>", encoding="utf-8")
+
+    snapshot = build_snapshot(report, patch, report)
+    assert snapshot["before"]["outcome"] == snapshot["retry"]["outcome"] == "FAILURE"
+    teardown = case.replace("<failure/>", '<error message="teardown error"/>')
+    report.write_text(f"<testsuite>{case}{teardown}</testsuite>", encoding="utf-8")
+    snapshot = build_snapshot(report, patch, retry=report)
+    assert [finding["kind"] for finding in snapshot["before"]["findings"]] == ["FAILURE", "ERROR"]
+    other_case = case.replace('name="test_example"', 'name="test_other"')
+    report.write_text(f"<testsuite>{case}{other_case}</testsuite>", encoding="utf-8")
+    with pytest.raises(ValueError, match="exactly one testcase"):
+        build_snapshot(report, patch, report)
