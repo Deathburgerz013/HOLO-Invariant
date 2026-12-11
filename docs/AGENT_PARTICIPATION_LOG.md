@@ -487,3 +487,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for suite correction evidence.
 ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
 EVIDENCE_REF: Focused regression runs a fixture error before a correction and a passing assertion afterward, checking exact retained bytes and hashes.
+
+### ENTRY-026
+
+ENTRY_ID: ENTRY-026
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 5384a23
+INFORMATION_CLASS: CLAIM
+CONTENT: Added explicit retry-only pytest snapshots with no supplied patch.
+SOURCE: Operator direction and the post-merge dependency-fetch failure followed by a passing retry.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows verification and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for retry-only suite evidence.
+ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
+EVIDENCE_REF: CLI regression checks explicit selection, exact report bytes and hashes, and a failure followed by a passing retry.

@@ -1,4 +1,4 @@
-"""Preserve one pytest problem, a supplied correction, and one retry."""
+"""Preserve one pytest problem, an optional supplied correction, and one retry."""
 
 from __future__ import annotations
 
@@ -63,23 +63,29 @@ def _observe(report: bytes, label: str) -> dict:
     }
 
 
-def build_snapshot(before: Path, patch: Path, retry: Path) -> dict:
+def build_snapshot(before: Path, patch: Path | None, retry: Path) -> dict:
     """Pair operator-supplied artifacts without asserting causality or authority."""
     original = _observe(_read_artifact(before), "before")
     rerun = _observe(_read_artifact(retry), "retry")
     if original["outcome"] not in {"ERROR", "FAILURE"}:
         raise ValueError("before: expected an ERROR or FAILURE")
+    notice = (
+        "The reports show their recorded outcomes. The supplied files alone do not "
+        "prove patch application, test equivalence, or root cause."
+    )
+    if patch is None:
+        notice = (
+            "No patch was supplied. The reports show their recorded outcomes and do not "
+            "establish that the code or environment was unchanged or explain the outcome."
+        )
     return {
         "type": "pytest_correction_snapshot",
-        "version": 1,
+        "version": 2 if patch is None else 1,
         "before": original,
-        "correction_patch": _preserve(_read_artifact(patch)),
+        "correction_patch": None if patch is None else _preserve(_read_artifact(patch)),
         "retry": rerun,
         "association": "OPERATOR_SUPPLIED",
-        "interpretation_notice": (
-            "The reports show their recorded outcomes. The supplied files alone do not "
-            "prove patch application, test equivalence, or root cause."
-        ),
+        "interpretation_notice": notice,
         "truth_claimed": False,
         "accepted": False,
         "execution_authority": "NONE",
@@ -90,7 +96,9 @@ def build_snapshot(before: Path, patch: Path, retry: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--before", type=Path, required=True, help="Original single-case JUnit XML")
-    parser.add_argument("--patch", type=Path, required=True, help="Exact correction patch")
+    correction = parser.add_mutually_exclusive_group(required=True)
+    correction.add_argument("--patch", type=Path, help="Exact correction patch")
+    correction.add_argument("--no-patch", action="store_true", help="Record a retry without a supplied patch")
     parser.add_argument("--retry", type=Path, required=True, help="Retry single-case JUnit XML")
     parser.add_argument("--output", type=Path, required=True, help="New snapshot JSON file")
     args = parser.parse_args()

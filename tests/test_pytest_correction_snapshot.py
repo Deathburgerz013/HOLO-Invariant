@@ -53,6 +53,7 @@ def test_example(value):
     duplicate = subprocess.run(command, capture_output=True, timeout=30)
     assert duplicate.returncode == 1
     assert output.read_bytes() == saved
+    assert snapshot["version"] == 1
     assert snapshot["before"]["outcome"] == "ERROR"
     assert "ValueError" in snapshot["before"]["findings"][0]["detail"]
     assert snapshot["retry"]["outcome"] == "PASSED"
@@ -83,3 +84,32 @@ def test_snapshot_retains_failure_after_retry_and_rejects_multi_case_report(tmp_
     report.write_text(f"<testsuite>{case}{other_case}</testsuite>", encoding="utf-8")
     with pytest.raises(ValueError, match="exactly one testcase"):
         build_snapshot(report, patch, report)
+
+
+def test_retry_without_patch_requires_explicit_cli_choice(tmp_path):
+    before = tmp_path / "before.xml"
+    retry = tmp_path / "retry.xml"
+    output = tmp_path / "snapshot.json"
+    report = b'<testsuite><testcase classname="suite" name="test_fetch">%s</testcase></testsuite>'
+    before.write_bytes(report % b'<failure message="Connection reset"/>')
+    retry.write_bytes(report % b"")
+    command = [
+        sys.executable, "-m", "holosim.pytest_correction_snapshot",
+        "--before", str(before), "--retry", str(retry), "--output", str(output),
+    ]
+    for arguments in ([], ["--no-patch", "--patch", str(before)]):
+        rejected = subprocess.run(command + arguments, capture_output=True, timeout=30)
+        assert rejected.returncode == 2
+        assert not output.exists()
+
+    subprocess.run(command + ["--no-patch"], check=True, timeout=30)
+    snapshot = json.loads(output.read_bytes())
+    assert snapshot["version"] == 2
+    assert snapshot["correction_patch"] is None
+    assert snapshot["before"]["outcome"] == "FAILURE"
+    assert snapshot["before"]["findings"][0]["message"] == "Connection reset"
+    assert snapshot["retry"]["outcome"] == "PASSED"
+    for key, source in (("before", before), ("retry", retry)):
+        retained = snapshot[key]["junit_xml"]
+        assert base64.b64decode(retained["base64"]) == source.read_bytes()
+        assert retained["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
