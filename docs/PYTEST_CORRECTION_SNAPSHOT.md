@@ -36,3 +36,19 @@ This writes version 2 with `correction_patch: null` and preserves both reports
 with their hashes. This records the absence of a supplied patch. Verifying that
 the code and environment were unchanged requires separate evidence. Snapshots
 created with `--patch` keep the version 1 format.
+
+## Select a case from a full report
+
+Use `--before-case CLASSNAME NAME` when the original report contains multiple
+testcase identities. Copy the exact `classname` and `name` attributes from the
+JUnit `testcase` element, including any parameter ID. Use `--retry-case` in the
+same way if the retry report contains multiple identities. Each selector applies
+to its own report. Omit a selector when that report contains one identity.
+
+```powershell
+python -m holosim.pytest_correction_snapshot --before D:/full.xml --before-case 'tests.test_example' 'test_case[offline]' --no-patch --retry D:/retry.xml --output D:/snapshot.json
+```
+
+The summary includes every finding for the selected identity. The embedded XML
+and its hash cover the entire original file, including other testcases. Each
+report is subject to the existing 4 MiB limit.
