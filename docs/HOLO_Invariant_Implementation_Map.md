@@ -5562,3 +5562,14 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH PIXEL ECLIPSE                                         |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_ui.py                         |
+| | FOCUSED_TEST: tests/test_envpath_ui.py                         |
+| | Draws a pixel city and rotating rings on the scene canvas.   |
+| | Uses appearance settings for motion speed and RGB color.     |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

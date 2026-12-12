@@ -523,3 +523,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for snapshot testcase selection.
 ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
 EVIDENCE_REF: Regression checks exact selection, repeated findings for one identity, and byte retention for both reports.
+
+### ENTRY-028
+
+ENTRY_ID: ENTRY-028
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 4f368df
+INFORMATION_CLASS: CLAIM
+CONTENT: Added Pixel Eclipse to EnvPath background options.
+SOURCE: Operator-supplied hoodie reference and the EnvPath canvas scene controls.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows visual verification and independent review are pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: UNKNOWN
+ROLE: Implementation assistant for EnvPath background animation.
+ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
+EVIDENCE_REF: Browser checks for background persistence, reduced motion, and changing frames in RGB mode.
