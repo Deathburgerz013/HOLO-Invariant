@@ -98,6 +98,7 @@ body.background-view {overflow:hidden}
 }
 #workspace-scene{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;background:#020309}
 #workspace-scene[hidden]{display:none}
+:root[data-background="pixel-eclipse"] #workspace-scene{image-rendering:pixelated}
 #envpath-time{align-self:flex-start;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 :root[data-background]:not([data-background="default"]) body::before{visibility:hidden;animation:none}
 :root[data-background]:not([data-background="default"]) body{background-image:none}
@@ -221,7 +222,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <label><input id="tool-errors-expand" type="checkbox"> Automatically expand tool errors</label>
 </section>
 <h3>Appearance</h3>
-<label for="appearance-theme">Theme<select id="appearance-theme"><option value="space">Black space</option><option value="light">Original light</option></select></label><label for="appearance-background">Background<select id="appearance-background"><option value="default">Theme default</option><option value="stars">Starfield</option><option value="black-hole">Black hole</option><option value="electric">Electric</option><option value="matrix">Matrix-style rain</option><option value="binary-matrix">Binary Matrix</option><option value="clock">Clock</option><option value="water">Water</option></select></label><label for="appearance-accent">Accent color<input id="appearance-accent" type="color" value="#b8c7d5"></label><label for="appearance-effect">Color motion<select id="appearance-effect"><option value="off">Off (static color)</option><option value="rgb">RGB cycle</option><option value="kaleidoscope">Kaleidoscope</option><option value="fractal">Fractal</option><option value="fractal-kaleidoscope">Fractal kaleidoscope</option></select></label><label for="appearance-brightness">Fractal brightness<input id="appearance-brightness" type="range" min="1" max="10" step="1" value="4"></label><label for="appearance-complexity">Fractal complexity<input id="appearance-complexity" type="range" min="1" max="10" step="1" value="4"></label><label for="appearance-speed">Motion speed<input id="appearance-speed" type="range" min="1" max="10" step="1" value="4"></label><p class="small motion-hint">Animation stays behind controls. Reduced-motion settings are respected.</p><p class="small">Preferences stay in this browser. No changes to retained evidence.</p><div class="appearance-actions"><button id="appearance-reset" type="button">Reset</button><button id="appearance-close" type="button">Close</button></div></aside>
+<label for="appearance-theme">Theme<select id="appearance-theme"><option value="space">Black space</option><option value="light">Original light</option></select></label><label for="appearance-background">Background<select id="appearance-background"><option value="default">Theme default</option><option value="stars">Starfield</option><option value="black-hole">Black hole</option><option value="electric">Electric</option><option value="matrix">Matrix-style rain</option><option value="binary-matrix">Binary Matrix</option><option value="clock">Clock</option><option value="water">Water</option><option value="pixel-eclipse">Pixel Eclipse</option></select></label><label for="appearance-accent">Accent color<input id="appearance-accent" type="color" value="#b8c7d5"></label><label for="appearance-effect">Color motion<select id="appearance-effect"><option value="off">Off (static color)</option><option value="rgb">RGB cycle</option><option value="kaleidoscope">Kaleidoscope</option><option value="fractal">Fractal</option><option value="fractal-kaleidoscope">Fractal kaleidoscope</option></select></label><label for="appearance-brightness">Fractal brightness<input id="appearance-brightness" type="range" min="1" max="10" step="1" value="4"></label><label for="appearance-complexity">Fractal complexity<input id="appearance-complexity" type="range" min="1" max="10" step="1" value="4"></label><label for="appearance-speed">Motion speed<input id="appearance-speed" type="range" min="1" max="10" step="1" value="4"></label><p class="small motion-hint">Animation stays behind controls. Reduced-motion settings are respected.</p><p class="small">Preferences stay in this browser. No changes to retained evidence.</p><div class="appearance-actions"><button id="appearance-reset" type="button">Reset</button><button id="appearance-close" type="button">Close</button></div></aside>
 
 <section class="intro"><div><h1>A place to continue.</h1><p class="sub">Find what was retained. Explore what comes next.</p></div><div id="status" role="status">Checking selected evidence…</div></section>
 <div id="notice" role="alert"></div>
@@ -389,7 +390,7 @@ try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type
 // Appearance preferences are local presentation state, never retained HOLO evidence.
 const appearanceKey='envpath.appearance.v1';
 const appearanceDefaults={theme:'space',accent:'#b8c7d5',effect:'off',speed:4,brightness:4,complexity:4,background:'default',expandToolErrors:false};
-const backgroundScenes=['default','stars','black-hole','electric','matrix','binary-matrix','clock','water'];
+const backgroundScenes=['default','stars','black-hole','electric','matrix','binary-matrix','clock','water','pixel-eclipse'];
 const motionEffects=['off','rgb','kaleidoscope','fractal','fractal-kaleidoscope'];
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 let appearance={...appearanceDefaults},motionFrame=0,lastMotionFrame=0,fractalFrame=0,lastFractalFrame=0;
@@ -755,6 +756,132 @@ function drawWater(ctx, width, height, seconds, time) {
   ctx.restore();
 }
 
+// Draw the city once per canvas size. Its brightness doubles as a tint mask.
+let cityMask;
+function pixelCity(width, height) {
+  if (cityMask && cityMask.width === width && cityMask.height === height) return cityMask;
+  cityMask = document.createElement('canvas');
+  cityMask.width = width;
+  cityMask.height = height;
+  const ink = cityMask.getContext('2d');
+  let seed = 93;
+  function random() {
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const horizon = Math.floor(height * .54);
+  for (let row = 0; row < 12; row++) {
+    const depth = row / 11;
+    const size = 3 + depth * depth * 23;
+    const floor = horizon + height * .6 * depth * depth;
+    for (let x = -size; x < width; ) {
+      const w = Math.ceil(size * (.5 + random()));
+      const top = Math.round(floor - size * (.6 + random() * 2.8));
+      const side = Math.ceil(w * .26);
+      const roof = Math.ceil(w * .22);
+      ink.clearRect(x, top, w, floor - top + 1);
+      ink.fillStyle = '#ffffff45';
+      ink.fillRect(x, top, w, roof);
+      ink.fillRect(x, top, 1, floor - top);
+      ink.fillRect(x + w - side, top, 1, floor - top);
+      ink.fillStyle = '#ffffffbc';
+      ink.fillRect(x, top, w, 1);
+      if (random() < .23) ink.fillRect(x + side, top - side, 1, side);
+      for (let y = top + roof + 1; y < floor; y += 3) {
+        if (random() < .18) continue;
+        ink.fillStyle = random() < .6 ? '#ffffff70' : '#ffffffda';
+        ink.fillRect(x + 2, y, Math.max(1, w - side - 3), 1);
+        if (random() < .65) ink.fillRect(x + w - side + 1, y, 1, 1);
+        if (w > 11) ink.clearRect(x + side + 1, y, 2, 1);
+      }
+      x += w + 1;
+    }
+  }
+  return cityMask;
+}
+
+function drawPixelEclipse(ctx, width, height, time, accent, hue) {
+  const cx = width / 2;
+  const radius = Math.min(width * .29, height * .205);
+  const cy = height * .566;
+  const sky = '#05040e';
+  ctx.save();
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(pixelCity(width, height), 0, 0);
+  ctx.fillStyle = '#fff';
+  for (let i = 1; i < 155; i++) {
+    ctx.globalAlpha = .5 + .35 * Math.sin(time + i);
+    ctx.fillRect((i * 157.3) % width, (i * i * 7.13) % (cy * .85), 1, 1);
+  }
+  ctx.globalAlpha = 1;
+  // A stack of broken, counter-rotating halos above the skyline.
+  for (let ring = 0; ring < 5; ring++) {
+    const orbit = radius * (.24 + ring * .37);
+    const phase = time * (ring % 2 ? -.42 : .33) + ring;
+    for (let i = 0; i < 420; i++) {
+      if ((i + ring * 11) % 103 < 13 || (ring === 4 && i % 5)) continue;
+      const angle = phase + i * Math.PI / 210;
+      const x = cx + orbit * Math.cos(angle);
+      const y = cy - radius * 1.47 + orbit * .145 * Math.sin(angle);
+      ctx.fillRect(Math.round(x), Math.round(y), 2, i % 103 === 13 ? 3 : 1);
+    }
+  }
+  for (let i = 0; i < 95; i++) {
+    const progress = (i * .618 + time * .26) % 1;
+    const x = cx + radius * Math.sin(i * 34) * (.04 + progress * .28);
+    ctx.fillRect(Math.floor(x), Math.floor(cy - radius * (1 + progress * .48)), 1, 2);
+  }
+  // A wave travels outward from the base of the dome.
+  for (let i = 0; i < 3; i++) {
+    const wave = (time * .28 + i / 3) % 1;
+    ctx.globalAlpha = (1 - wave) * .8;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, radius * (1 + wave * 2), radius * (.18 + wave * .72), 0, 0, Math.PI * 2);
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, width, cy);
+  ctx.clip();
+  const glow = ctx.createRadialGradient(cx, cy, radius * .8, cx, cy, radius * 1.55);
+  glow.addColorStop(0, '#fff');
+  glow.addColorStop(.28, '#ffffffb0');
+  glow.addColorStop(1, '#ffffff00');
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - radius * 1.6, cy - radius * 1.6, radius * 3.2, radius * 3.2);
+  ctx.fillStyle = '#fff';
+  ctx.restore();
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, .2);
+  ctx.fillStyle = glow;
+  ctx.fillRect(-radius * 1.6, 0, radius * 3.2, radius * 1.6);
+  ctx.restore();
+  for (let offset = -Math.floor(radius); offset <= radius; offset++) {
+    const arc = Math.sqrt(radius * radius - offset * offset);
+    const top = Math.round(cy - arc);
+    const base = Math.round(cy + arc * .16);
+    ctx.clearRect(Math.floor(cx) + offset, top, 1, base - top);
+    ctx.fillRect(Math.floor(cx) + offset, base, 1, 2 + Math.floor(arc * .035));
+  }
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = accent;
+  if (hue !== null) {
+    const spectrum = ctx.createLinearGradient(0, 0, width, height * .5);
+    for (let i = 0; i <= 6; i++) {
+      spectrum.addColorStop(i / 6, 'hsl(' + (hue + i * 41) + ' 98% 70%)');
+    }
+    ctx.fillStyle = spectrum;
+  }
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
 function drawScene(time, accent, hue = null) {
   if (!sceneContext || appearance.background === 'default') return;
   const scale = Math.min(1, 820 / window.innerWidth, 500 / window.innerHeight);
@@ -767,6 +894,9 @@ function drawScene(time, accent, hue = null) {
   const seconds = time * (.35 + appearance.speed * .16) / 1000;
   if (appearance.background === 'clock') drawClock(sceneContext, width, height, accent);
   else if (appearance.background === 'water') drawWater(sceneContext, width, height, seconds, time);
+  else if (appearance.background === 'pixel-eclipse') {
+    drawPixelEclipse(sceneContext, width, height, seconds, accent, hue);
+  }
   else if (appearance.background === 'electric') drawElectric(sceneContext, width, height, seconds, accent);
   else if (appearance.background === 'matrix' || appearance.background === 'binary-matrix') {
     drawMatrix(sceneContext, width, height, seconds, hue, appearance.background === 'binary-matrix');

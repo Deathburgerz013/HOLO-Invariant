@@ -73,6 +73,10 @@ current month, where the current date is highlighted.
 
 ## Clock and interactive backgrounds
 
+Choose **Pixel Eclipse** under Options → Background for a pixel city with moving
+halos and expanding waves. Select **RGB cycle** under Color motion for a moving
+spectrum, or **Off** to use the accent color. Motion speed controls the animation.
+
 The sidebar shows the browser's local time. Open **Options → Background** and
 choose **Clock** for a live analog clock or **Water** for animated waves.
 Moving the pointer shifts the canvas backgrounds gently. Water also creates

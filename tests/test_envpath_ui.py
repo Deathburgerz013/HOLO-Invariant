@@ -304,7 +304,7 @@ def test_rgb_cycles_background_with_workspace_hidden(page):
     assert page.locator('#appearance-effect').input_value() == 'rgb'
 
 
-@pytest.mark.parametrize('scene', ['stars', 'black-hole', 'electric', 'matrix', 'clock', 'water'])
+@pytest.mark.parametrize('scene', ['stars', 'black-hole', 'electric', 'matrix', 'clock', 'water', 'pixel-eclipse'])
 def test_background_scene_persists_and_renders_with_reduced_motion(page, scene):
     page.clock.set_fixed_time(datetime(2026, 1, 1, 15, 20, tzinfo=timezone.utc))
     open_options(page)
@@ -766,3 +766,18 @@ def test_screen_recording_finishes_when_browser_stops_sharing(page, tmp_path):
         server.shutdown()
         server.server_close()
         worker.join(timeout=3)
+
+
+def test_pixel_eclipse_rgb_changes_the_scene(page):
+    page.emulate_media(reduced_motion='no-preference')
+    open_options(page)
+    page.locator('#appearance-background').select_option('pixel-eclipse')
+    page.locator('#appearance-effect').select_option('rgb')
+    canvas = page.locator('#workspace-scene')
+    first = canvas.evaluate('canvas => canvas.toDataURL()')
+    page.wait_for_function(
+        "first => document.getElementById('workspace-scene').toDataURL() !== first",
+        arg=first,
+        timeout=5000,
+    )
+    assert canvas.evaluate('canvas => canvas.toDataURL()') != first
