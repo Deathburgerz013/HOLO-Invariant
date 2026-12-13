@@ -559,3 +559,21 @@ MODEL_ID: GPT-6
 ROLE: Implementation assistant for correction snapshot verification.
 ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
 EVIDENCE_REF: test_verify_read_only and test_verify_rejects_altered_snapshot.
+
+### ENTRY-030
+
+ENTRY_ID: ENTRY-030
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 99cbd2a
+INFORMATION_CLASS: CLAIM
+CONTENT: Added read-only grouping of verified pytest snapshots and distinct original report counts.
+SOURCE: Snapshot implementation, tests, implementation map and snapshot contract at 99cbd2a.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review and Windows validation pending. Coverage outside the inspected snapshot scope UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Implementation assistant for pytest correction history.
+ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
+EVIDENCE_REF: History tests for duplicate reports, distinct retries, diagnostic matching and rejection of invalid inputs.

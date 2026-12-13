@@ -136,6 +136,12 @@ def _decode(artifact, label: str) -> bytes:
 
 def verify_snapshot(path: Path) -> dict:
     """Check internal consistency only. No external provenance is inferred."""
+    status, _ = _load_verified(path)
+    return status
+
+
+def _load_verified(path: Path) -> tuple[dict, dict]:
+    """Bind the status and parsed evidence to the same bounded read."""
     with path.open("rb") as source:
         raw = source.read(MAX_SNAPSHOT_BYTES + 1)
     if len(raw) > MAX_SNAPSHOT_BYTES:
@@ -177,10 +183,84 @@ def verify_snapshot(path: Path) -> dict:
         "accepted": False,
         "execution_authority": "NONE",
         "write_authority": "NONE",
+    }, snapshot
+
+
+def build_history(paths: list[Path]) -> dict:
+    """Group exact recorded diagnostics, without inferring chronology or cause."""
+    if not paths:
+        raise ValueError("expected at least one snapshot")
+    groups = {}
+    seen = set()
+    for path in paths:
+        status, snapshot = _load_verified(path)
+        digest = status["snapshot_sha256"]
+        if digest in seen:
+            continue
+        seen.add(digest)
+        before = snapshot["before"]
+        retry = snapshot["retry"]
+        patch = snapshot["correction_patch"]
+        # Ordered findings include kind, message and detail, including nulls.
+        findings = json.dumps(before["findings"], sort_keys=True, separators=(",", ":"))
+        key = (before["classname"], before["name"], findings)
+        records = groups.setdefault(key, [])
+        records.append({
+            "snapshot_sha256": digest,
+            "version": status["version"],
+            "before_xml_sha256": before["junit_xml"]["sha256"],
+            "patch_sha256": None if patch is None else patch["sha256"],
+            "retry_xml_sha256": retry["junit_xml"]["sha256"],
+            "retry_classname": retry["classname"],
+            "retry_name": retry["name"],
+            "retry_outcome": retry["outcome"],
+        })
+        del snapshot, before, retry, patch
+
+    summaries = []
+    for (classname, name, encoded), records in sorted(groups.items()):
+        findings = json.loads(encoded)
+        count = len({record["before_xml_sha256"] for record in records})
+        diagnostic = any(
+            finding["kind"] in ("ERROR", "FAILURE")
+            and any((finding[field] or "").strip() for field in ("message", "detail"))
+            for finding in findings
+        )
+        summaries.append({
+            "classname": classname,
+            "name": name,
+            "findings": findings,
+            "distinct_before_reports": count,
+            "repeated_diagnostic": count > 1 and diagnostic,
+            "records": sorted(records, key=lambda record: record["snapshot_sha256"]),
+        })
+    return {
+        "type": "pytest_correction_history",
+        "version": 1,
+        "check": "INTERNAL_CONSISTENCY_ONLY",
+        "interpretation_notice": (
+            "Distinct original XML hashes do not establish independent runs, "
+            "chronology, test equivalence, patch application or root cause."
+        ),
+        "unique_snapshots": len(seen),
+        "groups": summaries,
+        "truth_claimed": False,
+        "accepted": False,
+        "execution_authority": "NONE",
+        "write_authority": "NONE",
     }
 
 
 def main() -> None:
+    if any(arg.split("=", 1)[0] == "--history" for arg in sys.argv[1:]):
+        history = argparse.ArgumentParser(description="Compare saved snapshots", allow_abbrev=False)
+        history.add_argument("--history", type=Path, nargs="+", action="extend", required=True)
+        paths = history.parse_args().history
+        try:
+            print(json.dumps(build_history(paths), sort_keys=True))
+        except (OSError, ValueError, ET.ParseError, RecursionError) as error:
+            history.exit(1, f"{history.prog}: {error}\n")
+        return
     if "--verify" in sys.argv[1:] or any(arg.startswith("--verify=") for arg in sys.argv[1:]):
         check = argparse.ArgumentParser(description="Check snapshot consistency", allow_abbrev=False)
         check.add_argument("--verify", type=Path, required=True)
@@ -190,7 +270,7 @@ def main() -> None:
         except (OSError, ValueError, ET.ParseError, RecursionError) as error:
             check.exit(1, f"{check.prog}: {error}\n")
         return
-    parser = argparse.ArgumentParser(description=__doc__, epilog="To check an existing snapshot use --verify SNAPSHOT")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Use --verify SNAPSHOT or --history SNAPSHOT [SNAPSHOT ...]")
     parser.add_argument("--before", type=Path, required=True, help="Original JUnit XML")
     correction = parser.add_mutually_exclusive_group(required=True)
     correction.add_argument("--patch", type=Path, help="Exact correction patch")
