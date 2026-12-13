@@ -5551,6 +5551,18 @@
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
 | |}==============================================================|
+| | PYTEST DIAGNOSTIC LOOKUP                                     |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/pytest_correction_snapshot.py         |
+| | FOCUSED_TEST: tests/test_pytest_correction_snapshot.py         |
+| | Compares current JUnit findings with verified originals.     |
+| | Excludes the query XML hash from matching report counts.     |
+| | Chronology, independence and cause remain unknown.           |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
+| |}==============================================================|
 | | PYTEST CORRECTION HISTORY                                    |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/pytest_correction_snapshot.py         |

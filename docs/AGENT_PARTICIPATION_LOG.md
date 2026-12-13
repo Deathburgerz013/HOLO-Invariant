@@ -577,3 +577,21 @@ MODEL_ID: GPT-6
 ROLE: Implementation assistant for pytest correction history.
 ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
 EVIDENCE_REF: History tests for duplicate reports, distinct retries, diagnostic matching and rejection of invalid inputs.
+
+### ENTRY-031
+
+ENTRY_ID: ENTRY-031
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: b287535
+INFORMATION_CLASS: CLAIM
+CONTENT: Added read-only lookup of current JUnit diagnostics against verified snapshot originals.
+SOURCE: Snapshot implementation, history tests, implementation map and snapshot contract at b287535.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows validation and independent review pending. Coverage outside the snapshot scope UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Implementation assistant for pytest diagnostic lookup.
+ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
+EVIDENCE_REF: Lookup tests for exact findings, same-report exclusion, retries and invalid evidence.
