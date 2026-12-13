@@ -29,7 +29,7 @@ def _preserve(data: bytes) -> dict[str, str]:
     }
 
 
-def _observe(report: bytes, label: str, selected: tuple[str, str] | None) -> dict:
+def _cases(report: bytes, label: str) -> list[ET.Element]:
     xml = report.decode("utf-8")
     if "<!DOCTYPE" in xml:
         raise ValueError(f"{label}: document types are unsupported")
@@ -40,6 +40,11 @@ def _observe(report: bytes, label: str, selected: tuple[str, str] | None) -> dic
         cases = root.findall("./testcase")
     else:
         cases = []
+    return cases
+
+
+def _observe(report: bytes, label: str, selected: tuple[str, str] | None) -> dict:
+    cases = _cases(report, label)
     if selected is not None:
         cases = [
             case for case in cases
@@ -53,6 +58,10 @@ def _observe(report: bytes, label: str, selected: tuple[str, str] | None) -> dic
     classname, name = identities.pop()
     if not classname or not name:
         raise ValueError(f"{label}: testcase identity is missing")
+    return {**_summary(classname, name, cases), "junit_xml": _preserve(report)}
+
+
+def _summary(classname: str, name: str, cases: list[ET.Element]) -> dict:
     findings = [
         {"kind": child.tag.upper(), "message": child.get("message"), "detail": child.text}
         for case in cases
@@ -68,7 +77,6 @@ def _observe(report: bytes, label: str, selected: tuple[str, str] | None) -> dic
         "name": name,
         "outcome": outcome,
         "findings": findings,
-        "junit_xml": _preserve(report),
     }
 
 
@@ -263,7 +271,11 @@ def lookup_diagnostic(
         raise ValueError("lookup: expected a nonblank ERROR or FAILURE diagnostic")
     digest = current.pop("junit_xml")["sha256"]
     current["xml_sha256"] = digest
-    history = build_history(paths)
+    return _compare(current, build_history(paths))
+
+
+def _compare(current: dict, history: dict) -> dict:
+    digest = current["xml_sha256"]
     matches = []
     same_report = []
     for group in history["groups"]:

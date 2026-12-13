@@ -5551,6 +5551,18 @@
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
 | |}==============================================================|
+| | PYTEST AUTOMATIC SUITE DIAGNOSTICS                           |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/pytest_suite_diagnostics.py          |
+| | FOCUSED_TEST: tests/test_pytest_correction_snapshot.py         |
+| | Opt-in pytest hook preserves failure XML and diagnostics.    |
+| | Checks supplied snapshots and reports exact matches.         |
+| | No automatic retry, patch application or causal inference.   |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
+| |}==============================================================|
 | | PYTEST DIAGNOSTIC LOOKUP                                     |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/pytest_correction_snapshot.py         |

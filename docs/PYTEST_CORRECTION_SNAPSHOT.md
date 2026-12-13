@@ -124,3 +124,38 @@ The command reads only the supplied files. It never runs tests or applies
 patches. Different XML hashes alone cannot establish independent executions,
 time order or cause. A passing retry leaves the effectiveness of any supplied
 patch unresolved.
+
+## Automatic diagnostics during pytest
+
+Enable the plugin explicitly and choose a fresh JUnit path for every run.
+
+```powershell
+python -m pytest -p holosim.pytest_suite_diagnostics -q --tb=short --junitxml=D:/run-001.xml --holo-history D:/prior.json tests
+```
+
+Repeat `--holo-history` for additional snapshots. Omit it to capture failures
+without comparison. No directories are searched. Ordinary pytest runs are
+unchanged. With the plugin active, a missing JUnit option or existing report
+path is a usage error. Use a private run directory outside the source tree.
+
+After a nonzero pytest exit with reported problems, the plugin prints a
+summary to stderr and creates `D:/run-001.xml.diagnostics.json` beside the
+example report. The companion embeds the complete original XML once with
+its SHA-256 and Base64 bytes. It includes sensitive diagnostic text.
+Keep both files. The companion is a run summary, not a retry snapshot.
+Use the original XML for a later snapshot once a retry exists.
+
+Each failing or errored identity keeps its ordered findings, including
+teardown errors. Passing and skipped identities are omitted. Cases without
+identity or diagnostic text remain visible but cannot match. The plugin
+uses the same exact comparisons and same-report exclusion as lookup.
+Each supplied snapshot is verified before reporting matches. The summary
+shows matching snapshot and patch hashes and recorded retry identities and
+outcomes. A pass cannot establish that a change fixed the problem.
+
+Successful runs create only the requested XML. An invalid history input,
+unsupported or oversized report (over 4 MiB), missing findings on nonzero
+exit or existing companion produces an unavailable message and leaves the
+pytest result intact. The plugin never retries, applies a patch or writes
+to the retained chain. An interrupted process that never finishes its
+JUnit report cannot provide these diagnostics.
