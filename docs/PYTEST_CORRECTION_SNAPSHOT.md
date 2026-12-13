@@ -52,3 +52,25 @@ python -m holosim.pytest_correction_snapshot --before D:/full.xml --before-case 
 The summary includes every finding for the selected identity. The embedded XML
 and its hash cover the entire original file, including other testcases. Each
 report is subject to the existing 4 MiB limit.
+
+## Verify a saved snapshot
+
+```powershell
+python -m holosim.pytest_correction_snapshot --verify D:/snapshot.json
+```
+
+Verification reads one UTF-8 JSON file up to 64 MiB. This separate limit
+allows room for Base64 and escaped findings but can exclude unusually large
+serialized summaries. Each decoded artifact still has the 4 MiB limit.
+The verifier recomputes SHA-256 for each artifact, selects the recorded
+identity in each embedded report, and compares all findings, outcomes and
+metadata. Version 1 requires a patch and version 2 requires a null patch.
+No original files are needed. Nothing is executed, applied or rewritten.
+
+Exit 0 prints INTERNAL_CONSISTENCY_ONLY, the exact snapshot file SHA-256,
+version, outcomes and denied authority flags. Exit 1 indicates a read or
+validation failure. Exit 2 indicates invalid arguments. A failing retry can
+still be a consistent record. Compare the snapshot digest against a separately
+trusted copy to detect coordinated replacements, including changes to the
+selected identities. Internal consistency alone cannot establish origin,
+test equivalence, patch application or cause.
