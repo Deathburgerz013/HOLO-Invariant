@@ -1,6 +1,8 @@
 import base64
 import hashlib
 import json
+import os
+from pathlib import Path
 import subprocess
 import sys
 
@@ -400,3 +402,120 @@ def test_lookup_single_case_patchless_retry(recorded, tmp_path):
     assert match["snapshot_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
     assert match["patch_sha256"] is None
     assert match["retry_outcome"] == "PASSED"
+
+
+def _diagnostic_run(tmp_path, source, *options):
+    case = tmp_path / "test_sample.py"
+    case.write_text(source, encoding="utf-8")
+    # Keep pytest node IDs relative to the generated suite, even on another drive.
+    env = os.environ.copy()
+    root = str(Path(__file__).resolve().parents[1])
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (root, env.get("PYTHONPATH"))))
+    return subprocess.run([
+        sys.executable, "-m", "pytest", "-p", "holosim.pytest_suite_diagnostics",
+        "-q", "--tb=short", "--rootdir=.", "--junitxml=run.xml", *options, case.name,
+    ], cwd=tmp_path, env=env, capture_output=True, timeout=60)
+
+
+def test_auto_failure_and_teardown_error_preserve_exit_and_bytes(tmp_path):
+    result = _diagnostic_run(tmp_path, """import pytest
+
+@pytest.fixture
+def resource():
+    yield
+    raise RuntimeError("cleanup")
+
+def test_one(resource):
+    assert False
+
+def test_two():
+    assert False
+
+def test_three():
+    pass
+
+@pytest.mark.xfail
+def test_four():
+    assert False
+""")
+    assert result.returncode == 1, result.stderr
+    data = json.loads((tmp_path / "run.xml.diagnostics.json").read_bytes())
+    raw = (tmp_path / "run.xml").read_bytes()
+    assert base64.b64decode(data["junit_xml"]["base64"]) == raw
+    assert data["junit_xml"]["sha256"] == hashlib.sha256(raw).hexdigest()
+    assert data["truth_claimed"] is data["accepted"] is False
+    assert data["execution_authority"] == data["write_authority"] == "NONE"
+    first, second = data["problems"]
+    assert [item["current"]["classname"] for item in (first, second)] == ["test_sample"] * 2
+    assert first["status"] == second["status"] == "NO_HISTORY_SUPPLIED"
+    assert [f["kind"] for f in first["current"]["findings"]] == ["FAILURE", "ERROR"]
+    assert first["current"]["outcome"] == "ERROR"
+    assert second["current"]["name"] == "test_two"
+    assert b"NO_HISTORY_SUPPLIED" in result.stderr
+
+
+def test_auto_success_and_report_reuse(tmp_path):
+    source = "def test_ok(): pass"
+    assert _diagnostic_run(tmp_path, source).returncode == 0
+    assert not (tmp_path / "run.xml.diagnostics.json").exists()
+    raw = (tmp_path / "run.xml").read_bytes()
+    assert _diagnostic_run(tmp_path, source).returncode == 4
+    assert (tmp_path / "run.xml").read_bytes() == raw
+
+
+def test_auto_invalid_history_preserves_pytest_failure(tmp_path):
+    bad = tmp_path / "bad.json"
+    bad.write_bytes(b"{}")
+    result = _diagnostic_run(tmp_path, "def test_bad(): assert False", "--holo-history", str(bad))
+    assert result.returncode == 1
+    assert b"HOLO diagnostics unavailable" in result.stderr
+    assert b"<failure" in (tmp_path / "run.xml").read_bytes()
+    assert not (tmp_path / "run.xml.diagnostics.json").exists()
+
+
+def test_auto_refuses_existing_companion(tmp_path):
+    output = tmp_path / "run.xml.diagnostics.json"
+    output.write_bytes(b"keep")
+    result = _diagnostic_run(tmp_path, "def test_bad(): assert False")
+    assert result.returncode == 1
+    assert b"HOLO diagnostics unavailable" in result.stderr
+    assert output.read_bytes() == b"keep"
+
+
+def test_auto_matching_history_in_real_pytest_run(tmp_path):
+    source = "def test_bad(): assert False"
+    assert _diagnostic_run(tmp_path, source).returncode == 1
+    report = tmp_path / "run.xml"
+    before = tmp_path / "before.xml"
+    report.rename(before)
+    (tmp_path / "run.xml.diagnostics.json").rename(tmp_path / "first.json")
+    retry = tmp_path / "retry.xml"
+    retry.write_bytes(b'<testsuite><testcase classname="a" name="y"/></testsuite>')
+    path = tmp_path / "snapshot.json"
+    path.write_bytes(json.dumps(build_snapshot(before, None, retry)).encode())
+    result = _diagnostic_run(tmp_path, source, "--holo-history", str(path))
+    assert result.returncode == 1
+    assert b"patch=none supplied retry=PASSED" in result.stderr
+    data = json.loads((tmp_path / "run.xml.diagnostics.json").read_bytes())
+    problem, = data["problems"]
+    assert problem["distinct_matching_reports"] == 1
+    assert problem["matches"][0]["retry_name"] == "y"
+
+
+def test_auto_comparison_and_unmatchable_cases(recorded, tmp_path):
+    from holosim.pytest_suite_diagnostics import diagnose
+
+    source = _lookup_record(recorded, tmp_path / "prior.json", patched=True)
+    before = recorded[0]
+    same, = diagnose(before, [source])["problems"]
+    assert not same["matches"] and len(same["same_report_snapshot_sha256"]) == 1
+    before.write_bytes(before.read_bytes().replace(b"</testsuite>", (
+        b'<testcase classname="a" name="empty"><failure/></testcase>'
+        b'<testcase name="collection"><error>setup</error></testcase></testsuite>'
+    )))
+    data = diagnose(before, [source, source])
+    assert data["unique_snapshots_checked"] == 1
+    match, blank, missing = data["problems"]
+    assert match["matches"][0]["patch_sha256"] == hashlib.sha256(recorded[1].read_bytes()).hexdigest()
+    assert blank["status"] == "BLANK_DIAGNOSTIC"
+    assert missing["status"] == "MISSING_IDENTITY"

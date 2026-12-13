@@ -595,3 +595,39 @@ MODEL_ID: GPT-6
 ROLE: Implementation assistant for pytest diagnostic lookup.
 ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
 EVIDENCE_REF: Lookup tests for exact findings, same-report exclusion, retries and invalid evidence.
+
+### ENTRY-032
+
+ENTRY_ID: ENTRY-032
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 744e3c0
+INFORMATION_CLASS: CLAIM
+CONTENT: Added opt-in automatic JUnit failure capture and verified history comparison during pytest.
+SOURCE: Snapshot lookup, history, tests and diagnostic contract at 744e3c0.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows validation and independent review pending. Coverage outside this scope UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Implementation assistant for automatic suite diagnostics.
+ARTIFACT_REF: holosim/pytest_suite_diagnostics.py; holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
+EVIDENCE_REF: Pytest subprocess tests for mixed failures, retry lookup, invalid history and output preservation.
+
+### ENTRY-033
+
+ENTRY_ID: ENTRY-033
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 744e3c0
+INFORMATION_CLASS: CLAIM
+CONTENT: Run generated diagnostic tests from their temporary suite root with a relative test filename and explicit checkout import path.
+SOURCE: Initial Windows focused run reported 70 passed and 2 failed with missing JUnit identity.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Exact cause of missing identity unconfirmed. Windows retest and independent review pending.
+CORRECTS_ENTRY: ENTRY-032
+MODEL_ID: GPT-6
+ROLE: Implementation assistant for diagnostic subprocess test isolation.
+ARTIFACT_REF: tests/test_pytest_correction_snapshot.py
+EVIDENCE_REF: test_auto_failure_and_teardown_error_preserve_exit_and_bytes and test_auto_matching_history_in_real_pytest_run.
