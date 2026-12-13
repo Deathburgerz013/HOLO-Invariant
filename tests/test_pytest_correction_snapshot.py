@@ -230,3 +230,84 @@ def test_verify_rejects_altered_snapshot(recorded, field, value, tmp_path):
     path.write_text(json.dumps(snapshot), encoding="utf-8")
     with pytest.raises(ValueError):
         verify_snapshot(path)
+
+
+def test_history_preserves_retries_without_counting_same_original_twice(recorded, tmp_path):
+    from holosim.pytest_correction_snapshot import build_history
+
+    before, patch, retry = recorded
+
+    def save(label, change):
+        snapshot = build_snapshot(before, change, retry, before_case=("a", "x"),
+                                  retry_case=("a", "y"))
+        path = tmp_path / label
+        path.write_bytes(json.dumps(snapshot).encode())
+        return path
+
+    first = save("one", None)
+    copy = tmp_path / "reformatted"
+    copy.write_bytes(json.dumps(json.loads(first.read_bytes()), indent=2).encode())
+    retry.write_bytes(b'<testsuite><testcase classname="a" name="y"><error/></testcase></testsuite>')
+    second = save("two", patch)
+    paths = [first, first, copy, second]
+    history = build_history(paths)
+    assert history == build_history(paths[::-1])
+    assert history["unique_snapshots"] == 3
+    group, = history["groups"]
+    assert group["distinct_before_reports"] == 1
+    assert group["repeated_diagnostic"] is False
+    assert {r["retry_outcome"] for r in group["records"]} == {"PASSED", "ERROR"}
+    assert {r["patch_sha256"] for r in group["records"]} == {
+        None, hashlib.sha256(patch.read_bytes()).hexdigest()
+    }
+    assert {r["snapshot_sha256"] for r in group["records"]} == {
+        hashlib.sha256(p.read_bytes()).hexdigest() for p in paths
+    }
+    before.write_bytes(before.read_bytes().replace(b"<testsuite>", b'<testsuite time="2">'))
+    third = save("three", None)
+    group, = build_history(paths + [third])["groups"]
+    assert group["distinct_before_reports"] == 2
+    assert group["repeated_diagnostic"] is True
+    assert [f["kind"] for f in group["findings"]] == ["FAILURE", "ERROR"]
+
+
+@pytest.mark.parametrize("old,new", [
+    (b"bad", b"other detail"), (b"cleanup", b"other message"),
+    (b"failure", b"error"), (b'name="x"', b'name="z"'), (b'classname="a"', b'classname="b"'),
+])
+def test_history_separates_changed_case_or_finding(recorded, tmp_path, old, new):
+    from holosim.pytest_correction_snapshot import build_history
+
+    before, patch, retry = recorded
+    paths = []
+    for index, identity in enumerate([("a", "x"), ("b" if b"classname" in old else "a",
+                                                    "z" if old == b'name="x"' else "x")]):
+        snap = build_snapshot(before, patch, retry, before_case=identity, retry_case=("a", "y"))
+        paths.append(tmp_path / str(index))
+        paths[-1].write_bytes(json.dumps(snap).encode())
+        before.write_bytes(before.read_bytes().replace(old, new))
+    assert len(build_history(paths)["groups"]) == 2
+
+
+def test_history_cli_no_partial_result_or_unwarranted_recurrence(recorded, tmp_path):
+    before, _, retry = recorded
+    command = [sys.executable, "-m", "holosim.pytest_correction_snapshot", "--history"]
+    paths = []
+    for index in range(2):
+        before.write_bytes(b'<testsuite><testcase classname="a" name="x"><failure/>'
+                           b'</testcase></testsuite>' + b" " * index)
+        snap = build_snapshot(before, None, retry, retry_case=("a", "y"))
+        path = tmp_path / str(index)
+        path.write_bytes(json.dumps(snap).encode())
+        paths.append(str(path))
+    originals = [p.read_bytes() for p in sorted(tmp_path.iterdir())]
+    output = json.loads(subprocess.check_output(command + paths))
+    assert output["groups"][0]["repeated_diagnostic"] is False
+    assert output["accepted"] is output["truth_claimed"] is False
+    assert output["write_authority"] == output["execution_authority"] == "NONE"
+    assert [p.read_bytes() for p in sorted(tmp_path.iterdir())] == originals
+    snap["retry"]["outcome"] = "FAILURE"
+    path.write_bytes(json.dumps(snap).encode())
+    result = subprocess.run(command + paths, capture_output=True)
+    assert result.returncode == 1 and not result.stdout
+    assert b"summary differs" in result.stderr

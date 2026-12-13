@@ -5551,6 +5551,18 @@
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
 | |}==============================================================|
+| | PYTEST CORRECTION HISTORY                                    |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/pytest_correction_snapshot.py         |
+| | FOCUSED_TEST: tests/test_pytest_correction_snapshot.py         |
+| | Groups verified snapshots by case and exact findings.        |
+| | Counts distinct original XML hashes per diagnostic group.    |
+| | Run independence, chronology and cause remain unknown.       |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
+| |}==============================================================|
 | | PYTEST CORRECTION SNAPSHOT VERIFICATION                       |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/pytest_correction_snapshot.py         |

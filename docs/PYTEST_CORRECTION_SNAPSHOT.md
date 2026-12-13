@@ -74,3 +74,28 @@ still be a consistent record. Compare the snapshot digest against a separately
 trusted copy to detect coordinated replacements, including changes to the
 selected identities. Internal consistency alone cannot establish origin,
 test equivalence, patch application or cause.
+
+## Compare correction history
+
+```powershell
+python -m holosim.pytest_correction_snapshot --history D:/first.json D:/second.json
+```
+
+Supply one or more snapshot paths. Each input passes through the same checks
+as `--verify`. Invalid input stops the whole comparison with exit 1 and no
+partial JSON. Bad arguments exit 2. Success prints JSON to stdout with exit 0.
+The command reads only the supplied snapshots and maintains no database.
+The output includes diagnostic text which may contain sensitive information.
+
+Each group matches the original classname, name and ordered list of findings
+(kind, message and detail) exactly. Even a changed traceback line can split
+groups. Records identify each distinct snapshot by its file SHA-256 and show
+both XML hashes, retry identity and outcome, and the supplied patch hash
+(null for a patchless retry). Ordering is deterministic and has no time meaning.
+
+Within a group, repeated copies, reformatted snapshots and different retries
+of the same original XML contribute one original report. A repeated diagnostic
+requires at least two distinct original XML hashes and a nonblank failure or
+error message or detail. Even a timestamp change in the XML changes its hash.
+This measures report diversity only. It cannot establish independent runs,
+chronology, equivalent tests, an applied fix or a common cause.
