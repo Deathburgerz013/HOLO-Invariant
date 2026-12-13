@@ -99,3 +99,28 @@ requires at least two distinct original XML hashes and a nonblank failure or
 error message or detail. Even a timestamp change in the XML changes its hash.
 This measures report diversity only. It cannot establish independent runs,
 chronology, equivalent tests, an applied fix or a common cause.
+
+## Look up a current failure
+
+```powershell
+python -m holosim.pytest_correction_snapshot --lookup D:/current.xml --case 'tests.test_example' 'test_case[offline]' --history D:/first.json D:/second.json
+```
+
+Use a current pytest JUnit report (up to 4 MiB) and one or more saved
+snapshots. Omit `--case` for a single identity. The selected case needs a
+failure or error with a nonblank message or detail. The command checks every
+snapshot, including unrelated ones. Invalid evidence exits 1 without a
+partial result. Invalid usage exits 2. A completed lookup exits 0 even when
+`matches` is empty. The JSON includes potentially sensitive diagnostic text.
+
+Compare the current identity and all ordered findings exactly against the
+original side of each snapshot. A traceback change can prevent a match.
+Snapshots with the same original XML bytes as the query appear separately
+under `same_report_snapshot_sha256`. They contribute no matches.
+`distinct_matching_reports` counts other original XML hashes. Multiple
+retry records for one report remain visible with their evidence hashes,
+retry identities and outcomes. A null patch hash means no patch was supplied.
+The command reads only the supplied files. It never runs tests or applies
+patches. Different XML hashes alone cannot establish independent executions,
+time order or cause. A passing retry leaves the effectiveness of any supplied
+patch unresolved.

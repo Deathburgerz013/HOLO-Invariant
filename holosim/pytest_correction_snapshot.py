@@ -186,6 +186,14 @@ def _load_verified(path: Path) -> tuple[dict, dict]:
     }, snapshot
 
 
+def _has_diagnostic(findings: list[dict]) -> bool:
+    return any(
+        finding["kind"] in ("ERROR", "FAILURE")
+        and any((finding[field] or "").strip() for field in ("message", "detail"))
+        for finding in findings
+    )
+
+
 def build_history(paths: list[Path]) -> dict:
     """Group exact recorded diagnostics, without inferring chronology or cause."""
     if not paths:
@@ -221,17 +229,12 @@ def build_history(paths: list[Path]) -> dict:
     for (classname, name, encoded), records in sorted(groups.items()):
         findings = json.loads(encoded)
         count = len({record["before_xml_sha256"] for record in records})
-        diagnostic = any(
-            finding["kind"] in ("ERROR", "FAILURE")
-            and any((finding[field] or "").strip() for field in ("message", "detail"))
-            for finding in findings
-        )
         summaries.append({
             "classname": classname,
             "name": name,
             "findings": findings,
             "distinct_before_reports": count,
-            "repeated_diagnostic": count > 1 and diagnostic,
+            "repeated_diagnostic": count > 1 and _has_diagnostic(findings),
             "records": sorted(records, key=lambda record: record["snapshot_sha256"]),
         })
     return {
@@ -251,7 +254,61 @@ def build_history(paths: list[Path]) -> dict:
     }
 
 
+def lookup_diagnostic(
+    report: Path, paths: list[Path], *, case: tuple[str, str] | None = None,
+) -> dict:
+    """Compare a current JUnit finding with verified original observations."""
+    current = _observe(_read_artifact(report), "lookup", case)
+    if not _has_diagnostic(current["findings"]):
+        raise ValueError("lookup: expected a nonblank ERROR or FAILURE diagnostic")
+    digest = current.pop("junit_xml")["sha256"]
+    current["xml_sha256"] = digest
+    history = build_history(paths)
+    matches = []
+    same_report = []
+    for group in history["groups"]:
+        if not all(group[field] == current[field] for field in ("classname", "name", "findings")):
+            continue
+        for record in group["records"]:
+            if record["before_xml_sha256"] == digest:
+                same_report.append(record["snapshot_sha256"])
+            else:
+                matches.append(record)
+    return {
+        "type": "pytest_diagnostic_lookup",
+        "version": 1,
+        "check": history["check"],
+        "current": current,
+        "unique_snapshots_checked": history["unique_snapshots"],
+        "same_report_snapshot_sha256": same_report,
+        "distinct_matching_reports": len({r["before_xml_sha256"] for r in matches}),
+        "matches": matches,
+        "interpretation_notice": history["interpretation_notice"] + (
+            " Matches compare original findings only. A null patch hash means "
+            "no patch was supplied. A passing retry does not prove a fix."
+        ),
+        "truth_claimed": False,
+        "accepted": False,
+        "execution_authority": "NONE",
+        "write_authority": "NONE",
+    }
+
+
 def main() -> None:
+    if any(arg.split("=", 1)[0] == "--lookup" for arg in sys.argv[1:]):
+        lookup = argparse.ArgumentParser(description="Find exact diagnostic matches", allow_abbrev=False)
+        lookup.add_argument("--lookup", type=Path, required=True, metavar="JUNIT_XML")
+        lookup.add_argument("--case", nargs=2, metavar=("CLASSNAME", "NAME"))
+        lookup.add_argument("--history", type=Path, nargs="+", action="extend", required=True)
+        args = lookup.parse_args()
+        try:
+            result = lookup_diagnostic(
+                args.lookup, args.history, case=tuple(args.case) if args.case else None,
+            )
+            print(json.dumps(result, sort_keys=True))
+        except (OSError, ValueError, ET.ParseError, RecursionError) as error:
+            lookup.exit(1, f"{lookup.prog}: {error}\n")
+        return
     if any(arg.split("=", 1)[0] == "--history" for arg in sys.argv[1:]):
         history = argparse.ArgumentParser(description="Compare saved snapshots", allow_abbrev=False)
         history.add_argument("--history", type=Path, nargs="+", action="extend", required=True)
@@ -270,7 +327,7 @@ def main() -> None:
         except (OSError, ValueError, ET.ParseError, RecursionError) as error:
             check.exit(1, f"{check.prog}: {error}\n")
         return
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Use --verify SNAPSHOT or --history SNAPSHOT [SNAPSHOT ...]")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Use --verify SNAPSHOT or [--lookup XML [--case CLASSNAME NAME]] --history SNAPSHOT ...")
     parser.add_argument("--before", type=Path, required=True, help="Original JUnit XML")
     correction = parser.add_mutually_exclusive_group(required=True)
     correction.add_argument("--patch", type=Path, help="Exact correction patch")

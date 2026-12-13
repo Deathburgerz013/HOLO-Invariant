@@ -311,3 +311,92 @@ def test_history_cli_no_partial_result_or_unwarranted_recurrence(recorded, tmp_p
     result = subprocess.run(command + paths, capture_output=True)
     assert result.returncode == 1 and not result.stdout
     assert b"summary differs" in result.stderr
+
+
+def _lookup_record(paths, destination, *, patched=False):
+    before, patch, retry = paths
+    snapshot = build_snapshot(before, patch if patched else None, retry,
+                              before_case=("a", "x"), retry_case=("a", "y"))
+    destination.write_bytes(json.dumps(snapshot).encode())
+    return destination
+
+
+def test_lookup_cli_distinguishes_same_report_and_retry_records(recorded, tmp_path):
+    before, patch, retry = recorded
+    first = _lookup_record(recorded, tmp_path / "first.json")
+    retry.write_bytes(b'<testsuite><testcase classname="a" name="y"><error/></testcase></testsuite>')
+    second = _lookup_record(recorded, tmp_path / "second.json", patched=True)
+    before.write_bytes(before.read_bytes().replace(b"<testsuite>", b'<testsuite time="3">'))
+    same = _lookup_record(recorded, tmp_path / "same.json")
+    originals = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    command = [sys.executable, "-m", "holosim.pytest_correction_snapshot",
+               "--lookup", str(before), "--case", "a", "x", "--history"]
+    paths = list(map(str, (same, first, first, second)))
+    output = json.loads(subprocess.check_output(command + paths))
+    assert output == json.loads(subprocess.check_output(command + paths[::-1]))
+    assert output["current"]["outcome"] == "ERROR"
+    assert output["current"]["xml_sha256"] == hashlib.sha256(originals[before]).hexdigest()
+    assert output["unique_snapshots_checked"] == 3
+    assert output["same_report_snapshot_sha256"] == [hashlib.sha256(originals[same]).hexdigest()]
+    assert output["distinct_matching_reports"] == 1
+    assert len(output["matches"]) == 2
+    assert {(r["patch_sha256"], r["retry_outcome"]) for r in output["matches"]} == {
+        (None, "PASSED"), (hashlib.sha256(originals[patch]).hexdigest(), "ERROR")
+    }
+    assert output["accepted"] is output["truth_claimed"] is False
+    assert output["execution_authority"] == output["write_authority"] == "NONE"
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == originals
+    same.write_bytes(b"{}")
+    result = subprocess.run(command + paths[::-1], capture_output=True)
+    assert result.returncode == 1 and not result.stdout
+
+
+@pytest.mark.parametrize("identity,old,new", [
+    (("a", "x"), b"bad", b"new detail"),
+    (("a", "x"), b"cleanup", b"changed"),
+    (("a", "z"), b'name="x"', b'name="z"'),
+    (("a", "x"), b"bad", b"bad"),
+])
+def test_lookup_excludes_different_findings_identity_or_same_file(recorded, tmp_path, identity, old, new):
+    from holosim.pytest_correction_snapshot import lookup_diagnostic
+
+    source = _lookup_record(recorded, tmp_path / "original.json")
+    before = recorded[0]
+    before.write_bytes(before.read_bytes().replace(old, new))
+    result = lookup_diagnostic(before, [source], case=identity)
+    assert result["matches"] == []
+    assert result["distinct_matching_reports"] == 0
+    assert len(result["same_report_snapshot_sha256"]) == int(old == new)
+
+
+@pytest.mark.parametrize("child", [b"", b"<skipped/>", b'<failure message=" "> </failure>'])
+def test_lookup_requires_diagnostic(recorded, tmp_path, child):
+    from holosim.pytest_correction_snapshot import lookup_diagnostic
+
+    source = _lookup_record(recorded, tmp_path / "original.json")
+    before = recorded[0]
+    before.write_bytes(b'<testsuite><testcase classname="a" name="x">' + child
+                       + b'</testcase></testsuite>')
+    with pytest.raises(ValueError, match="nonblank"):
+        lookup_diagnostic(before, [source])
+
+
+def test_lookup_single_case_patchless_retry(recorded, tmp_path):
+    from holosim.pytest_correction_snapshot import lookup_diagnostic
+
+    before, _, retry = recorded
+    prefix = b'<testsuite><testcase classname="suite" name="test_post">'
+    suffix = b'</testcase></testsuite>'
+    before.write_bytes(prefix + b'<failure message="WinError 10053"/>' + suffix)
+    retry.write_bytes(prefix + suffix)
+    source = tmp_path / "snapshot.json"
+    source.write_bytes(json.dumps(build_snapshot(before, None, retry)).encode())
+    current = tmp_path / "current.xml"
+    current.write_bytes(before.read_bytes().replace(b'<testsuite>', b'<testsuite time="4">'))
+    result = lookup_diagnostic(current, [source])
+    assert result["current"]["outcome"] == "FAILURE"
+    assert result["distinct_matching_reports"] == 1
+    match, = result["matches"]
+    assert match["snapshot_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+    assert match["patch_sha256"] is None
+    assert match["retry_outcome"] == "PASSED"
