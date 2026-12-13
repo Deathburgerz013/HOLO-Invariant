@@ -6,9 +6,11 @@ import argparse
 import base64
 import hashlib
 import json
+import sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024
 MAX_ARTIFACT_BYTES = 4 * 1024 * 1024
 
 
@@ -83,6 +85,10 @@ def build_snapshot(
     rerun = _observe(_read_artifact(retry), "retry", retry_case)
     if original["outcome"] not in {"ERROR", "FAILURE"}:
         raise ValueError("before: expected an ERROR or FAILURE")
+    return _assemble(original, None if patch is None else _read_artifact(patch), rerun)
+
+
+def _assemble(original: dict, patch: bytes | None, rerun: dict) -> dict:
     notice = (
         "The reports show their recorded outcomes. The supplied files alone do not "
         "prove patch application, test equivalence, or root cause."
@@ -96,7 +102,7 @@ def build_snapshot(
         "type": "pytest_correction_snapshot",
         "version": 2 if patch is None else 1,
         "before": original,
-        "correction_patch": None if patch is None else _preserve(_read_artifact(patch)),
+        "correction_patch": None if patch is None else _preserve(patch),
         "retry": rerun,
         "association": "OPERATOR_SUPPLIED",
         "interpretation_notice": notice,
@@ -107,8 +113,84 @@ def build_snapshot(
     }
 
 
+def _unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON field")
+        result[key] = value
+    return result
+
+
+def _decode(artifact, label: str) -> bytes:
+    if not isinstance(artifact, dict) or not isinstance(artifact.get("base64"), str):
+        raise ValueError(f"{label}: missing encoded artifact")
+    encoded = artifact["base64"]
+    if not encoded or len(encoded) > 4 * ((MAX_ARTIFACT_BYTES + 2) // 3):
+        raise ValueError(f"{label}: invalid artifact size")
+    data = base64.b64decode(encoded, validate=True)
+    if not data or len(data) > MAX_ARTIFACT_BYTES or _preserve(data) != artifact:
+        raise ValueError(f"{label}: artifact size, encoding or SHA-256 mismatch")
+    return data
+
+
+def verify_snapshot(path: Path) -> dict:
+    """Check internal consistency only. No external provenance is inferred."""
+    with path.open("rb") as source:
+        raw = source.read(MAX_SNAPSHOT_BYTES + 1)
+    if len(raw) > MAX_SNAPSHOT_BYTES:
+        raise ValueError("snapshot exceeds 64 MiB")
+    snapshot = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys)
+    if not isinstance(snapshot, dict) or type(snapshot.get("version")) is not int:
+        raise ValueError("invalid snapshot version")
+    version = snapshot["version"]
+    patch = snapshot.get("correction_patch")
+    if version == 1:
+        patch = _decode(patch, "correction_patch")
+    elif version != 2 or patch is not None:
+        raise ValueError("unsupported version or patch mode")
+
+    reports = {}
+    for side in ("before", "retry"):
+        case = snapshot.get(side)
+        if not isinstance(case, dict):
+            raise ValueError(f"{side}: missing report")
+        report = _decode(case.get("junit_xml"), side)
+        identity = (case.get("classname"), case.get("name"))
+        reports[side] = _observe(report, side, identity)
+        if reports[side] != case:
+            raise ValueError(f"{side}: summary differs from embedded JUnit XML")
+    if reports["before"]["outcome"] not in {"ERROR", "FAILURE"}:
+        raise ValueError("before: expected an ERROR or FAILURE")
+    # JSON integers compare equal to Python booleans, so check flags by identity.
+    if snapshot.get("accepted") is not False or snapshot.get("truth_claimed") is not False:
+        raise ValueError("invalid snapshot flags")
+    if snapshot != _assemble(reports["before"], patch, reports["retry"]):
+        raise ValueError("snapshot metadata mismatch")
+    return {
+        "check": "INTERNAL_CONSISTENCY_ONLY",
+        "snapshot_sha256": hashlib.sha256(raw).hexdigest(),
+        "version": version,
+        "before": reports["before"]["outcome"],
+        "retry": reports["retry"]["outcome"],
+        "truth_claimed": False,
+        "accepted": False,
+        "execution_authority": "NONE",
+        "write_authority": "NONE",
+    }
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    if "--verify" in sys.argv[1:] or any(arg.startswith("--verify=") for arg in sys.argv[1:]):
+        check = argparse.ArgumentParser(description="Check snapshot consistency", allow_abbrev=False)
+        check.add_argument("--verify", type=Path, required=True)
+        path = check.parse_args().verify
+        try:
+            print(json.dumps(verify_snapshot(path), sort_keys=True))
+        except (OSError, ValueError, ET.ParseError, RecursionError) as error:
+            check.exit(1, f"{check.prog}: {error}\n")
+        return
+    parser = argparse.ArgumentParser(description=__doc__, epilog="To check an existing snapshot use --verify SNAPSHOT")
     parser.add_argument("--before", type=Path, required=True, help="Original JUnit XML")
     correction = parser.add_mutually_exclusive_group(required=True)
     correction.add_argument("--patch", type=Path, help="Exact correction patch")

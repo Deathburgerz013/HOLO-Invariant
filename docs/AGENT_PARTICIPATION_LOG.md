@@ -541,3 +541,21 @@ MODEL_ID: UNKNOWN
 ROLE: Implementation assistant for EnvPath background animation.
 ARTIFACT_REF: holosim/envpath_ui.py; tests/test_envpath_ui.py
 EVIDENCE_REF: Browser checks for background persistence, reduced motion, and changing frames in RGB mode.
+
+### ENTRY-029
+
+ENTRY_ID: ENTRY-029
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 125eff6
+INFORMATION_CLASS: CLAIM
+CONTENT: Added read-only internal consistency checks for pytest snapshot versions 1 and 2.
+SOURCE: Snapshot producer, case selection contract and tests at 125eff6.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows validation and independent review pending. Coverage outside this scope UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Implementation assistant for correction snapshot verification.
+ARTIFACT_REF: holosim/pytest_correction_snapshot.py; tests/test_pytest_correction_snapshot.py
+EVIDENCE_REF: test_verify_read_only and test_verify_rejects_altered_snapshot.

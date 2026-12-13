@@ -5551,6 +5551,18 @@
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
 | |}==============================================================|
+| | PYTEST CORRECTION SNAPSHOT VERIFICATION                       |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/pytest_correction_snapshot.py         |
+| | FOCUSED_TEST: tests/test_pytest_correction_snapshot.py         |
+| | Checks embedded hashes and reconstructs selected findings.    |
+| | Versions 1 and 2 support read-only consistency checks.        |
+| | Origin, equivalence and cause remain unverified.              |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
+| |}==============================================================|
 | | PYTEST SNAPSHOT CASE SELECTION                                 |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/pytest_correction_snapshot.py         |

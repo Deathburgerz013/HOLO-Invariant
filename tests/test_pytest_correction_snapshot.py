@@ -164,3 +164,69 @@ def test_select_case_from_full_report_and_keep_focused_retry(tmp_path):
         retry_case=("suite", "test_fetch[online]"),
     )
     assert selected_retry["retry"]["findings"][0]["message"] == "Unrelated failure"
+
+
+@pytest.fixture
+def recorded(tmp_path):
+    before = tmp_path / "before.xml"
+    retry = tmp_path / "retry.xml"
+    patch = tmp_path / "change.patch"
+    patch.write_bytes(b"change\r\n")
+    before.write_bytes(
+        b'<testsuite><testcase classname="a" name="other"/>'
+        b'<testcase classname="a" name="x"><failure>bad</failure></testcase>'
+        b'<testcase classname="a" name="x"><error message="cleanup"/></testcase></testsuite>'
+    )
+    retry.write_bytes(
+        b'<testsuite><testcase classname="a" name="other"><failure/></testcase>'
+        b'<testcase classname="a" name="y"/></testsuite>'
+    )
+    return before, patch, retry
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_verify_read_only(recorded, version, tmp_path):
+    before, patch, retry = recorded
+    snapshot = build_snapshot(before, patch if version == 1 else None, retry,
+                              before_case=("a", "x"), retry_case=("a", "y"))
+    for source in recorded:
+        source.unlink()
+    path = tmp_path / "snapshot.json"
+    raw = json.dumps(snapshot).encode()
+    path.write_bytes(raw)
+    command = [sys.executable, "-m", "holosim.pytest_correction_snapshot", "--verify", str(path)]
+    result = subprocess.run(command, capture_output=True, check=True)
+    assert json.loads(result.stdout) == {
+        "check": "INTERNAL_CONSISTENCY_ONLY", "version": version,
+        "snapshot_sha256": hashlib.sha256(raw).hexdigest(),
+        "before": "ERROR", "retry": "PASSED", "truth_claimed": False,
+        "accepted": False, "execution_authority": "NONE", "write_authority": "NONE",
+    }
+    assert path.read_bytes() == raw
+    path.write_bytes(b'{"version":1,' + raw[1:])
+    rejected = subprocess.run(command, capture_output=True)
+    assert rejected.returncode == 1 and b"duplicate" in rejected.stderr
+    assert not rejected.stdout
+
+
+@pytest.mark.parametrize("field,value", [
+    ("before.outcome", "FAILURE"), ("before.findings", []), ("retry.name", "other"),
+    ("retry.junit_xml.sha256", "0" * 64), ("before.junit_xml.base64", "!"),
+    ("correction_patch.base64", "YmFk"), ("correction_patch", None),
+    ("version", 2), ("version", True), ("accepted", 0), ("truth_claimed", True),
+    ("execution_authority", "RUN"), ("write_authority", "WRITE"),
+    ("interpretation_notice", "fixed"), ("extra", 1),
+])
+def test_verify_rejects_altered_snapshot(recorded, field, value, tmp_path):
+    from holosim.pytest_correction_snapshot import verify_snapshot
+
+    snapshot = build_snapshot(*recorded, before_case=("a", "x"), retry_case=("a", "y"))
+    target = snapshot
+    *parents, key = field.split(".")
+    for parent in parents:
+        target = target[parent]
+    target[key] = value
+    path = tmp_path / "snapshot.json"
+    path.write_text(json.dumps(snapshot), encoding="utf-8")
+    with pytest.raises(ValueError):
+        verify_snapshot(path)
