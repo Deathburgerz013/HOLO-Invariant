@@ -685,3 +685,21 @@ MODEL_ID: GPT-6
 ROLE: Continuity Book request handling implementation assistant.
 ARTIFACT_REF: holosim/mechanical_continuity_book_server.py; tests/test_mechanical_continuity_book_server.py
 EVIDENCE_REF: Split PUT failed on the prior handler. Split PUT, stalled POST, framing and deadline checks passed locally. No guarantee of response delivery.
+
+### ENTRY-037
+
+ENTRY_ID: ENTRY-037
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 28cc5f9
+INFORMATION_CLASS: CLAIM
+CONTENT: Compared saved two-worker and four-worker measurements with separate baselines, explicit uncertainty and no automatic tuning.
+SOURCE: Operator benchmarks, hardware inventory and performance modules, tests, implementation map, pyproject and test workflow. Baseline reconstructed from 969cbe5 and merged changes through 28cc5f9.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows CLI retest and independent review pending. Machine identity, future performance and unrelated repository coverage UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Hardware workload comparison implementation assistant.
+ARTIFACT_REF: holosim/hardware_workload_comparison.py; holosim/hardware_performance.py; tests/test_hardware_workload_comparison.py; docs/HARDWARE_PERFORMANCE.md
+EVIDENCE_REF: Focused CLI and arithmetic tests, fresh local reports and operator reports checked in both input orders.

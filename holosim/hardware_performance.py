@@ -79,6 +79,33 @@ def _summary(units, samples):
     }
 
 
+_NOTICE = (
+    "Python workload observations only. Buffer reuse can include cache effects. "
+    "No peak CPU, DRAM bandwidth, GPU performance or workload adequacy inferred."
+)
+
+
+def _workload_specs():
+    workloads = {}
+    for kind, passes in _PASSES.items():
+        workloads[kind] = {
+            "unit": "recurrence_steps" if kind == "integer" else "payload_bytes",
+            "passes_per_job": passes,
+            "units_per_batch": _JOBS * (_ITERATIONS if kind == "integer" else _BLOCK * passes),
+            "runs": {},
+        }
+    return workloads
+
+
+def _conditions(workers, repeats):
+    return {
+        "worker_order": [1, workers], "start_method": "spawn",
+        "jobs_per_batch": _JOBS, "buffer_bytes": _BLOCK,
+        "warmup_batches_per_mode_per_workload": 1, "repeats": repeats,
+        "timing": "Parent wall time includes dispatch and results, excludes pool startup.",
+    }
+
+
 def measure(*, workers: int = 2, repeats: int = 5) -> dict:
     """Compare equal work. No peak speed, hardware limit or workload fit inferred."""
     if type(workers) is not int or workers not in (2, 4):
@@ -88,15 +115,7 @@ def measure(*, workers: int = 2, repeats: int = 5) -> dict:
         raise ValueError("at least three repeats required")
     context = mp.get_context("spawn")
     observed = inventory()
-    workloads = {}
-    for kind, passes in _PASSES.items():
-        workloads[kind] = {
-            "unit": "recurrence_steps" if kind == "integer" else "payload_bytes",
-            "passes_per_job": passes,
-            "units_per_batch": _JOBS * (_ITERATIONS if kind == "integer" else _BLOCK * passes),
-            "runs": {},
-        }
-
+    workloads = _workload_specs()
     for count in (1, workers):
         ready = context.Barrier(count)
         with ProcessPoolExecutor(max_workers=count, mp_context=context,
@@ -122,17 +141,9 @@ def measure(*, workers: int = 2, repeats: int = 5) -> dict:
         "environment": _environment_identity(),
         "inventory_before": observed,
         "completed_utc": datetime.now(timezone.utc).isoformat(),
-        "conditions": {
-            "worker_order": [1, workers], "start_method": "spawn",
-            "jobs_per_batch": _JOBS, "buffer_bytes": _BLOCK,
-            "warmup_batches_per_mode_per_workload": 1, "repeats": repeats,
-            "timing": "Parent wall time includes dispatch and results, excludes pool startup.",
-        },
+        "conditions": _conditions(workers, repeats),
         "workloads": workloads,
-        "interpretation_notice": (
-            "Python workload observations only. Buffer reuse can include cache effects. "
-            "No peak CPU, DRAM bandwidth, GPU performance or workload adequacy inferred."
-        ),
+        "interpretation_notice": _NOTICE,
         "truth_claimed": False,
         "accepted": False,
         "write_authority": "NONE",

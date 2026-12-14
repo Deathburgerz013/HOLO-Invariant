@@ -47,3 +47,43 @@ nonpositive measured interval stops the run.
 - These are end-to-end Python workload measurements. They establish no
   peak CPU instruction rate, physical memory bandwidth, GPU speed, model
   inference rate or general hardware adequacy.
+
+## Compare saved workload reports
+
+Supply one two-worker and one four-worker version-1 JSON file, in either order.
+Use the same repeat count and comparable background conditions.
+
+```powershell
+python -m holosim.hardware_workload_comparison two.json four.json
+```
+
+The command reads up to 1 MiB per file plus one byte to detect overflow.
+It emits one JSON result on success. Invalid or incompatible reports exit 1
+without partial output. Incorrect argument counts exit 2. No benchmarks run,
+settings change, or retained evidence is written during comparison.
+
+The comparator checks declared environment equality, known CPU models,
+physical and logical counts, total RAM, and the consistency of recorded RAM
+availability. It permits changes in free RAM. Disk, adapter and GPU details
+are outside this check. It checks denied authority flags, v1 conditions,
+work units, fixed reference results, participant bounds and sample counts.
+It recomputes medians, median absolute deviations, rates and speedups.
+The SHA-256 values identify the exact input bytes. Consistent inputs can
+still be fabricated. Matching context cannot establish machine identity,
+equivalent load or chronology.
+
+Each workload retains both one-worker baselines in by_report. Each speedup
+divides that report's baseline median by its parallel median. Negative
+elapsed_change_percent means less elapsed time. Rates use the stated unit
+per second. The lowest_median_workers list includes ties across all four
+measured series, counting a worker setting only once.
+
+A suggestion requires full worker participation in every sample and a
+unique lowest-median setting. Its slowest sample must be strictly faster
+than every other setting's fastest sample. Both one-worker series count
+toward this rule, even when one worker leads. A tie, touching or overlapping
+ranges with the leader, or partial participation gives suggested_workers
+as null. The reason field explains why. A single outlier can change this
+decision. This descriptive rule provides no statistical confidence level
+or prediction of future performance. Participation does not prove simultaneous
+execution. No general hardware ranking or optimal configuration is inferred.
