@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | HARDWARE WORKLOAD COMPARISON                                  |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_workload_comparison.py       |
+| | FOCUSED_TEST: tests/test_hardware_workload_comparison.py      |
+| | Checks saved timings and compares two and four workers.       |
+| | Keeps both baselines. Suggestions require full participation  |
+| | and strict sample separation from competing settings.         |
+| | Machine identity and future performance remain unknown.       |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | HARDWARE PERFORMANCE MEASUREMENT                             |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_performance.py               |
