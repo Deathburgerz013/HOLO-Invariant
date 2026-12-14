@@ -649,3 +649,21 @@ MODEL_ID: GPT-6
 ROLE: Hardware observation implementation assistant.
 ARTIFACT_REF: holosim/hardware_inventory.py; tests/test_hardware_inventory.py; docs/HARDWARE_INVENTORY.md
 EVIDENCE_REF: Linux CLI observation and focused inventory tests with simulated Windows and NVIDIA responses.
+
+### ENTRY-035
+
+ENTRY_ID: ENTRY-035
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 969cbe5
+INFORMATION_CLASS: CLAIM
+CONTENT: Added fixed-work CPU, buffer and SHA-256 measurements using one and multiple Python processes.
+SOURCE: Operator request, performance clock helpers, hardware inventory and implementation map at 969cbe5.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows validation and independent review pending. Coverage outside this hardware measurement scope UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Hardware performance measurement implementation assistant.
+ARTIFACT_REF: holosim/hardware_performance.py; tests/test_hardware_performance.py; docs/HARDWARE_PERFORMANCE.md
+EVIDENCE_REF: Spawned workload CLI checks, sample statistics, limits and invalid timing tests.

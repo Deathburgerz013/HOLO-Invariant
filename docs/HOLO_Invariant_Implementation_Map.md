@@ -5551,6 +5551,18 @@
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
 | |}==============================================================|
+| | HARDWARE PERFORMANCE MEASUREMENT                             |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_performance.py               |
+| | FOCUSED_TEST: tests/test_hardware_performance.py              |
+| | Compares equal work across spawned process pool sizes.       |
+| | Reports timing samples, variability and payload rates.       |
+| | Peak hardware speed and general adequacy remain unknown.     |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
+| |}==============================================================|
 | | HARDWARE INVENTORY                                           |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_inventory.py                 |
