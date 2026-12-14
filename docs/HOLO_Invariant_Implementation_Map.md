@@ -5551,6 +5551,19 @@
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
 | |}==============================================================|
+| | CONTINUITY BOOK REJECTED REQUEST BODIES                       |
+| | STATUS: PARTIAL                                               |
+| | SERVER: holosim/mechanical_continuity_book_server.py          |
+| | TEST: tests/test_mechanical_continuity_book_server.py         |
+| | POST, PUT, DELETE and PATCH still receive HTTP 405 when       |
+| | delivery succeeds. Discard at most 64 KiB with a shared       |
+| | 250 ms read budget for a single supported Content-Length.     |
+| | Skip ambiguous framing, Expect and Transfer-Encoding.         |
+| | WinError 10053 cause remains unknown.                         |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | HARDWARE PERFORMANCE MEASUREMENT                             |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_performance.py               |

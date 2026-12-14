@@ -667,3 +667,21 @@ MODEL_ID: GPT-6
 ROLE: Hardware performance measurement implementation assistant.
 ARTIFACT_REF: holosim/hardware_performance.py; tests/test_hardware_performance.py; docs/HARDWARE_PERFORMANCE.md
 EVIDENCE_REF: Spawned workload CLI checks, sample statistics, limits and invalid timing tests.
+
+### ENTRY-036
+
+ENTRY_ID: ENTRY-036
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 715bace
+INFORMATION_CLASS: CLAIM
+CONTENT: Bounded the discard of small request bodies before the Continuity Book server rejects mutating methods.
+SOURCE: Operator POST and PUT observations, server handler and fixture. Reconstructed 969cbe5 plus the five merged file diffs at 715bace.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: WinError 10053 cause UNKNOWN. Windows retest and independent review pending. Unrelated repository coverage UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Continuity Book request handling implementation assistant.
+ARTIFACT_REF: holosim/mechanical_continuity_book_server.py; tests/test_mechanical_continuity_book_server.py
+EVIDENCE_REF: Split PUT failed on the prior handler. Split PUT, stalled POST, framing and deadline checks passed locally. No guarantee of response delivery.

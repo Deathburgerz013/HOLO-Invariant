@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -145,7 +146,40 @@ class _BookHandler(BaseHTTPRequestHandler):
     def do_PATCH(self) -> None:  # noqa: N802
         self._method_not_allowed()
 
+    def _discard_rejected_body(self) -> None:
+        """Best effort only. Never parse the payload or authorize a mutation."""
+        lengths = self.headers.get_all("Content-Length", [])
+        if len(lengths) != 1 or "Transfer-Encoding" in self.headers or "Expect" in self.headers:
+            return
+        value = lengths[0].strip(" \t")
+        if len(value) > 5 or not value.isascii() or not value.isdecimal():
+            return
+        remaining = int(value)
+        if not 0 < remaining <= 65536:
+            return
+
+        previous = self.connection.gettimeout()
+        deadline = time.monotonic() + 0.25
+        try:
+            while remaining:
+                budget = deadline - time.monotonic()
+                if budget <= 0:
+                    break
+                self.connection.settimeout(budget)
+                # At most one raw read before checking the total budget again.
+                chunk = self.rfile.read1(min(remaining, 8192))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except OSError:
+            # Timeout or disconnect. Still attempt the normal rejection.
+            pass
+        finally:
+            self.connection.settimeout(previous)
+
     def _method_not_allowed(self) -> None:
+        self.close_connection = True
+        self._discard_rejected_body()
         self._json(405, {
             "status": "method_not_allowed",
             "write_authority": "NONE",
