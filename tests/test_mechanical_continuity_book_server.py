@@ -242,3 +242,71 @@ def test_source_remains_unchanged_after_read_requests(running_book):
     request(base + "/healthz")
 
     assert path.read_bytes() == original
+
+
+def test_rejected_put_waits_for_split_body(running_book):
+    import socket
+
+    base, path, original, _ = running_book
+    with socket.create_connection(("127.0.0.1", int(base.rsplit(":", 1)[1])), timeout=3) as sock:
+        sock.sendall(b"PUT /api/contents HTTP/1.0\r\nContent-Length: 4\r\n\r\nab")
+        sock.settimeout(0.05)
+        with pytest.raises(TimeoutError):
+            sock.recv(1)
+        sock.settimeout(3)
+        sock.sendall(b"cd")
+        with http.client.HTTPResponse(sock) as response:
+            response.begin()
+            assert response.status == 405
+            assert json.loads(response.read())["write_authority"] == "NONE"
+    assert path.read_bytes() == original
+
+
+def test_rejected_post_stalled_body_still_returns_405(running_book):
+    base, path, original, _ = running_book
+    from contextlib import closing
+
+    with closing(http.client.HTTPConnection(base[7:], timeout=3)) as client:
+        client.request("POST", "/api/contents", b"x", {"Content-Length": "20"})
+        response = client.getresponse()
+        assert response.status == 405
+        assert json.loads(response.read())["write_authority"] == "NONE"
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("fields", [
+    [], [("Content-Length", "0")], [("Content-Length", "-1")],
+    [("Content-Length", "65537")], [("Content-Length", "9" * 5000)],
+    [("Content-Length", "1"), ("Content-Length", "1")],
+    [("Content-Length", "4"), ("Transfer-Encoding", "chunked")],
+    [("Content-Length", "4"), ("Expect", "100-continue")],
+])
+def test_rejection_skips_unsupported_framing(fields):
+    from email.message import Message
+    from holosim.mechanical_continuity_book_server import _BookHandler
+
+    handler = object.__new__(_BookHandler)
+    handler.headers = Message()
+    for key, value in fields:
+        handler.headers[key] = value
+    # No connection or stream installed. Any attempted read fails the test.
+    handler._discard_rejected_body()
+
+
+def test_rejection_uses_one_deadline_and_restores_timeout(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock, call
+    from holosim import mechanical_continuity_book_server as server
+
+    clock = iter([0.0, 0.0, 0.125, 0.25])
+    monkeypatch.setattr(server, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    handler = object.__new__(server._BookHandler)
+    handler.headers = http.client.HTTPMessage()
+    handler.headers["Content-Length"] = "65536"
+    handler.connection = Mock()
+    handler.connection.gettimeout.return_value = None
+    handler.rfile = Mock()
+    handler.rfile.read1.return_value = b"x"
+    handler._discard_rejected_body()
+    assert handler.rfile.read1.call_args_list == [call(8192), call(8192)]
+    assert handler.connection.settimeout.call_args_list == [call(0.25), call(0.125), call(None)]
