@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | HARDWARE REQUIREMENT CALCULATION                              |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_requirements.py              |
+| | FOCUSED_TEST: tests/test_hardware_requirements.py             |
+| | Compares declared CPU minima and calculated byte budgets      |
+| | with saved topology, RAM, working volume and GPU readings.    |
+| | Keeps total and free amounts separate. Never pools GPUs.      |
+| | No workload success or performance inferred.                  |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | HARDWARE WORKLOAD COMPARISON                                  |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_workload_comparison.py       |

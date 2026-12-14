@@ -703,3 +703,21 @@ MODEL_ID: GPT-6
 ROLE: Hardware workload comparison implementation assistant.
 ARTIFACT_REF: holosim/hardware_workload_comparison.py; holosim/hardware_performance.py; tests/test_hardware_workload_comparison.py; docs/HARDWARE_PERFORMANCE.md
 EVIDENCE_REF: Focused CLI and arithmetic tests, fresh local reports and operator reports checked in both input orders.
+
+### ENTRY-038
+
+ENTRY_ID: ENTRY-038
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: b69d4e4
+INFORMATION_CLASS: CLAIM
+CONTENT: Added read-only comparison of declared resource budgets with saved CPU topology, RAM, working volume and individual NVIDIA memory observations.
+SOURCE: Operator hardware workflow, hardware inventory, performance and comparison modules, tests, implementation map, pyproject and test workflow. Reconstructed baseline through b69d4e4.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows CLI execution and independent review pending. Workload success, future availability and unrelated repository coverage UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Hardware requirement calculation implementation assistant.
+ARTIFACT_REF: holosim/hardware_requirements.py; tests/test_hardware_requirements.py; docs/HARDWARE_REQUIREMENTS.md
+EVIDENCE_REF: Focused budget, malformed input, device and CLI tests. Local CLI checks with standalone inventory and saved Windows performance reports.
