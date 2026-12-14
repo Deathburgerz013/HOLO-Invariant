@@ -631,3 +631,21 @@ MODEL_ID: GPT-6
 ROLE: Implementation assistant for diagnostic subprocess test isolation.
 ARTIFACT_REF: tests/test_pytest_correction_snapshot.py
 EVIDENCE_REF: test_auto_failure_and_teardown_error_preserve_exit_and_bytes and test_auto_matching_history_in_real_pytest_run.
+
+### ENTRY-034
+
+ENTRY_ID: ENTRY-034
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 50e706f
+INFORMATION_CLASS: CLAIM
+CONTENT: Added a read-only hardware inventory CLI with explicit unknowns and capacity percentages.
+SOURCE: Operator request, performance environment fields, computer observer scope and implementation map at 50e706f.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows and physical GPU verification and independent review pending. Other repository coverage UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Hardware observation implementation assistant.
+ARTIFACT_REF: holosim/hardware_inventory.py; tests/test_hardware_inventory.py; docs/HARDWARE_INVENTORY.md
+EVIDENCE_REF: Linux CLI observation and focused inventory tests with simulated Windows and NVIDIA responses.

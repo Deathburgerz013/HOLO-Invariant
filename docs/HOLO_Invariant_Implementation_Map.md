@@ -5551,6 +5551,18 @@
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
 | |}==============================================================|
+| | HARDWARE INVENTORY                                           |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_inventory.py                 |
+| | FOCUSED_TEST: tests/test_hardware_inventory.py                |
+| | Observes OS-visible CPU, RAM and working volume capacity.     |
+| | GPU coverage depends on available local providers.           |
+| | Workload performance and hardware adequacy remain unknown.   |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
+| |}==============================================================|
 | | PYTEST AUTOMATIC SUITE DIAGNOSTICS                           |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/pytest_suite_diagnostics.py          |
