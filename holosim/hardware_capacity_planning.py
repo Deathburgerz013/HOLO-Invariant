@@ -2,7 +2,7 @@
 
 import json
 
-from holosim.hardware_requirements import _FLAGS, _budget_parser, calculate
+from holosim.hardware_requirements import _FLAGS, _budget_parser, _with_profile, calculate
 
 
 def _resource(observed, cost, unit):
@@ -87,7 +87,7 @@ def _from_budget(budget):
 def main():
     parser = _budget_parser(__doc__)
     try:
-        result = plan(**vars(parser.parse_args()))
+        result = _with_profile(plan, **vars(parser.parse_args()))
     except (OSError, ValueError) as exc:
         parser.exit(1, f"capacity plan unavailable: {exc}\n")
     print(json.dumps(result, indent=2, allow_nan=False))

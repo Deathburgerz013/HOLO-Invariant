@@ -757,3 +757,39 @@ MODEL_ID: GPT-6
 ROLE: Unified hardware report implementation assistant.
 ARTIFACT_REF: holosim/hardware_engine.py; holosim/_hardware_report.py; tests/test_hardware_engine.py; docs/HARDWARE_ENGINE.md
 EVIDENCE_REF: Focused tests and standalone component comparisons using saved Windows and fresh local benchmark pairs.
+
+### ENTRY-041
+
+ENTRY_ID: ENTRY-041
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 38298f6
+INFORMATION_CLASS: CLAIM
+CONTENT: Added exclusive creation and offline reuse of declared hardware workload profiles across three calculators.
+SOURCE: Reconstructed baseline through 38298f6. Checked merged diff, tracked paths, hardware modules, tests, hardware docs, implementation map, pyproject and test workflow.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review and Windows execution pending. Unrelated repository coverage and workload suitability UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Hardware workload profile implementation assistant.
+ARTIFACT_REF: holosim/hardware_workload_profile.py; holosim/hardware_requirements.py; tests/test_hardware_engine.py; docs/HARDWARE_ENGINE.md
+EVIDENCE_REF: Focused CLI round trips and saved benchmark pair comparison.
+
+### ENTRY-042
+
+ENTRY_ID: ENTRY-042
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 38298f6 + ENTRY-041
+INFORMATION_CLASS: CLAIM
+CONTENT: Assigned short pytest IDs to large byte inputs without changing the payloads or profile validation.
+SOURCE: Windows focused run reported 166 passed and 2 errors with a 32767-character environment variable limit. The Windows error summary included a very long space-filled parameter ID. Local collection did not reproduce the Windows error.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows retest and independent review pending.
+CORRECTS_ENTRY: ENTRY-041
+MODEL_ID: GPT-6
+ROLE: Test isolation correction assistant.
+ARTIFACT_REF: tests/test_hardware_engine.py
+EVIDENCE_REF: test_reject_invalid_profiles collection before and after explicit IDs.
