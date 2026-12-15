@@ -2,15 +2,13 @@
 
 import argparse
 from datetime import datetime, timedelta
-import hashlib
 import json
-from pathlib import Path
 
+from holosim._hardware_report import SavedReport
 from holosim.hardware_inventory import _capacity
 
 _MIB = 1024**2
 _MAX = 2**63 - 1
-_LIMIT = 1024**2
 _FLAGS = dict(accepted=False, truth_claimed=False, write_authority="NONE", execution_authority="NONE")
 _COUNTS = ("physical_cores", "logical_processors")
 _MEMORY = ("ram", "storage", "gpu")
@@ -39,11 +37,9 @@ def _envelope(obj, kind):
 
 
 def _load(path):
-    with Path(path).open("rb") as stream:
-        raw = stream.read(_LIMIT + 1)
-    _check(len(raw) <= _LIMIT, "source size")
+    snapshot = SavedReport.capture(path)
     try:
-        obj = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+        obj = json.loads(snapshot.raw.decode("utf-8"), object_pairs_hook=_unique)
         json.dumps(obj, allow_nan=False)
     except RecursionError as exc:
         raise ValueError("excessive JSON nesting") from exc
@@ -64,7 +60,7 @@ def _load(path):
     for device in devices or []:
         _check(isinstance(device, dict) and isinstance(device.get("name"), str)
                and device["name"].strip(), "GPU name")
-    source = dict(type=obj["type"], sha256=hashlib.sha256(raw).hexdigest(), inventory_utc=stamp)
+    source = dict(type=obj["type"], sha256=snapshot.sha256, inventory_utc=stamp)
     return inv, source
 
 
@@ -149,9 +145,9 @@ def calculate(path, *, workers=1, physical_cores=None, logical_processors=None,
     )
 
 
-def _budget_parser(description):
+def _budget_parser(description, *, source_help="saved v1 inventory or performance JSON"):
     parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
-    parser.add_argument("path", help="saved v1 inventory or performance JSON")
+    parser.add_argument("path", help=source_help)
     parser.add_argument("--workers", type=int, default=1)
     for name in _COUNTS:
         parser.add_argument("--" + name.replace("_", "-"), type=int)

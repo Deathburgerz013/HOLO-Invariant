@@ -67,7 +67,10 @@ def _scenario(budget, basis):
 
 def plan(path, **requirements):
     """Apply the same validated per-instance budget to two capacity scenarios."""
-    budget = calculate(path, **requirements)
+    return _from_budget(calculate(path, **requirements))
+
+
+def _from_budget(budget):
     return dict(
         type="hardware_capacity_plan", version=1, check="DECLARED_CAPACITY_ONLY",
         source=budget["source"], per_instance=budget["declared"],
