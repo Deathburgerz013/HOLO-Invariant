@@ -793,3 +793,21 @@ MODEL_ID: GPT-6
 ROLE: Test isolation correction assistant.
 ARTIFACT_REF: tests/test_hardware_engine.py
 EVIDENCE_REF: test_reject_invalid_profiles collection before and after explicit IDs.
+
+### ENTRY-043
+
+ENTRY_ID: ENTRY-043
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 648d146
+INFORMATION_CLASS: CLAIM
+CONTENT: Compared baseline and hypothetical whole-instance ceilings for one saved budget using absolute RAM, working-volume and single-device GPU replacements.
+SOURCE: Reconstructed baseline through 648d146. Compared merged profile diff and inspected tracked paths, hardware calculators, tests, map, hardware docs, pyproject and test workflow.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review and Windows retest pending. Unrelated coverage, physical compatibility and performance UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Hardware upgrade simulation implementation assistant.
+ARTIFACT_REF: holosim/hardware_upgrade_simulation.py; tests/test_hardware_upgrade_simulation.py; docs/HARDWARE_REQUIREMENTS.md
+EVIDENCE_REF: Focused tests and offline comparisons with saved benchmark inventories and a shared profile.

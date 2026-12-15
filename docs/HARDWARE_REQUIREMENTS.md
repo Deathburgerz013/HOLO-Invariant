@@ -98,3 +98,37 @@ no resolved count, missing or omitted data, or a GPU that cannot host the
 entire group. The available and total scenarios are independent. The
 total scenario ignores current use. Neither scenario reserves resources,
 predicts throughput or proves that a workload will run.
+
+## Simulate hardware replacements
+
+Use one saved v1 inventory or performance report and one saved
+[workload profile](HARDWARE_ENGINE.md). Compare each proposed configuration
+against the same original inputs. For example, try 32 GiB of RAM alone,
+then a single 16 GiB GPU alone.
+
+```powershell
+python -m holosim.hardware_upgrade_simulation two.json --profile example.json --new-ram-mib 32768
+python -m holosim.hardware_upgrade_simulation two.json --profile example.json --new-gpu-mib 16384
+```
+
+Combine flags to model simultaneous changes. Use --new-storage-mib for
+the working volume. Each flag sets an absolute positive total in MiB,
+bounded by signed 64-bit bytes. Supply at least one replacement. Repeated
+flags and changes to resources absent from the workload are rejected.
+A GPU replacement models one device in place of the entire reported
+device set. No GPU capacities are pooled. CPU topology stays fixed.
+
+The report binds both inputs by SHA-256. saved_totals describes the
+original inventory. replacement_bytes lists only the changed inputs.
+Compare baseline_total and hypothetical_total for the same declared
+budget. instance_delta is hypothetical minus baseline, including zero
+and negative results. If either count is unresolved the delta is null.
+Inspect known_upper_bound, unknown_resources and known_limiting_resources
+in each scenario. The capacity planner's tie and unknown rules apply.
+
+These are total-capacity ceilings. Future free bytes, physical support,
+performance, cost and workload success are unknown. No purchase advice,
+hardware probe, benchmark, allocation, settings change or retained-chain
+write occurs. Input hashes identify bytes without authenticating them.
+Exit 0 includes inconclusive scenarios. Validation failures exit 1 and
+argument syntax errors exit 2. Errors emit no partial JSON.
