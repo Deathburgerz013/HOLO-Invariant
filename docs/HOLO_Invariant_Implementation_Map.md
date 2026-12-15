@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | UNIFIED HARDWARE ENGINE                                       |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_engine.py                    |
+| | FOCUSED_TEST: tests/test_hardware_engine.py                   |
+| | Combines two saved measurements and one declared budget.      |
+| | Keeps inventory, requirements and capacity per input.         |
+| | Benchmark suggestions do not select the workload budget.      |
+| | No live measurement, tuning or guarantee of performance.      |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | HARDWARE CAPACITY PLANNING                                    |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_capacity_planning.py         |

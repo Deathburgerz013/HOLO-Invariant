@@ -739,3 +739,21 @@ MODEL_ID: GPT-6
 ROLE: Hardware capacity planning implementation assistant.
 ARTIFACT_REF: holosim/hardware_capacity_planning.py; holosim/hardware_requirements.py; tests/test_hardware_capacity_planning.py; docs/HARDWARE_REQUIREMENTS.md
 EVIDENCE_REF: Proposed tests for integer boundaries, remaining capacity, tied limits, partial readings and individual GPU placement.
+
+### ENTRY-040
+
+ENTRY_ID: ENTRY-040
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 5a704fd
+INFORMATION_CLASS: CLAIM
+CONTENT: Combined saved inventories, benchmark comparison and separate requirement and capacity calculations for one declared workload.
+SOURCE: Reconstructed baseline through 5a704fd. Inspected hardware modules, tests, implementation map, hardware documentation, pyproject and test workflow.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review and Windows execution pending. Unrelated repository coverage, machine identity and workload success UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Unified hardware report implementation assistant.
+ARTIFACT_REF: holosim/hardware_engine.py; holosim/_hardware_report.py; tests/test_hardware_engine.py; docs/HARDWARE_ENGINE.md
+EVIDENCE_REF: Focused tests and standalone component comparisons using saved Windows and fresh local benchmark pairs.

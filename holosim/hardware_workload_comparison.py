@@ -1,12 +1,11 @@
 """Compare two saved v1 benchmark reports without executing a benchmark."""
 
 import argparse
-import hashlib
 import json
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from holosim import hardware_performance as perf
+from holosim._hardware_report import SavedReport
 from holosim.hardware_inventory import _capacity
 
 _DENIED = dict(accepted=False, truth_claimed=False, write_authority="NONE", execution_authority="NONE")
@@ -18,7 +17,6 @@ _REFERENCE = {
     "copy": [255] * 4,
     "sha256": ["341aacac661ccb210720bedaa9ead5d668fe5ea41a73532fc147c71e34040df1"] * 4,
 }
-_LIMIT = 1024 * 1024
 
 
 def _require(ok, field):
@@ -86,10 +84,8 @@ def _run(run, count, repeats, units):
 
 
 def _load(path):
-    with Path(path).open("rb") as stream:
-        raw = stream.read(_LIMIT + 1)
-    _require(len(raw) <= _LIMIT, "report size")
-    data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+    snapshot = SavedReport.capture(path)
+    data = json.loads(snapshot.raw.decode("utf-8"), object_pairs_hook=_unique)
     _canonical(data)
     _require(set(data) == {"type", "version", "environment", "inventory_before", "completed_utc",
                            "conditions", "workloads", "interpretation_notice", *_DENIED}
@@ -116,7 +112,7 @@ def _load(path):
         _require(type(row["speedup"]) is float and row["speedup"] == ratio, "speedup")
         rows[kind] = dict(baseline=base, parallel=parallel, speedup=ratio,
                           elapsed_change_percent=100 * (parallel["median_ns"] / base["median_ns"] - 1))
-    return workers, context, repeats, rows, dict(sha256=hashlib.sha256(raw).hexdigest(),
+    return workers, context, repeats, rows, dict(sha256=snapshot.sha256,
                                                completed_utc=data["completed_utc"])
 
 
