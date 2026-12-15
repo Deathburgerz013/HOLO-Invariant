@@ -149,8 +149,8 @@ def calculate(path, *, workers=1, physical_cores=None, logical_processors=None,
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+def _budget_parser(description):
+    parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
     parser.add_argument("path", help="saved v1 inventory or performance JSON")
     parser.add_argument("--workers", type=int, default=1)
     for name in _COUNTS:
@@ -158,6 +158,11 @@ def main():
     for name in _MEMORY:
         parser.add_argument(f"--{name}-mib", type=int, help="fixed amount in MiB")
         parser.add_argument(f"--{name}-per-worker-mib", type=int, default=0)
+    return parser
+
+
+def main():
+    parser = _budget_parser(__doc__)
     try:
         result = calculate(**vars(parser.parse_args()))
     except (OSError, ValueError) as exc:

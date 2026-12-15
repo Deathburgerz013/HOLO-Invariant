@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | HARDWARE CAPACITY PLANNING                                    |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_capacity_planning.py         |
+| | FOCUSED_TEST: tests/test_hardware_capacity_planning.py        |
+| | Counts whole instances under declared resource budgets.       |
+| | Separates available and total limits. Never pools GPUs.       |
+| | Unknown readings can prevent an exact capacity result.        |
+| | No resource allocation or performance claim.                  |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | HARDWARE REQUIREMENT CALCULATION                              |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_requirements.py              |
