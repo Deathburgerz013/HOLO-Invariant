@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | HARDWARE UPGRADE SIMULATION                                   |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_upgrade_simulation.py        |
+| | FOCUSED_TEST: tests/test_hardware_upgrade_simulation.py       |
+| | Compare total instance limits for one saved profile.          |
+| | Replace RAM, working volume or the GPU set with one GPU.      |
+| | Keep unknowns, ties and signed changes. No GPU pooling.       |
+| | No prediction of free capacity, compatibility or speed.       |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | HARDWARE WORKLOAD PROFILES                                    |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_workload_profile.py          |
