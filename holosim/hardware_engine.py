@@ -4,7 +4,7 @@ import json
 
 from holosim._hardware_report import SavedReport
 from holosim.hardware_capacity_planning import _from_budget
-from holosim.hardware_requirements import _FLAGS, _budget_parser, calculate
+from holosim.hardware_requirements import _FLAGS, _budget_parser, _with_profile, calculate
 from holosim.hardware_workload_comparison import compare
 
 
@@ -79,8 +79,11 @@ def main():
     summary = args.pop("summary")
     path = args.pop("path")
     try:
-        report = build_report(path, **args)
-        output = json.dumps(_summary(report) if summary else report, indent=2, allow_nan=False)
+        report = _with_profile(build_report, first=path, **args)
+        result = _summary(report) if summary else report
+        if summary and "profile_source" in report:
+            result["profile_source"] = report["profile_source"]
+        output = json.dumps(result, indent=2, allow_nan=False)
     except (OSError, ValueError, RecursionError) as exc:
         parser.exit(1, f"hardware report unavailable: {exc}\n")
     print(output)

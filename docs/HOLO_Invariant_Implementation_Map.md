@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | HARDWARE WORKLOAD PROFILES                                    |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_workload_profile.py          |
+| | FOCUSED_TEST: tests/test_hardware_engine.py                   |
+| | Save a declared budget to a new profile file only.            |
+| | Reuse in requirements, capacity and unified reports.          |
+| | Bind exact profile bytes and reject mixed budget inputs.      |
+| | No workload execution or guarantee of suitability.            |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | UNIFIED HARDWARE ENGINE                                       |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_engine.py                    |

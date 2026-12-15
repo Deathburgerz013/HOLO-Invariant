@@ -104,10 +104,9 @@ def _gpu(required, devices):
                 any_reported_device_available=status)
 
 
-def calculate(path, *, workers=1, physical_cores=None, logical_processors=None,
+def _validate_budget(*, workers=1, physical_cores=None, logical_processors=None,
               ram_mib=None, storage_mib=None, gpu_mib=None,
               ram_per_worker_mib=0, storage_per_worker_mib=0, gpu_per_worker_mib=0):
-    """Compare explicit CPU minima and fixed plus per-worker memory budgets."""
     _check(_integer(workers, 1), "workers")
     counts = dict(physical_cores=physical_cores, logical_processors=logical_processors)
     for name, value in counts.items():
@@ -127,6 +126,18 @@ def calculate(path, *, workers=1, physical_cores=None, logical_processors=None,
             amount = (base + workers * extra) * _MIB
             _check(_integer(amount, 1), f"{name} byte requirement")
             required[name] = amount
+    return counts, fixed, per, required
+
+
+def calculate(path, *, workers=1, physical_cores=None, logical_processors=None,
+              ram_mib=None, storage_mib=None, gpu_mib=None,
+              ram_per_worker_mib=0, storage_per_worker_mib=0, gpu_per_worker_mib=0):
+    """Compare explicit CPU minima and fixed plus per-worker memory budgets."""
+    counts, fixed, per, required = _validate_budget(
+        workers=workers, physical_cores=physical_cores, logical_processors=logical_processors,
+        ram_mib=ram_mib, storage_mib=storage_mib, gpu_mib=gpu_mib,
+        ram_per_worker_mib=ram_per_worker_mib, storage_per_worker_mib=storage_per_worker_mib,
+        gpu_per_worker_mib=gpu_per_worker_mib)
     inv, source = _load(path)
     return dict(
         type="hardware_requirements", version=1, source=source,
@@ -145,22 +156,57 @@ def calculate(path, *, workers=1, physical_cores=None, logical_processors=None,
     )
 
 
+_PROFILE_TYPE = "hardware_workload_profile"
+_FIELDS = ("workers", *_COUNTS, *(f"{k}_mib" for k in _MEMORY),
+           *(f"{k}_per_worker_mib" for k in _MEMORY))
+
+
+def _add_budget_flags(parser):
+    for field in _FIELDS:
+        parser.add_argument("--" + field.replace("_", "-"), type=int,
+                            default=argparse.SUPPRESS)
+
+
 def _budget_parser(description, *, source_help="saved v1 inventory or performance JSON"):
     parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
     parser.add_argument("path", help=source_help)
-    parser.add_argument("--workers", type=int, default=1)
-    for name in _COUNTS:
-        parser.add_argument("--" + name.replace("_", "-"), type=int)
-    for name in _MEMORY:
-        parser.add_argument(f"--{name}-mib", type=int, help="fixed amount in MiB")
-        parser.add_argument(f"--{name}-per-worker-mib", type=int, default=0)
+    parser.add_argument("--profile", action="append", help="saved v1 workload JSON instead of budget flags")
+    _add_budget_flags(parser)
     return parser
+
+
+def load_profile(path):
+    """Bind a closed, integer-only budget to the exact bytes read once."""
+    snapshot = SavedReport.capture(path)
+    try:
+        obj = json.loads(snapshot.raw.decode("utf-8"), object_pairs_hook=_unique)
+    except RecursionError as exc:
+        raise ValueError("profile nesting too deep") from exc
+    _envelope(obj, _PROFILE_TYPE)
+    _check(set(obj) == {"type", "version", "budget", *_FLAGS}, "profile fields")
+    budget = obj["budget"]
+    _check(isinstance(budget, dict) and set(budget) <= set(_FIELDS)
+           and all(type(v) is int for v in budget.values()), "profile budget")
+    _validate_budget(**budget)
+    return budget, dict(type=_PROFILE_TYPE, version=1, sha256=snapshot.sha256)
+
+
+def _with_profile(evaluate, **args):
+    path = args.pop("profile", None)
+    if path is None:
+        return evaluate(**args)
+    _check(not set(args).intersection(_FIELDS), "profile combined with budget flags")
+    _check(len(path) == 1, "multiple profiles")
+    budget, source = load_profile(path[0])
+    result = evaluate(**args, **budget)
+    result["profile_source"] = source
+    return result
 
 
 def main():
     parser = _budget_parser(__doc__)
     try:
-        result = calculate(**vars(parser.parse_args()))
+        result = _with_profile(calculate, **vars(parser.parse_args()))
     except (OSError, ValueError) as exc:
         parser.exit(1, f"calculation unavailable: {exc}\n")
     print(json.dumps(result, indent=2, allow_nan=False))

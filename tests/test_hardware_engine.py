@@ -145,3 +145,99 @@ def test_no_partial_summary(inputs, case):
                  "--summary", "--ram-mib", "0" if case == "budget" else "1")
     assert result.returncode == 1 and not result.stdout
     assert b"hardware report unavailable" in result.stderr and b"Traceback" not in result.stderr
+
+
+def _hardware_cli(module, *args):
+    return subprocess.run([sys.executable, "-m", "holosim.hardware_" + module, *args],
+                          capture_output=True, timeout=30)
+
+
+def test_profile_round_trip(inputs, tmp_path):
+    target = tmp_path / "shared profile.json"
+    flags = ["--workers", "3", "--ram-mib", "1", "--ram-per-worker-mib", "1",
+             "--gpu-mib", "1", "--physical-cores", "2", "--storage-mib", "10"]
+    created = _hardware_cli("workload_profile", "--output", target, *flags)
+    assert created.returncode == 0, created.stderr
+    raw = target.read_bytes()
+    assert json.loads(raw)["budget"]["workers"] == 3
+    assert _hardware_cli("workload_profile", "--output", target, "--ram-mib", "2").returncode == 1
+    for module, paths in (("requirements", inputs[:1]), ("capacity_planning", inputs[:1]),
+                          ("engine", inputs), ("engine", [*reversed(inputs), "--summary"])):
+        direct = _hardware_cli(module, *paths, *flags)
+        saved = _hardware_cli(module, *paths, "--profile", target)
+        assert saved.returncode == direct.returncode == 0, saved.stderr
+        result = json.loads(saved.stdout)
+        assert result.pop("profile_source") == dict(
+            type="hardware_workload_profile", version=1, sha256=hashlib.sha256(raw).hexdigest())
+        assert result == json.loads(direct.stdout)
+        for override in ("--workers", "--gpu-per-worker-mib", "--physical-cores"):
+            bad = _hardware_cli(module, *paths, "--profile", target, override,
+                                "0" if override.endswith("mib") else "1")
+            assert bad.returncode == 1 and not bad.stdout and b"Traceback" not in bad.stderr
+    assert target.read_bytes() == raw
+
+
+@pytest.mark.parametrize("flags", [
+    [], ["--workers", "0", "--ram-mib", "1"], ["--gpu-per-worker-mib", "1"],
+    ["--storage-mib", str(2**43)], ["--logical-processors", "-1"],
+])
+def test_bad_profile_never_created(tmp_path, flags):
+    target = tmp_path / "bad.json"
+    proc = _hardware_cli("workload_profile", "--output", target, *flags)
+    assert proc.returncode == 1 and not proc.stdout and not target.exists()
+
+
+@pytest.mark.parametrize("change", [
+    {"version": True}, {"type": "hardware_inventory"}, {"accepted": 0},
+    {"execution_authority": "RUN"}, {"truth_claimed": True}, {"write_authority": "WRITE"},
+    {"extra": 1}, {"budget": []}, {"budget": {}}, {"budget": {"ram_mib": True}},
+    {"budget": {"ram_mib": 1.0}}, {"budget": {"gpu_mib": None, "ram_mib": 1}},
+    {"budget": {"ram_mib": 1, "path": "elsewhere"}}, {"budget": {"gpu_mib": 2**43}},
+    {"budget": {"ram_mib": float("nan")}},
+    pytest.param(b"[" * 2000, id="deep-nesting"),
+    pytest.param(b" " * (1024**2 + 1), id="over-1-mib"),
+    b"\xff",
+    b'{"budget":{"workers":1,"workers":2}}',
+])
+def test_reject_invalid_profiles(tmp_path, change):
+    from holosim.hardware_requirements import load_profile
+
+    path = tmp_path / "invalid.json"
+    obj = dict(type="hardware_workload_profile", version=1, budget=BUDGET, **comparator._DENIED)
+    path.write_bytes(change if isinstance(change, bytes) else json.dumps(obj | change).encode())
+    with pytest.raises(ValueError):
+        load_profile(path)
+
+
+def test_profile_read_once_and_exact_digest(tmp_path, monkeypatch):
+    from holosim.hardware_requirements import load_profile
+
+    path = tmp_path / "profile.json"
+    obj = dict(type="hardware_workload_profile", version=1, budget={"ram_mib": 1},
+               **comparator._DENIED)
+    raw = json.dumps(obj).encode() + b" \r\n"
+    path.write_bytes(raw)
+    original = Path.open
+    calls = []
+
+    def track(self, *args, **kwargs):
+        calls.append(self)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", track)
+    budget, identity = load_profile(path)
+    assert calls == [path] and budget == {"ram_mib": 1}
+    assert identity["sha256"] == hashlib.sha256(raw).hexdigest()
+
+
+def test_duplicate_profile_and_nested_key_fail_closed(inputs, tmp_path):
+    path = tmp_path / "profile.json"
+    obj = dict(type="hardware_workload_profile", version=1, budget={"ram_mib": 1},
+               **comparator._DENIED)
+    raw = json.dumps(obj)
+    path.write_bytes(raw.encode())
+    repeated = _hardware_cli("engine", *inputs, "--profile", path, "--profile", path)
+    assert repeated.returncode == 1 and not repeated.stdout
+    path.write_bytes(raw.replace('"ram_mib": 1', '"ram_mib": 1, "ram_mib": 2').encode())
+    bad = _hardware_cli("engine", *inputs, "--summary", "--profile", path)
+    assert bad.returncode == 1 and not bad.stdout and b"duplicate JSON key" in bad.stderr

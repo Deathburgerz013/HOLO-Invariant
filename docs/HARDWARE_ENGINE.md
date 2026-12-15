@@ -47,3 +47,41 @@ measurements came from the same physical computer. These are saved
 observations, not current availability. No live inventory, workload,
 allocation, tuning or retained-chain update occurs. The results cannot
 predict future throughput or establish that the declared workload runs.
+
+## Save a workload once
+
+Create a new file with the same hypothetical two-worker budget used for
+capacity planning. The creator validates the budget before opening the
+destination, refuses existing paths and runs no measurements.
+
+```powershell
+python -m holosim.hardware_workload_profile --output example.json --workers 2 --physical-cores 1 --logical-processors 2 --ram-mib 1024 --ram-per-worker-mib 256 --storage-mib 10240 --gpu-mib 2048
+```
+
+Reuse that file with compatible saved reports. Each command stands alone.
+
+```powershell
+python -m holosim.hardware_requirements two.json --profile example.json
+python -m holosim.hardware_capacity_planning two.json --profile example.json
+python -m holosim.hardware_engine two.json four.json --profile example.json --summary
+```
+
+Use exactly one profile or inline budget flags. Even an explicit default
+conflicts with a profile. All three readers capture the profile once and
+include its exact byte SHA-256 in profile_source alongside the original
+report identities. Reformatting changes the digest. A digest identifies
+bytes and cannot establish who chose a budget or whether it is realistic.
+
+Version 1 uses UTF-8 JSON up to 1 MiB. The only fields are type
+(hardware_workload_profile), version (integer 1), budget, accepted and
+truth_claimed (both false), write_authority and execution_authority (both
+NONE). Budget keys are the integer flags from
+[hardware requirements](HARDWARE_REQUIREMENTS.md) with leading dashes
+removed and other dashes replaced by underscores. Omitted workers default
+to one, omitted per-worker amounts to zero. Unspecified resources impose
+no constraint. At least one resource is required. Duplicate keys, unknown
+fields, nulls, booleans in budgets and invalid amounts fail validation.
+
+Profiles contain declarations only. They never launch workloads, change
+settings or write to the retained chain. A successful calculation does
+not prove compatibility, performance or successful allocation.
