@@ -65,3 +65,36 @@ Unreported devices remain outside this comparison.
 There is no overall pass, purchase recommendation or performance forecast.
 Even matching all declared amounts cannot establish workload compatibility,
 successful allocation or completion. See HARDWARE_INVENTORY.md for coverage.
+
+## Plan whole instances
+
+Use the same inputs to ask how many identical copies fit the declared
+budgets. For example, each copy below needs one physical core, two logical
+processors, 1536 MiB of RAM, 10 GiB of storage and 2 GiB on one GPU.
+
+```powershell
+python -m holosim.hardware_capacity_planning report.json --workers 2 --physical-cores 1 --logical-processors 2 --ram-mib 1024 --ram-per-worker-mib 256 --storage-mib 10240 --gpu-mib 2048
+```
+
+Each instance pays its own fixed cost once plus the per-worker cost for
+each worker. Include overhead in the declared amounts. CPU minima become
+exclusive counts per copy. Both scenarios use the same observed topology.
+Neither measures idle cores or guarantees scheduling.
+
+Divide each declared resource observation by its per-instance requirement
+and round down. Omitted constraints do not participate. For a GPU budget
+all copies must fit on a single reported NVIDIA device. Take the best
+individual limit, never a sum. Device rows describe alternative placements.
+
+The smallest known limit gives known_upper_bound. Missing observations
+leave max_instances null unless a known zero rules out even one copy, or
+the only uncertainty is GPU capacity and a measured GPU reaches the host
+ceiling. With no known limits the upper bound is also null. Check
+unknown_resources even when the count is known. A partially observed GPU
+set may hide a tie. Only confirmed ties appear in known_limiting_resources.
+
+Remaining amounts subtract the joint count times each cost. Null means
+no resolved count, missing or omitted data, or a GPU that cannot host the
+entire group. The available and total scenarios are independent. The
+total scenario ignores current use. Neither scenario reserves resources,
+predicts throughput or proves that a workload will run.

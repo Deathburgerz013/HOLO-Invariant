@@ -721,3 +721,21 @@ MODEL_ID: GPT-6
 ROLE: Hardware requirement calculation implementation assistant.
 ARTIFACT_REF: holosim/hardware_requirements.py; tests/test_hardware_requirements.py; docs/HARDWARE_REQUIREMENTS.md
 EVIDENCE_REF: Focused budget, malformed input, device and CLI tests. Local CLI checks with standalone inventory and saved Windows performance reports.
+
+### ENTRY-039
+
+ENTRY_ID: ENTRY-039
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 70b9b59
+INFORMATION_CLASS: CLAIM
+CONTENT: Added whole-instance arithmetic for available and total resources using declared per-instance budgets.
+SOURCE: Operator request, hardware requirements module, inventory documentation, tests, implementation map, pyproject and test workflow at 70b9b59.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review and Windows validation pending. Runtime feasibility, future capacity and unrelated repository coverage UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Hardware capacity planning implementation assistant.
+ARTIFACT_REF: holosim/hardware_capacity_planning.py; holosim/hardware_requirements.py; tests/test_hardware_capacity_planning.py; docs/HARDWARE_REQUIREMENTS.md
+EVIDENCE_REF: Proposed tests for integer boundaries, remaining capacity, tied limits, partial readings and individual GPU placement.
