@@ -865,3 +865,21 @@ MODEL_ID: GPT-6
 ROLE: EnvPath hardware dashboard implementation assistant.
 ARTIFACT_REF: holosim/envpath_hardware.py; holosim/envpath_hardware_ui.py; tests/test_envpath_hardware.py; docs/ENVPATH.md
 EVIDENCE_REF: Local focused tests, browser profile round trip, calculator parity and saved mixed workload example.
+
+### ENTRY-047
+
+ENTRY_ID: ENTRY-047
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 232618b
+INFORMATION_CLASS: CLAIM
+CONTENT: Added explicit local sampling and bounded browser history separate from hardware planning.
+SOURCE: Reconstructed through 232618b. Checked merged dashboard diff hash, tracked paths, instructions, map, workflows, pyproject, inventory, EnvPath hardware handler, UI, docs and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows and physical NVIDIA validation and independent review pending. Unrelated coverage and workload attribution UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath hardware monitoring implementation assistant.
+ARTIFACT_REF: holosim/hardware_monitor.py; holosim/envpath_hardware.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_hardware_monitor.py; tests/test_envpath_hardware.py; local Linux and Chromium observations.

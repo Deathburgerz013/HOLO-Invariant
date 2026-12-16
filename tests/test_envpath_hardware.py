@@ -149,3 +149,66 @@ def test_browser(local):
         page.click("#hw-close")
         assert calls == [1] and not errors
         browser.close()
+
+
+def test_sample_lock_and_scope(monkeypatch):
+    def sample():
+        for operation in ("capture", "sample"):
+            with pytest.raises(ValueError, match="already running"):
+                request(action=operation)
+        raise OSError("probe failed")
+
+    monkeypatch.setattr(hw, "sample", sample)
+    with pytest.raises(ValueError):
+        request(action="sample", path="file")
+    with pytest.raises(OSError):
+        request(action="sample")
+    monkeypatch.setattr(hw, "inventory", inventory)
+    assert json.loads(request(action="capture")["text"]) == inventory()
+
+
+def test_monitor(local, monkeypatch):
+    playwright = pytest.importorskip("playwright.sync_api")
+    url, calls = local
+    samples = []
+    release = threading.Event()
+    pending = threading.Event()
+
+    def sample():
+        samples.append(1)
+        if len(samples) == 2:
+            pending.set()
+            release.wait(8)
+        return dict(completed_utc="2026-12-01T00:00:00+00:00", cpu_percent=0,
+                    gpu_percent=None, ram=_capacity(8*MIB, 2*MIB),
+                    vram=_capacity(None, None), working_volume=_capacity(16*MIB, 0))
+
+    monkeypatch.setattr(hw, "sample", sample)
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch(channel="chrome")
+        page = browser.new_page(viewport=dict(width=375, height=800))
+        page.set_default_timeout(10000)
+        page.goto(url)
+        page.click("#hardware-open")
+        page.click("#hw-capture")
+        page.wait_for_selector("#hw-observed meter")
+        original = page.text_content("#hw-json")
+        assert not samples
+        page.click("#hw-start")
+        page.wait_for_selector("#hw-metrics canvas")
+        assert page.locator("#hw-metrics strong").all_text_contents() == [
+            "0%", "75%", "Unknown", "Unknown", "0%"]
+        assert page.eval_on_selector("#hw", "x=>x.clientWidth===x.scrollWidth")
+        playwright.expect(page.locator("#hw-live-status")).to_have_text("Monitoring")
+        assert pending.wait(10)
+        page.click("#hw-stop")
+        release.set()
+        page.wait_for_selector("#hw-start:enabled")
+        assert page.locator("#hw-samples tr").count() == 1
+        assert page.text_content("#hw-json") == original
+        page.click("#hw-start")
+        page.wait_for_selector("#hw-metrics canvas")
+        page.keyboard.press("Escape")
+        playwright.expect(page.locator("#hw-live-status")).to_have_text("Stopped")
+        assert len(samples) == 3 and calls == [1]
+        browser.close()

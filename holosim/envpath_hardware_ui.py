@@ -30,6 +30,18 @@ CSS = r"""
 #hw .hw-result .hw-card:last-child{border:0;padding-bottom:0}
 #hw details{background:var(--surface);padding:12px}
 #hw pre{max-height:300px}
+#hw-live{padding:14px 20px;border-bottom:1px solid var(--line);font-size:12px}
+#hw-live h3{margin-right:auto}
+#hw-live p{margin-bottom:0}
+#hw-live-status,#hw-stamp{color:var(--muted);overflow-wrap:anywhere}
+#hw-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+#hw-metrics>div{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--field);margin:10px 0}
+#hw-metrics strong{display:block;font-size:21px;margin:5px 0;font-variant-numeric:tabular-nums}
+#hw-metrics canvas{width:100%;height:48px;display:block}
+#hw-history>div{overflow:auto;max-height:190px}
+#hw-history table{width:100%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+#hw-history :is(td,th){padding:6px;border-bottom:1px solid var(--line)}
+#hw-history th{position:sticky;top:0;background:var(--surface)}
 @media(max-width:760px){#hw .hw-grid{grid-template-columns:minmax(0,1fr)}#hw .hw-grid>div{padding:14px}}
 """
 
@@ -37,6 +49,18 @@ HTML = r"""
 <dialog id="hw" aria-labelledby="hw-title">
 <div class="hw-bar hw-top"><div><div class="eyebrow">EnvPath / Local planning</div>
 <h2 id="hw-title">Hardware dashboard</h2></div><button id="hw-close">Close</button></div>
+<section id="hw-live" aria-label="Live hardware monitoring">
+<div class="hw-bar"><h3>Live monitor</h3>
+<button id="hw-start">Start monitoring</button><button id="hw-stop" disabled>Stop</button>
+<span id="hw-live-status" role="status">Off</span></div>
+<p>Local host · NVIDIA device 0 · 5 seconds between requests · Separate from planning</p>
+<div id="hw-metrics"></div>
+<div id="hw-stamp"></div>
+<details id="hw-history" hidden><summary>Sample history · newest first</summary>
+<p>Charts run from 0 to 100% by sample. Gaps mean unknown. Starting again clears history.</p>
+<div><table><thead><tr><th>Completed UTC</th><th>CPU busy</th><th>RAM used</th>
+<th>GPU 0 busy</th><th>VRAM used</th><th>Storage free</th></tr></thead><tbody id="hw-samples"></tbody></table></div>
+</details></section>
 <div id="hw-msg" role="status"></div>
 <fieldset id="hw-controls"><div class="hw-grid"><div class="hw-side">
 <h3>Inventory</h3><p>Capture this host once or open a saved inventory or benchmark. Selected JSON goes to the local server for calculation.</p>
@@ -144,6 +168,84 @@ JS = r"""
    const [scale,unit]=units.find(([s])=>x>=s)||units[3];
    return (x%scale===0n?String(x/scale):'≈ '+(Number(x)/Number(scale)).toFixed(2))+' '+unit;
  }
+ function monitor(){
+   const history=[], start=h('start'), stop=h('stop'), status=h('live-status');
+   let generation=0, timer, active=false, pending=false;
+   const metrics=[
+     ['CPU busy','cpu_percent','#63b4ff'],['RAM used','ram','#43c6aa'],
+     ['GPU 0 busy','gpu_percent','#bd98fc'],['VRAM used','vram','#f2b463'],
+     ['Storage free','working_volume','#66cad7']
+   ];
+   function reading(sample,key){
+     const value=sample[key];
+     if(key.endsWith('_percent'))return value;
+     const free=value.available_percent;
+     return free==null?null:key==='working_volume'?free:Math.round((100-free)*100)/100;
+   }
+   const fmt=n=>n==null?'Unknown':n+'%';
+   function draw(){
+     const latest=history.at(-1), cards=h('metrics');
+     cards.replaceChildren();
+     for(const [label,key,color] of metrics){
+       const node=el('div'), series=history.map(s=>reading(s,key));
+       node.append(el('span',label),el('strong',fmt(series.at(-1))));
+       const graph=el('canvas');graph.width=320;graph.height=96;
+       graph.setAttribute('aria-hidden','true');
+       const ctx=graph.getContext('2d');
+       ctx.strokeStyle='#828a9755';
+       for(const y of [6,48,90]){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(320,y);ctx.stroke()}
+       ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=3;
+       let prev=null;
+       series.forEach((v,i)=>{
+         if(v==null){prev=null;return}
+         const x=314-(series.length-1-i)*308/Math.max(9,series.length-1),y=90-v*.84;
+         if(prev){ctx.beginPath();ctx.moveTo(...prev);ctx.lineTo(x,y);ctx.stroke()}
+         ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();prev=[x,y];
+       });
+       node.append(graph);
+       if(!key.endsWith('_percent'))node.append(el('small','Free · '+qty(latest[key].available_bytes)));
+       cards.append(node);
+     }
+     const body=h('samples');body.replaceChildren();
+     for(const s of history.slice().reverse()){
+       const row=el('tr');row.append(el('td',s.completed_utc));
+       for(const [,key] of metrics)row.append(el('td',fmt(reading(s,key))));
+       body.append(row);
+     }
+     h('history').hidden=false;
+     h('stamp').textContent=history.length+' / 60 samples · Latest '+latest.completed_utc;
+   }
+   function halt(message='Stopped'){
+     generation++;active=false;clearTimeout(timer);stop.disabled=true;
+     start.disabled=pending;status.textContent=message;
+   }
+   async function poll(id){
+     if(id!==generation||!active)return;
+     pending=true;
+     try{
+       const data=await call({action:'sample'});
+       if(id!==generation||!box.open)return;
+       history.push(data);if(history.length>60)history.shift();
+       draw();status.textContent='Monitoring';
+     }catch(e){
+       if(id===generation)halt('Stopped · Sample unavailable. Wait for any capture to finish and retry.');
+     }finally{
+       pending=false;start.disabled=active;
+       if(active&&id===generation)timer=setTimeout(()=>poll(id),5000);
+     }
+   }
+   start.onclick=()=>{
+     if(pending||active||!box.open)return;
+     history.length=0;h('metrics').replaceChildren();h('samples').replaceChildren();
+     h('history').hidden=true;h('stamp').textContent='';
+     active=true;start.disabled=true;stop.disabled=false;status.textContent='Sampling…';
+     poll(++generation);
+   };
+   stop.onclick=()=>halt();
+   box.addEventListener('close',()=>halt());
+   window.addEventListener('pagehide',()=>halt());
+ }
+ monitor();
  function card(parent,name,value,state){
    const node=el('div',undefined,'hw-card'), line=el('div',undefined,'hw-bar');
    const right=el('span',value);if(state)right.dataset.state=state;

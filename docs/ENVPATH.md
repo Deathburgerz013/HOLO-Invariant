@@ -226,3 +226,30 @@ endpoint accepts no server paths. The complete JSON request including escaping
 must fit 64 KiB, with at most 64 workload rows. Closing the dialog keeps the
 current inputs until page reload. No benchmark runs, settings changes or
 retained-chain writes occur through this panel.
+
+### Live monitor
+
+Open **Hardware** and select **Start monitoring**. Each run starts with
+empty charts and samples the local server host, even when a saved inventory
+is open. Live samples never replace the planning snapshot or change a mix.
+
+The browser waits five seconds after a response before requesting the next
+sample. The last 60 samples stay in page memory. Expand **Sample history**
+for UTC completion times and percentages. Charts space samples evenly.
+Probes run in sequence, so intervals vary and the readings are not atomic.
+
+- CPU busy uses two OS counter readings about 250 ms apart. Windows uses
+  GetSystemTimes (subject to processor group scope). Linux uses aggregate
+  /proc/stat with idle and I/O wait excluded from busy time.
+- RAM used is the complement of reported available memory on Windows
+  and Linux. Storage free refers to the server's working volume.
+- GPU busy and VRAM usage cover NVIDIA index 0 only. The fixed nvidia-smi
+  query has a 15-second timeout. Device indices do not prove identity.
+  Unknown values leave gaps. A zero reading is a measured value.
+
+**Stop** or close the dialog to stop polling. A request already in progress
+can finish, but its response is discarded. Starting again clears the display.
+Reloading removes the history. Capture and sampling share a nonblocking lock.
+A conflicting request is refused. If sampling fails, restart explicitly.
+This view measures host activity without attributing it to a workload.
+It does not tune settings, allocate workloads or append to retained memory.

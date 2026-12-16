@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH HARDWARE MONITORING                                   |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_monitor.py                   |
+| | INTERFACE: holosim/envpath_hardware_ui.py                     |
+| | FOCUSED_TEST: tests/test_hardware_monitor.py                  |
+| | SCOPE: Explicit local probes and 60 browser samples           |
+| | BOUNDARY: NVIDIA index zero only, unknowns preserved          |
+| | LIMIT: No workload attribution or automatic tuning            |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH HARDWARE DASHBOARD                                    |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_hardware.py                   |

@@ -6,6 +6,7 @@ from threading import Lock
 from holosim._hardware_report import SavedReport
 from holosim.hardware_inventory import _capacity, inventory
 from holosim.hardware_mixed_workloads import calculate_mixed
+from holosim.hardware_monitor import sample
 from holosim.hardware_requirements import (
     _FLAGS, _MIB, _check, _integer, _load, _unique, load_profile,
 )
@@ -51,9 +52,11 @@ def hardware_request(raw):
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
     _check(type(data) is dict, "request")
     action = data.pop("action", None)
-    if action == "capture" and not data:
+    if action in ("capture", "sample") and not data:
         _check(_CAPTURE.acquire(blocking=False), "capture already running")
         try:
+            if action == "sample":
+                return sample()
             return dict(text=json.dumps(inventory(), allow_nan=False, indent=2), **_FLAGS)
         finally:
             _CAPTURE.release()
