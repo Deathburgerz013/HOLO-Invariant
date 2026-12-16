@@ -132,3 +132,40 @@ hardware probe, benchmark, allocation, settings change or retained-chain
 write occurs. Input hashes identify bytes without authenticating them.
 Exit 0 includes inconclusive scenarios. Validation failures exit 1 and
 argument syntax errors exit 2. Errors emit no partial JSON.
+
+## Calculate requirements for a target number of instances
+
+Start with a [saved workload profile](HARDWARE_ENGINE.md). The first
+command calculates minimums alone. The second also checks a saved v1
+inventory or the inventory embedded in a v1 performance report.
+
+```powershell
+python -m holosim.hardware_target_requirements --profile example.json --instances 8
+python -m holosim.hardware_target_requirements two.json --profile example.json --instances 8
+```
+
+Each copy pays its own fixed cost and all its worker costs. Multiply
+each declared CPU count by the target. For each memory or storage budget
+the required bytes equal instances times (fixed MiB plus workers times
+per-worker MiB) times 1,048,576. Worker count implies no CPU minimum.
+The target and every declared product must fit a positive signed 64-bit
+integer. Omitted requirements are null and impose no constraint.
+
+For the two-worker example in HARDWARE_ENGINE.md, eight copies require
+8 physical cores, 16 logical processors, 12 GiB RAM, 80 GiB working-volume
+space and 16 GiB on one GPU. These are minimums under that declaration.
+
+Without an inventory, source, available and total are null. With one,
+each scenario lists every confirmed deficit and every unknown. Margins
+use counts for CPU and bytes elsewhere. CPU topology applies to both
+scenarios. Each GPU row is an alternative for the entire group. Any
+reported NVIDIA device meeting the target suffices. A GPU deficit needs
+a nonempty list with every device below target. Otherwise an unresolved
+GPU requirement stays unknown. Any confirmed shortfall makes the scenario
+DEFICIT, even alongside unknowns. Otherwise missing required observations
+yield UNKNOWN and all declared constraints meeting the target yield MEETS.
+
+SHA-256 identifies the captured input bytes. No measurement, benchmark
+verification, allocation, proof of compatibility or purchase advice follows.
+Exit 0 includes deficits and unknowns. Invalid data exits 1 and command
+syntax errors exit 2. Errors emit no partial JSON.

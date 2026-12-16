@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | HARDWARE TARGET REQUIREMENTS                                  |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_target_requirements.py       |
+| | FOCUSED_TEST: tests/test_hardware_target_requirements.py      |
+| | Scale one saved profile to a target instance count.           |
+| | Optionally compare available and total inventory readings.    |
+| | List all deficits and unknowns. Never pool GPUs.              |
+| | No allocation, measurement or guarantee of performance.       |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | HARDWARE UPGRADE SIMULATION                                   |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_upgrade_simulation.py        |

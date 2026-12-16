@@ -811,3 +811,21 @@ MODEL_ID: GPT-6
 ROLE: Hardware upgrade simulation implementation assistant.
 ARTIFACT_REF: holosim/hardware_upgrade_simulation.py; tests/test_hardware_upgrade_simulation.py; docs/HARDWARE_REQUIREMENTS.md
 EVIDENCE_REF: Focused tests and offline comparisons with saved benchmark inventories and a shared profile.
+
+### ENTRY-044
+
+ENTRY_ID: ENTRY-044
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 37b8564
+INFORMATION_CLASS: CLAIM
+CONTENT: Scaled declared profile requirements to a target copy count and optionally compared separate available and total inventory readings.
+SOURCE: Reconstructed through 37b8564. Compared merged diff and inspected tracked paths, hardware requirements, planner, profile, tests, hardware docs, implementation map, pyproject and test workflow.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review and Windows validation pending. Unrelated repository coverage, allocation and workload success UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Hardware target requirements implementation assistant.
+ARTIFACT_REF: holosim/hardware_target_requirements.py; tests/test_hardware_target_requirements.py; docs/HARDWARE_REQUIREMENTS.md
+EVIDENCE_REF: Focused tests and forward planner comparison for targets one through nine on two saved benchmark inventories.
