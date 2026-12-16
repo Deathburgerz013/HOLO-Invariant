@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH HARDWARE DASHBOARD                                    |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_hardware.py                   |
+| | INTERFACE: holosim/envpath_hardware_ui.py                     |
+| | FOCUSED_TEST: tests/test_envpath_hardware.py                  |
+| | SCOPE: Opt-in inventory and mixed workload margins            |
+| | BOUNDARY: Hypothetical totals only, no GPU pooling            |
+| | LIMIT: No allocation or performance guarantee                 |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | HARDWARE MIXED WORKLOADS                                      |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_mixed_workloads.py           |

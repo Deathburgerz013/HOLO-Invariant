@@ -1,9 +1,10 @@
 """Packaged, dependency-free EnvPath interface. All source/model text uses textContent."""
 
+from holosim import envpath_hardware_ui as hardware_ui
 from holosim.csv_converter import MAX_CSV_BYTES
 
 
-PAGE = r'''<!doctype html>
+PAGE = (r'''<!doctype html>
 <html lang="en" data-theme="space"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EnvPath · Holo/Sim</title>
 <style nonce="__TOKEN__">
@@ -192,7 +193,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
   #calendar-panel,#create-panel {margin-inline:12px;padding-inline:10px}
   #appearance-panel {inset:12px 12px auto auto}
 }
-</style></head><body><canvas id="workspace-scene" aria-hidden="true" hidden></canvas><canvas id="holo-fractal-field" aria-hidden="true"></canvas>
+''' + hardware_ui.CSS + r'''</style></head><body><canvas id="workspace-scene" aria-hidden="true" hidden></canvas><canvas id="holo-fractal-field" aria-hidden="true"></canvas>
 <button id="workspace-reveal" type="button" aria-label="Show workspace" hidden>Show UI</button>
 <header id="envpath-sidebar">
 <div class="brand">Env<span>Path</span><small class="platform-name">Holo/Sim</small></div><time id="envpath-time" title="Local time"></time>
@@ -201,6 +202,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <button id="calendar-open" type="button" aria-controls="calendar-panel" aria-expanded="false">Calendar</button>
 <button id="create-open" type="button" aria-controls="create-panel" aria-expanded="false">Create</button>
 <a id="book-open" hidden target="_blank" rel="noopener noreferrer">Continuity Book ↗</a>
+<button id="hardware-open" type="button" aria-haspopup="dialog" aria-controls="hw">Hardware</button>
 <button id="media-open" type="button" aria-controls="media-panel" aria-expanded="false">Media</button>
 <button id="games-open" hidden type="button" aria-controls="games-panel" aria-expanded="false">Games</button>
 </nav>
@@ -343,7 +345,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <button id="prepare">Prepare draft</button><p class="small">Preparation and download do not add to retained memory. Review and persistence remain separate.</p><div id="draft-status" class="draft-status" role="status"></div><pre id="draft-preview" hidden></pre><button id="download" disabled>Download proposal JSON</button></div>
 <div class="panel-head"><h2>Tool activity</h2><span class="small">This page</span></div><div id="tools"><div id="csv-tool-activity"></div><div id="microphone-tool-activity"></div><div id="screen-tool-activity"></div><div id="chat-tool-activity"><p class="small">Chat tool results appear here.</p></div></div></section>
 </div></div></main><div class="footer">Holo/Sim · Retained evidence is historical. Chat is model output. Drafts are proposals. None grants authority.</div>
-<script nonce="__TOKEN__">
+''' + hardware_ui.HTML + r'''<script nonce="__TOKEN__">
 'use strict';
 const $=id=>document.getElementById(id),token='__TOKEN__';let history=[],turn=null,target=null,draft=null,stopped=false;
 function notice(text=''){$('notice').textContent=text}
@@ -1874,6 +1876,6 @@ projectsForm.onsubmit = async event => {
 applyAppearance(readAppearance());
 updateLocalClock();
 status();
-</script></body></html>'''.replace('__CSV_MAX_BYTES__', str(MAX_CSV_BYTES)).replace(
+''' + hardware_ui.JS + r'''</script></body></html>''').replace('__CSV_MAX_BYTES__', str(MAX_CSV_BYTES)).replace(
     '__CSV_MAX_KIB__', str(MAX_CSV_BYTES // 1024)
 )

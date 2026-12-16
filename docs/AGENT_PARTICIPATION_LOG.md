@@ -847,3 +847,21 @@ MODEL_ID: GPT-6
 ROLE: Mixed workload calculation implementation assistant.
 ARTIFACT_REF: holosim/hardware_mixed_workloads.py; tests/test_hardware_mixed_workloads.py; docs/HARDWARE_REQUIREMENTS.md
 EVIDENCE_REF: Focused tests, target calculator comparisons and a two-profile example against two saved benchmark inventories.
+
+### ENTRY-046
+
+ENTRY_ID: ENTRY-046
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: f0b37fb
+INFORMATION_CLASS: CLAIM
+CONTENT: Added an EnvPath dialog for opt-in inventory, browser workload profiles, mixed margins and hypothetical replacements.
+SOURCE: Reconstructed through f0b37fb. Compared merged diff and inspected tracked paths, EnvPath, hardware calculators, tests, documentation, implementation map, pyproject and test workflow.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review and Windows validation pending. Unrelated coverage, actual allocation and simultaneous execution UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath hardware dashboard implementation assistant.
+ARTIFACT_REF: holosim/envpath_hardware.py; holosim/envpath_hardware_ui.py; tests/test_envpath_hardware.py; docs/ENVPATH.md
+EVIDENCE_REF: Local focused tests, browser profile round trip, calculator parity and saved mixed workload example.
