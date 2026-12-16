@@ -196,3 +196,33 @@ The JSON result names the commit and pytest test ID. Exit codes are 0 for
 `HELD` (the check passed), 1 for `FAILED` (the test failed), and 2 for
 `PENDING` (the required result could not be established). The command leaves
 the live spine and operator handoffs untouched.
+
+## Hardware dashboard
+
+Open **Hardware** in the sidebar. Opening the dialog does not probe the host.
+Choose **Capture now** for one OS-visible inventory, or **Open JSON** for
+a saved v1 inventory or performance report. The dashboard uses the embedded
+inventory only. The bars show the available fraction at capture time.
+
+1. Choose **Open profile** or **Create profile**. Enter fixed and per-worker
+   amounts in MiB and select **Add to mix**. Use **Save** on a row to download
+   its profile through the browser. Copy counts belong to the mix.
+2. Set the number of copies on each row and choose **Calculate mix**.
+   Available and total margins are separate. Each copy pays its own costs.
+   All GPU demand must fit one reported NVIDIA device. Missing readings
+   can leave a comparison unknown. CPU counts describe topology only.
+3. Optionally open **Simulate replacements**, enter absolute totals in MiB
+   for declared resources, then recalculate. The hypothetical comparison
+   keeps CPU counts fixed and replaces the entire GPU set with one device
+   if a GPU amount is entered. It makes no estimate of future free capacity.
+
+Expand **Calculation details & source hashes** for exact counts, bytes and
+SHA-256 digests. The dashboard rounds some display values. Hashes identify
+input bytes only. Omitted costs and sharing are outside the calculation.
+A fit does not establish compatibility, performance or simultaneous execution.
+
+Selected UTF-8 JSON contents go to the loopback EnvPath server. The hardware
+endpoint accepts no server paths. The complete JSON request including escaping
+must fit 64 KiB, with at most 64 workload rows. Closing the dialog keeps the
+current inputs until page reload. No benchmark runs, settings changes or
+retained-chain writes occur through this panel.

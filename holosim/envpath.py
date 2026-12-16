@@ -30,6 +30,7 @@ from holosim.envpath_games import make_player_server
 from holosim.envpath_media import search_youtube
 from holosim.envpath_projects import ProjectConflict, ProjectError, ProjectStore
 from holosim.envpath_ui import PAGE
+from holosim.envpath_hardware import hardware_request
 
 MAX_CHAIN_BYTES = 8 * 1024 * 1024
 MAX_RECORD_BYTES = 24 * 1024
@@ -464,6 +465,13 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                     raise EnvPathError("request body exceeds the workspace limit")
                 self.connection.settimeout(15)
                 raw = self.rfile.read(length)
+                if self.path == "/api/hardware":
+                    try:
+                        result = hardware_request(raw)
+                    except (ValueError, TypeError, OSError, RecursionError):
+                        raise EnvPathError("Check hardware JSON, resource amounts and copy counts.")
+                    self.send_data(200, result)
+                    return
                 data = json.loads(raw)
                 if type(data) is not dict:
                     raise EnvPathError("request must be an object")

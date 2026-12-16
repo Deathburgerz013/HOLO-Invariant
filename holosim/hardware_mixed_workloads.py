@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from holosim._hardware_report import SavedReport
 from holosim.hardware_requirements import _FLAGS, _check, _integer, _load
 from holosim.hardware_target_requirements import _comparison, _scale, calculate_target
 
@@ -25,9 +26,9 @@ def calculate_mixed(workloads, path=None):
     entries = []
     required = {}
     for index, (profile, count) in enumerate(workloads):
-        # Cache validated declarations by exact path spelling, without retaining raw files.
-        _check(isinstance(profile, (str, Path)), "profile path")
-        key = str(profile)
+        # Reuse declarations by exact path spelling or captured report bytes.
+        _check(isinstance(profile, (str, Path, SavedReport)), "profile path")
+        key = profile if isinstance(profile, SavedReport) else str(profile)
         if key not in profiles:
             profiles[key] = calculate_target(profile, 1)
         unit = profiles[key]

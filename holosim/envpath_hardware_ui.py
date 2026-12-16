@@ -1,0 +1,213 @@
+"""Hardware dialog fragments embedded inside the existing EnvPath nonce boundaries."""
+
+CSS = r"""
+#hw{width:min(1100px,96vw);max-width:96vw;max-height:92dvh;padding:0;background:var(--surface);
+ color:var(--ink);border:1px solid var(--line);border-radius:20px;overflow:auto;box-shadow:0 30px 100px #0006}
+#hw::backdrop{background:#050913b8;backdrop-filter:blur(5px)}
+#hw fieldset{min-width:0;border:0;margin:0;padding:0}
+#hw .hw-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#hw .hw-top{padding:16px 22px;border-bottom:1px solid var(--line);justify-content:space-between}
+#hw h2,#hw h3{margin:0;letter-spacing:-.025em}
+#hw h3{font-size:16px}
+#hw .hw-grid{display:grid;grid-template-columns:minmax(260px,34%) minmax(0,1fr)}
+#hw .hw-grid>div{min-width:0;padding:20px;overflow-wrap:anywhere}
+#hw .hw-side{background:var(--field);border-right:1px solid var(--line)}
+#hw .hw-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#hw input,#hw button{padding:8px 10px;font-size:13px}
+#hw input[hidden]{display:none}#hw input:not([hidden]){display:block;margin-top:4px;background:var(--surface)}
+#hw p,#hw .hw-note{font-size:12px;color:var(--muted);margin:7px 0 12px}
+#hw .hw-row{display:grid;grid-template-columns:1fr 70px auto auto;align-items:center;gap:5px;
+ border-top:1px solid var(--line);padding:9px 0;font-size:13px}
+#hw .hw-card{padding:9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#hw .hw-card>div{justify-content:space-between;font-size:13px}
+#hw meter{display:block;width:100%;height:14px;margin:5px 0;accent-color:#40b69a}
+#hw .hw-status{font-weight:700;color:var(--green)}
+#hw [data-state=DEFICIT],#hw-msg{color:var(--error)}
+#hw [data-state=UNKNOWN]{color:var(--muted)}
+#hw-msg{font-size:13px;padding:0 20px;overflow-wrap:anywhere}
+#hw-msg:not(:empty){position:sticky;top:0;z-index:1;background:var(--surface);padding-block:10px}
+#hw .hw-result{background:var(--field);border-radius:12px;padding:14px;margin:14px 0}
+#hw .hw-result .hw-card:last-child{border:0;padding-bottom:0}
+#hw details{background:var(--surface);padding:12px}
+#hw pre{max-height:300px}
+@media(max-width:760px){#hw .hw-grid{grid-template-columns:minmax(0,1fr)}#hw .hw-grid>div{padding:14px}}
+"""
+
+HTML = r"""
+<dialog id="hw" aria-labelledby="hw-title">
+<div class="hw-bar hw-top"><div><div class="eyebrow">EnvPath / Local planning</div>
+<h2 id="hw-title">Hardware dashboard</h2></div><button id="hw-close">Close</button></div>
+<div id="hw-msg" role="status"></div>
+<fieldset id="hw-controls"><div class="hw-grid"><div class="hw-side">
+<h3>Inventory</h3><p>Capture this host once or open a saved inventory or benchmark. Selected JSON goes to the local server for calculation.</p>
+<div class="hw-bar"><button id="hw-capture" class="primary">Capture now</button><button id="hw-load">Open JSON</button>
+<input hidden type="file" id="hw-source" accept=".json"></div>
+<p id="hw-origin">No snapshot selected</p>
+<h3>Workloads</h3><p>Each copy pays its own costs. All GPU demand must fit one device.</p>
+<div id="hw-rows"></div>
+<button id="hw-add">Open profile</button><input hidden type="file" id="hw-file" accept=".json">
+<details id="hw-builder"><summary>Create profile</summary>
+<p>Enter fixed and optional per-worker costs in MiB. Leave unused resources blank.</p>
+<form id="hw-form"><div id="hw-fields" class="hw-fields"></div><button>Add to mix</button></form></details>
+<details><summary>Simulate replacements</summary>
+<p>Absolute totals in MiB for declared resources only. One replacement GPU replaces the whole set. Leave blank to keep a total.</p>
+<div class="hw-fields" id="hw-changes"></div></details>
+<button class="primary" id="hw-run">Calculate mix</button>
+<p>Up to 64 entries. The complete request must fit 64 KiB.</p>
+</div><div><div id="hw-observed"><h3>Capacity snapshot</h3>
+<p>Choose an inventory to see processor counts, memory and storage. Capture runs only when requested.</p></div>
+<div id="hw-plan" aria-live="polite"></div>
+<p>CPU counts describe topology. Available readings can change. Declared costs exclude sharing and omitted resources. No prediction of speed, compatibility or successful allocation.</p>
+<details id="hw-proof" hidden><summary>Calculation details &amp; source hashes</summary><pre id="hw-json"></pre></details>
+</div></div></fieldset></dialog>
+"""
+
+JS = r"""
+;(()=>{
+ const h=id=>$('hw-'+id), box=$('hw'), rows=[];
+ let snapshot=null;
+ $('hardware-open').onclick=()=>box.showModal();
+ h('close').onclick=()=>box.close();
+ function invalidate(){
+   h('plan').replaceChildren();h('json').textContent='';h('proof').hidden=true;h('msg').textContent='';
+ }
+ async function task(fn){
+   if(h('controls').disabled)return;
+   h('msg').textContent='Working locally…';
+   try{const pending=fn();h('controls').disabled=true;await pending;h('msg').textContent=''}catch(e){h('msg').textContent=e.message}
+   finally{h('controls').disabled=false}
+ }
+ function call(data){
+   if(new TextEncoder().encode(JSON.stringify(data)).length>65536)throw Error('Request exceeds 64 KiB. Use smaller files or fewer profiles.');
+   return api('hardware',data);
+ }
+ function number(label,key,min,initial=''){
+   const wrap=el('label',label), input=el('input');
+   input.type='number';input.name=key;input.min=min;input.step=1;input.value=initial;
+   input.max=Number.MAX_SAFE_INTEGER;wrap.append(input);return wrap;
+ }
+ function values(id){
+   const result={};
+   for(const input of h(id).querySelectorAll('input')){
+     if(!input.reportValidity())throw Error('Enter whole numbers within the displayed limits.');
+     if(input.value!=='')result[input.name]=input.valueAsNumber;
+   }
+   return result;
+ }
+ h('fields').append(number('Workers','workers',1,1),number('Physical cores','physical_cores',1),
+   number('Logical CPUs','logical_processors',1));
+ for(const [name,key,change] of [['RAM','ram','ram'],['Storage','storage','working_volume'],['GPU','gpu','single_gpu']]){
+   h('fields').append(number(name,key+'_mib',0),number(name+' / worker',key+'_per_worker_mib',0));
+   h('changes').append(number(name,change,1));
+ }
+ h('changes').oninput=invalidate;
+ function pick(button,input,accept){
+   h(button).onclick=()=>h(input).click();
+   h(input).onchange=()=>{
+     const f=h(input).files[0];h(input).value='';if(!f)return;
+     task(async()=>{
+       if(f.size>65536)throw Error('Choose a JSON file smaller than 64 KiB.');
+       const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await f.arrayBuffer());
+       await accept(text,f.name);
+     });
+   };
+ }
+ function download(text){
+   const link=el('a');link.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+   link.download='workload-profile.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+ }
+ async function add(text,name){
+   if(rows.length>=64)throw Error('The mix already contains 64 entries.');
+   const checked=await call({action:'profile',text});
+   const row=el('div',undefined,'hw-row'), copies=number('Copies','count',1,1);
+   const input=copies.querySelector('input');input.required=true;input.oninput=invalidate;
+   const item={text,input}, save=el('button','Save'), remove=el('button','×');
+   remove.setAttribute('aria-label','Remove '+name);save.setAttribute('aria-label','Download '+name);
+   remove.onclick=()=>{rows.splice(rows.indexOf(item),1);row.remove();invalidate()};
+   save.onclick=()=>download(text);
+   const label=el('span',name);label.append(el('div',checked.source.sha256.slice(0,10),'hash'));
+   row.append(label,copies,save,remove);rows.push(item);h('rows').append(row);invalidate();
+ }
+ pick('add','file',add);
+ h('form').onsubmit=e=>{
+   e.preventDefault();task(async()=>{
+     const budget=values('fields');
+     const text=JSON.stringify({type:'hardware_workload_profile',version:1,budget,accepted:false,
+       truth_claimed:false,execution_authority:'NONE',write_authority:'NONE'},null,2)+'\n';
+     await add(text,'Profile '+(rows.length+1));h('builder').open=false;
+   });
+ };
+ function qty(n,bytes=true){
+   if(n==null)return 'Unknown';
+   if(!bytes)return n;
+   const x=BigInt(n),units=[[1073741824n,'GiB'],[1048576n,'MiB'],[1024n,'KiB'],[1n,'B']];
+   const [scale,unit]=units.find(([s])=>x>=s)||units[3];
+   return (x%scale===0n?String(x/scale):'≈ '+(Number(x)/Number(scale)).toFixed(2))+' '+unit;
+ }
+ function card(parent,name,value,state){
+   const node=el('div',undefined,'hw-card'), line=el('div',undefined,'hw-bar');
+   const right=el('span',value);if(state)right.dataset.state=state;
+   line.append(el('strong',name),right);node.append(line);parent.append(node);return node;
+ }
+ function observe(text,name,response){
+   const v=response.view, inv=v.inventory, out=h('observed');
+   snapshot=text;invalidate();h('origin').textContent=name+' · '+v.source.inventory_utc;
+   out.replaceChildren(el('div','Observed · point in time','eyebrow'),
+     el('h3',inv.cpu_models?.join(' / ')||'CPU model unknown'));
+   card(out,'CPU topology',qty(inv.physical_cores,false)+' cores · '+qty(inv.logical_processors,false)+' logical');
+   function memory(label,m){
+     const node=card(out,label,qty(m.available_bytes)+' available / '+qty(m.total_bytes));
+     if(m.available_percent!=null){
+       const meter=el('meter');meter.max=100;meter.value=Number(m.available_percent);
+       meter.setAttribute('aria-label',label+' available percent');node.append(meter);
+     }
+   }
+   memory('RAM',inv.ram);memory('Working volume',inv.working_volume);
+   for(const d of inv.devices)memory(d.name,d.memory);
+   if(!inv.devices.length)out.append(el('p','NVIDIA memory unknown'));
+   proof(response);
+ }
+ function proof(response){h('json').textContent=response.evidence;h('proof').hidden=false}
+ async function inspect(text,name){
+   const result=await call({action:'plan',text,rows:[],changes:{}});observe(text,name,result);
+ }
+ pick('load','source',inspect);
+ h('capture').onclick=()=>task(async()=>inspect((await call({action:'capture'})).text,'Local capture'));
+ function scenario(title,data,required){
+   const panel=el('div',undefined,'hw-result');
+   const heading=el('h3',title+' · '+data.status,'hw-status');heading.dataset.state=data.status;
+   panel.append(heading);
+   function margin(label,row,cost,bytes){
+     if(cost==null)return;
+     const detail=row.status==='UNKNOWN'?'Unknown':row.status==='DEFICIT'?
+       qty(row.deficit,bytes)+' short':qty(row.headroom,bytes)+' left';
+     card(panel,label,qty(cost,bytes)+' required · '+detail,row.status);
+   }
+   const r=data.resources;
+   margin('Physical cores',r.physical_cores,required.physical_cores,false);
+   margin('Logical CPUs',r.logical_processors,required.logical_processors,false);
+   margin('RAM',r.ram,required.ram_bytes,true);
+   margin('Storage',r.working_volume,required.working_volume_bytes,true);
+   if(required.single_gpu_bytes!=null){
+     card(panel,'Single GPU',qty(required.single_gpu_bytes)+' required · '+r.single_gpu.status,r.single_gpu.status);
+     for(const d of r.single_gpu.devices)margin(d.name,d,required.single_gpu_bytes,true);
+   }
+   h('plan').append(panel);
+ }
+ h('run').onclick=()=>{
+   invalidate();task(async()=>{
+     if(!snapshot||!rows.length)throw Error('Choose an inventory and add at least one workload.');
+     const items=rows.map(({text,input})=>{
+       if(!input.reportValidity())throw Error('Copies must be a positive whole number.');
+       return {text,count:input.valueAsNumber};
+     });
+     const result=await call({action:'plan',text:snapshot,rows:items,changes:values('changes')});
+     const {report:r,hypothetical:hyp}=result.view;
+     h('plan').append(el('h3','Declared mix · '+r.total_instances+' copies'));
+     scenario('Available',r.available,r.required);scenario('Total',r.total,r.required);
+     if(hyp)scenario('Hypothetical total',hyp.total,r.required);
+     proof(result);h('plan').scrollIntoView({block:'nearest'});
+   });
+ };
+})();
+"""
