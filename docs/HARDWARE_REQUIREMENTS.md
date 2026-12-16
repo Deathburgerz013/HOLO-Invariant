@@ -169,3 +169,42 @@ SHA-256 identifies the captured input bytes. No measurement, benchmark
 verification, allocation, proof of compatibility or purchase advice follows.
 Exit 0 includes deficits and unknowns. Invalid data exits 1 and command
 syntax errors exit 2. Errors emit no partial JSON.
+
+## Combine different workloads
+
+Supply one to 64 pairs of saved profile paths and positive copy counts.
+Omit the inventory to calculate requirements alone. To check a saved
+inventory or performance report, put its path before the workload flags.
+
+For example, start with example.json from the [profile guide](HARDWARE_ENGINE.md).
+Create a second hypothetical profile at a new path, then combine two copies
+of the first profile with one copy of the second.
+
+```powershell
+python -m holosim.hardware_workload_profile --output second.json --physical-cores 2 --logical-processors 4 --ram-mib 4096 --gpu-mib 4096 --storage-mib 20480
+python -m holosim.hardware_mixed_workloads two.json --workload example.json 2 --workload second.json 1
+```
+
+This mix declares 4 physical cores, 8 logical processors, 7 GiB RAM,
+40 GiB working-volume space and 8 GiB on one GPU. These are example
+budgets. Actual application consumption may differ.
+
+Each entry retains its index, profile SHA-256, copy count, per-copy
+declaration and scaled contribution. Repeated entries count again.
+An identical path spelling reuses its first validated profile. The
+64-entry cap bounds input work. Counts, products and sums must fit
+positive signed 64-bit integers. Each copy pays its own fixed and worker
+costs. A missing constraint adds nothing and remains null if all entries
+omit it. Omission can understate real needs.
+
+With an inventory, available and total use the target calculator's
+comparison rules. Positive headroom is the amount left under the
+declarations. CPU comparisons use topology only. All GPU costs must fit
+together on one reported NVIDIA device. Device rows are alternatives.
+Known deficits and unresolved constraints are both listed. Without an
+inventory, source and both comparisons are null.
+
+This offline calculation does not probe hardware, start applications,
+reserve resources, update a retained chain or establish that workloads
+can run together. Exit 0 includes deficits and unknowns. Invalid inputs
+exit 1 and argument syntax errors exit 2 without partial JSON.

@@ -829,3 +829,21 @@ MODEL_ID: GPT-6
 ROLE: Hardware target requirements implementation assistant.
 ARTIFACT_REF: holosim/hardware_target_requirements.py; tests/test_hardware_target_requirements.py; docs/HARDWARE_REQUIREMENTS.md
 EVIDENCE_REF: Focused tests and forward planner comparison for targets one through nine on two saved benchmark inventories.
+
+### ENTRY-045
+
+ENTRY_ID: ENTRY-045
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: bd78ad2
+INFORMATION_CLASS: CLAIM
+CONTENT: Combined declared profile counts and compared their additive requirements with separate available and total readings using single-device GPU placement.
+SOURCE: Reconstructed through bd78ad2. Compared merged diff and inspected tracked paths, hardware profiles, target calculator, tests, hardware docs, implementation map, pyproject and test workflow.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review and Windows validation pending. Unrelated coverage, actual resource sharing and concurrent workload success UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: Mixed workload calculation implementation assistant.
+ARTIFACT_REF: holosim/hardware_mixed_workloads.py; tests/test_hardware_mixed_workloads.py; docs/HARDWARE_REQUIREMENTS.md
+EVIDENCE_REF: Focused tests, target calculator comparisons and a two-profile example against two saved benchmark inventories.

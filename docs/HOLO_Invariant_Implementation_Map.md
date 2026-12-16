@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | HARDWARE MIXED WORKLOADS                                      |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_mixed_workloads.py           |
+| | FOCUSED_TEST: tests/test_hardware_mixed_workloads.py          |
+| | Sum copy counts and resource costs across saved profiles.     |
+| | Preserve each contribution and exact profile digest.          |
+| | Compare both inventory scenarios without GPU pooling.         |
+| | No allocation or guarantee of simultaneous execution.         |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | HARDWARE TARGET REQUIREMENTS                                  |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_target_requirements.py       |
