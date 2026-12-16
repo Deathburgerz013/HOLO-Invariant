@@ -52,6 +52,17 @@ CSS = r"""
 #hw-comparison :is(td,th):first-child{text-align:left}
 #hw-comparison th{color:var(--muted)}
 #hw-comparison td:last-child{font-weight:700}
+#hw-periods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:10px;margin:12px 0}
+#hw-periods>div{background:var(--field);border-radius:12px;padding:12px;display:grid;gap:8px;min-width:0}
+#hw-phases label,#hw-phases input{max-width:100%;min-width:0}
+#hw-phases input[type=file]{width:100%;padding-inline:0}
+#hw-phases{overflow-wrap:anywhere}
+#hw-phase-output>div{overflow:auto;margin:12px 0}
+#hw-phase-output table{border-collapse:collapse;white-space:nowrap;text-align:right;width:100%;font-variant-numeric:tabular-nums}
+#hw-phase-output :is(td,th){padding:8px;border-bottom:1px solid var(--line)}
+#hw-phase-output :is(td,th):first-child{text-align:left}
+#hw-phase-output meter{min-width:70px;height:10px}
+#hw-phase-msg{color:var(--error)}
 @media(max-width:760px){#hw .hw-grid{grid-template-columns:minmax(0,1fr)}#hw .hw-grid>div{padding:14px}}
 """
 
@@ -83,6 +94,19 @@ Checks cannot establish origin, matching hardware or workload attribution.</p>
 <div id="hw-info-b" role="status">No recording</div></div></div>
 <div id="hw-comparison"></div>
 <p>Each known sample counts equally. SD is population standard deviation. SD and mean changes use percentage points (pp). Unknown readings are excluded.</p>
+</details>
+<details id="hw-phases"><summary>Compare baseline, workload and recovery</summary>
+<p>Label three separate windows in time order. Start and stop monitoring for each period,
+then use the stopped window or open an exported recording. Use one profile for all three.</p>
+<fieldset id="hw-phase-controls">
+<div class="hw-bar"><label>Workload profile <input type="file" accept=".json" id="hw-phase-profile"></label>
+<label>Copies <input type="number" id="hw-phase-count" value="1" min="1" max="9007199254740991" required></label></div>
+<div id="hw-periods"></div>
+<button class="primary" id="hw-phase-run">Compare periods</button>
+</fieldset>
+<p role="status" id="hw-phase-msg"></p>
+<div id="hw-phase-output"></div>
+<p>Labels describe your selections. Host activity cannot confirm execution, matching hardware or cause.</p>
 </details>
 </section>
 <div id="hw-msg" role="status"></div>
@@ -213,6 +237,112 @@ JS = r"""
      finally{exporting=false;save.disabled=!history.length}
    };
    const display=n=>n==null?'Unknown':n.toFixed(2)+'%';
+   function periods(){
+     const names=['Baseline','Workload','Recovery'], selections=[];
+     const out=h('phase-output'), msg=h('phase-msg'), controls=h('phase-controls');
+     const count=h('phase-count'), profile=h('phase-profile');
+     function clear(){out.replaceChildren();msg.textContent=''}
+     count.oninput=profile.onchange=clear;
+     for(const [i,name] of names.entries()){
+       const node=el('div'), input=el('input'), label=el('label',name);
+       input.type='file';input.accept='.json';input.id='hw-period-'+i;
+       label.append(input);
+       const use=el('button','Use stopped window'), info=el('span','No recording');
+       use.setAttribute('aria-label','Use stopped window for '+name);
+       input.onchange=()=>{
+         clear();selections[i]=input.files[0];info.textContent=selections[i]?'Saved recording':'No recording';
+       };
+       use.onclick=()=>{
+         clear();
+         if(active||pending||!history.length){msg.textContent='Stop monitoring after collecting a sample first.';return}
+         input.value='';selections[i]=history.map(s=>s.sample_json);
+         info.textContent=history.length+(history.length===1?' reading through ':' readings through ')+history.at(-1).completed_utc;
+       };
+       node.append(label,use,info);h('periods').append(node);
+     }
+     async function read(file){
+       if(file.size>65536)throw Error('File exceeds 64 KiB.');
+       return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+     }
+     function table(headers){
+       const wrap=el('div'), t=el('table'), head=t.createTHead().insertRow();
+       for(const title of headers)head.append(el('th',title));
+       wrap.append(t);out.append(wrap);return t.createTBody();
+     }
+     function render(results){
+       const views=results.map(x=>x.view), first=views[0], records=views.map(v=>v.recording);
+       const hashes=views.map(v=>v.profile_source.sha256);
+       if(new Set(hashes).size!==1)throw Error('Profile mismatch.');
+       // Validated UTC timestamps have zero or six fractional digits. Keep microseconds.
+       const time=s=>s.replace(/(\d\d:\d\d:\d\d)\+/, '$1.000000+');
+       if(records.some((r,i)=>i&&time(records[i-1].last)>=time(r.first)))
+         throw Error('Periods must be separate and ordered baseline → workload → recovery.');
+       out.append(el('h3','Mean readings by period'));
+       const body=table(['Metric',...names,'Workload − baseline','Recovery − workload']);
+       function change(a,b){
+         if(a==null||b==null)return 'Unknown';
+         return (b>a?'+':'')+(b-a).toFixed(2)+' pp';
+       }
+       for(const [title,key] of metrics){
+         const row=body.insertRow(), means=records.map(r=>r.stats[key].mean==null?null:Number(r.stats[key].mean));
+         row.insertCell().textContent=title;
+         for(const [i,value] of means.entries()){
+           const cell=row.insertCell(), r=records[i];
+           cell.textContent=display(value)+' · '+r.stats[key].known+'/'+r.count;
+           if(value!=null){
+             const bar=el('meter');bar.max=100;bar.value=value;
+             bar.setAttribute('aria-label',names[i]+' '+title);cell.append(bar);
+           }
+         }
+         row.insertCell().textContent=change(means[0],means[1]);
+         row.insertCell().textContent=change(means[1],means[2]);
+       }
+       out.append(el('p','Known / total samples · changes in percentage points · equal weight per known sample.'));
+       out.append(el('h3','Free capacity vs. entire budget · '+first.instances+(first.instances==='1'?' copy':' copies')));
+       out.append(el('p','Counts show fits / shortfalls / unknowns. During activity, some resources may already be in use. These counts cannot measure workload consumption.'));
+       const capacity=table(['Resource','Required',...names]);
+       for(const [label,key,field] of [['RAM','ram','ram_bytes'],['GPU 0','vram','single_gpu_bytes'],['Storage','working_volume','working_volume_bytes']]){
+         const required=first.required[field], row=capacity.insertRow();
+         row.insertCell().textContent=label;
+         row.insertCell().textContent=required==null?'Omitted':qty(required);
+         for(const v of views){
+           const c=v.free_capacity_counts[key];
+           row.insertCell().textContent=required==null?'—':[c.MEETS,c.DEFICIT,c.UNKNOWN].join(' / ');
+         }
+       }
+       out.append(el('p','Physical cores required · '+(first.required.physical_cores??'omitted')+
+         ' · Logical processors required · '+(first.required.logical_processors??'omitted')+
+         '. Recordings contain no topology readings.'));
+       const proof=el('details');
+       proof.append(el('summary','Period timestamps and SHA-256 hashes'),el('p','Profile · '+hashes[0]));
+       records.forEach((r,i)=>proof.append(el('p',names[i]+' · '+r.first+' → '+r.last+' · '+r.file_sha256)));
+       const saveReport=el('button','Download period reports');
+       saveReport.onclick=()=>download('['+results.map(r=>r.evidence).join(',')+']\n','hardware-periods.json');
+       out.append(proof,saveReport);
+     }
+     h('phase-run').onclick=async()=>{
+       clear();
+       if(!count.reportValidity())return;
+       if(!profile.files.length||names.some((_,i)=>!selections[i])){
+         msg.textContent='Select a profile and all three periods.';return;
+       }
+       controls.disabled=true;let stage='Profile';
+       try{
+         const text=await read(profile.files[0]), results=[];
+         await call({action:'profile',text});
+         for(const [i,name] of names.entries()){
+           stage=name;msg.textContent='Checking '+name+'…';
+           const item=selections[i];
+           const recording=Array.isArray(item)?(await call({action:'recording_export',rows:item})).text:await read(item);
+           results.push(await call({action:'phase',profile:text,instances:count.valueAsNumber,
+             phase:name.toLowerCase(),recording}));
+         }
+         stage='Comparison';clear();render(results);
+       }catch(e){clear();msg.textContent=stage+' · '+e.message}
+       finally{controls.disabled=false}
+     };
+   }
+   periods();
    function compare(){
      const out=h('comparison'), [a,b]=slots;
      out.replaceChildren();

@@ -4,6 +4,7 @@ import json
 from threading import Lock
 
 from holosim._hardware_report import SavedReport
+from holosim.hardware_correlation import describe_phase
 from holosim.hardware_inventory import _capacity, inventory
 from holosim.hardware_mixed_workloads import calculate_mixed
 from holosim.hardware_monitor import sample
@@ -53,6 +54,9 @@ def hardware_request(raw):
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
     _check(type(data) is dict, "request")
     action = data.pop("action", None)
+    if action == "phase" and set(data) == {"phase", "profile", "instances", "recording"}:
+        result = describe_phase(**data)
+        return dict(view=_display(result), evidence=encode(result), **_FLAGS)
     if action == "recording_export" and set(data) == {"rows"}:
         return export_recording(data["rows"])
     if action == "recording_inspect" and set(data) == {"text"}:

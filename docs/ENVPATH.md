@@ -284,3 +284,38 @@ field or newline. The export adds payload_sha256 and one final LF. Checking
 reconstructs the entire file, so even reformatting fails. The dashboard
 shows SHA-256 of the complete file bytes. Anyone can recompute the checksum.
 A successful check establishes internal consistency only.
+
+### Compare baseline, workload and recovery
+
+Open **Hardware → Compare baseline, workload and recovery**. Select one
+workload profile and set the copy count. For each period, either choose an
+unedited hardware recording or follow these steps in order.
+
+1. Monitor before the activity, stop and use the stopped window for Baseline.
+2. Start the activity yourself. Start a fresh monitor run, stop sampling
+   while the activity is running and assign that window to Workload.
+3. End the activity. Monitor again, stop and assign the window to Recovery.
+
+Each selection copies the latest 1–60 samples. Starting a new run leaves
+previously assigned periods intact. Export each recording separately before
+restarting if you need its original bytes later. Reloading drops the selections.
+
+**Compare periods** checks each recording with the same profile and copy
+count. Each request, including profile and JSON escaping, must fit 64 KiB.
+The browser requires strictly ordered, nonoverlapping UTC completion ranges.
+Clock changes can invalidate that order. Edits clear the last comparison.
+
+The first table shows equally weighted known-sample means, known/total
+counts and adjacent mean changes in percentage points. The second counts
+individual readings where available RAM, GPU 0 memory or working-volume
+space met or fell short of the full declared budget, or were unknown.
+An exact fit counts as meeting the budget. Missing constraints are omitted.
+CPU busy percentages cannot establish available cores or processor counts.
+
+**Download period reports** saves a JSON array of three summaries with
+input hashes, declared targets and counts. Keep the original recordings and
+profile for rechecking. The summaries cannot substitute for those inputs.
+The labels are operator declarations. A shortfall during a workload may
+reflect resources already in use. Neither the labels nor the differences
+establish common hardware, execution, workload consumption, causation or
+recovery. No workload is launched and no retained-chain entry is written.

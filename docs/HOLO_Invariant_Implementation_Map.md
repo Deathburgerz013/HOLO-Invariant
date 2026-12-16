@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH HARDWARE PERIOD COMPARISON                            |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_correlation.py               |
+| | INTERFACE: holosim/envpath_hardware_ui.py                     |
+| | FOCUSED_TEST: tests/test_hardware_correlation.py              |
+| | SCOPE: Baseline, workload and recovery windows                |
+| | BOUNDARY: Declared budget and observed free capacity          |
+| | LIMIT: No workload attribution or execution guarantee         |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH HARDWARE RECORDINGS                                   |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_recording.py                 |

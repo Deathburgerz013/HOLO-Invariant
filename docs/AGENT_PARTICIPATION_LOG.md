@@ -901,3 +901,21 @@ MODEL_ID: GPT-6
 ROLE: EnvPath hardware recording implementation assistant.
 ARTIFACT_REF: holosim/hardware_recording.py; holosim/envpath_hardware.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_hardware_recording.py; local Chromium export and comparison; synthetic 60-sample round trip.
+
+### ENTRY-049
+
+ENTRY_ID: ENTRY-049
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: dbd2239
+INFORMATION_CLASS: CLAIM
+CONTENT: Compared three operator-labeled windows using one declared workload profile and independent sample margins, without inferring execution or attribution.
+SOURCE: Reconstructed through dbd2239. Matched merged recording diff hash. Inspected tracked paths, instructions, map, test workflow, pyproject, EnvPath handler and UI, recording checks, target arithmetic, docs and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review and Windows validation pending. Unrelated coverage, matching hardware, workload timing and attribution UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath hardware period comparison implementation assistant.
+ARTIFACT_REF: holosim/hardware_correlation.py; holosim/envpath_hardware.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_hardware_correlation.py; synthetic full-window requests and Chromium stopped-window comparison.
