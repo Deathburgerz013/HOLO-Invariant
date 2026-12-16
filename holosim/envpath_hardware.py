@@ -7,6 +7,7 @@ from holosim._hardware_report import SavedReport
 from holosim.hardware_inventory import _capacity, inventory
 from holosim.hardware_mixed_workloads import calculate_mixed
 from holosim.hardware_monitor import sample
+from holosim.hardware_recording import encode, export_recording, inspect_recording
 from holosim.hardware_requirements import (
     _FLAGS, _MIB, _check, _integer, _load, _unique, load_profile,
 )
@@ -52,11 +53,17 @@ def hardware_request(raw):
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
     _check(type(data) is dict, "request")
     action = data.pop("action", None)
+    if action == "recording_export" and set(data) == {"rows"}:
+        return export_recording(data["rows"])
+    if action == "recording_inspect" and set(data) == {"text"}:
+        return inspect_recording(data["text"])
     if action in ("capture", "sample") and not data:
         _check(_CAPTURE.acquire(blocking=False), "capture already running")
         try:
             if action == "sample":
-                return sample()
+                reading = sample()
+                # Keep original integer precision for the browser export.
+                return dict(reading, sample_json=encode(reading))
             return dict(text=json.dumps(inventory(), allow_nan=False, indent=2), **_FLAGS)
         finally:
             _CAPTURE.release()

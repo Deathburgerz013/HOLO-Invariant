@@ -253,3 +253,34 @@ Reloading removes the history. Capture and sampling share a nonblocking lock.
 A conflicting request is refused. If sampling fails, restart explicitly.
 This view measures host activity without attributing it to a workload.
 It does not tune settings, allocate workloads or append to retained memory.
+
+### Export and compare hardware recordings
+
+Select **Export recording** after at least one live reading. This downloads
+the current window of 1–60 samples, oldest first. Stop first to freeze the
+window. Earlier samples that rolled out of history are unavailable. Export
+does not start a probe or include profiles, planning data or chat.
+
+Expand **Check & compare recordings**. Open A to inspect one file, then B
+to compare. The browser sends each selected UTF-8 file separately to the
+local EnvPath server for checking. The 64 KiB request limit includes JSON
+escaping. The server accepts contents only and writes no recording files.
+Replacing a selection clears its previous result even if checking fails.
+
+Each metric shows the known count, minimum, arithmetic mean, maximum and
+population standard deviation. All known samples receive equal weight
+regardless of time between probes. Zero counts as measured. Missing values
+are excluded. With no known values, statistics and dependent differences
+are unknown. One known reading has zero population spread. The last column
+subtracts A's mean from B's in percentage points. Storage shows free space,
+while RAM and VRAM show used percentages. Comparisons do not establish
+same-host identity, comparable loads, attribution or performance.
+
+Version 1 retains original sample values including UTC completion times,
+integer byte counts, unknowns and denied authority flags. Times must increase
+strictly. After a backward clock adjustment, restart sampling if needed.
+The payload SHA-256 covers sorted compact Python JSON without the digest
+field or newline. The export adds payload_sha256 and one final LF. Checking
+reconstructs the entire file, so even reformatting fails. The dashboard
+shows SHA-256 of the complete file bytes. Anyone can recompute the checksum.
+A successful check establishes internal consistency only.
