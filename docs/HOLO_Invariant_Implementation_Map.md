@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH HARDWARE RECORDINGS                                   |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_recording.py                 |
+| | INTERFACE: holosim/envpath_hardware_ui.py                     |
+| | FOCUSED_TEST: tests/test_hardware_recording.py                |
+| | SCOPE: Export and compare windows of 1 to 60 samples          |
+| | BOUNDARY: Internal consistency and descriptive statistics     |
+| | LIMIT: No authentication or workload attribution              |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH HARDWARE MONITORING                                   |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_monitor.py                   |

@@ -42,6 +42,16 @@ CSS = r"""
 #hw-history table{width:100%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 #hw-history :is(td,th){padding:6px;border-bottom:1px solid var(--line)}
 #hw-history th{position:sticky;top:0;background:var(--surface)}
+#hw .hw-record-actions{margin:10px 0}
+#hw .hw-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}
+#hw .hw-pair>div{background:var(--field);padding:12px;border-radius:10px;overflow-wrap:anywhere;line-height:1.6}
+#hw .hw-pair button{margin-bottom:6px}
+#hw-comparison{overflow:auto}
+#hw-comparison table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#hw-comparison :is(td,th){padding:8px;border-bottom:1px solid var(--line)}
+#hw-comparison :is(td,th):first-child{text-align:left}
+#hw-comparison th{color:var(--muted)}
+#hw-comparison td:last-child{font-weight:700}
 @media(max-width:760px){#hw .hw-grid{grid-template-columns:minmax(0,1fr)}#hw .hw-grid>div{padding:14px}}
 """
 
@@ -60,7 +70,21 @@ HTML = r"""
 <p>Charts run from 0 to 100% by sample. Gaps mean unknown. Starting again clears history.</p>
 <div><table><thead><tr><th>Completed UTC</th><th>CPU busy</th><th>RAM used</th>
 <th>GPU 0 busy</th><th>VRAM used</th><th>Storage free</th></tr></thead><tbody id="hw-samples"></tbody></table></div>
-</details></section>
+</details>
+<div class="hw-bar hw-record-actions"><button id="hw-export" disabled>Export recording</button>
+<span id="hw-rec-status" role="status"></span></div>
+<details id="hw-recordings"><summary>Check &amp; compare recordings</summary>
+<p>Open one export to check its format and checksum, or two to compare. Files go to the local server.
+Checks cannot establish origin, matching hardware or workload attribution.</p>
+<div class="hw-pair">
+<div><button id="hw-open-a">Open recording A</button><input hidden id="hw-rec-a" type="file" accept=".json">
+<div id="hw-info-a" role="status">No recording</div></div>
+<div><button id="hw-open-b">Open recording B</button><input hidden id="hw-rec-b" type="file" accept=".json">
+<div id="hw-info-b" role="status">No recording</div></div></div>
+<div id="hw-comparison"></div>
+<p>Each known sample counts equally. SD is population standard deviation. SD and mean changes use percentage points (pp). Unknown readings are excluded.</p>
+</details>
+</section>
 <div id="hw-msg" role="status"></div>
 <fieldset id="hw-controls"><div class="hw-grid"><div class="hw-side">
 <h3>Inventory</h3><p>Capture this host once or open a saved inventory or benchmark. Selected JSON goes to the local server for calculation.</p>
@@ -136,9 +160,9 @@ JS = r"""
      });
    };
  }
- function download(text){
+ function download(text,filename='workload-profile.json'){
    const link=el('a');link.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
-   link.download='workload-profile.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+   link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
  }
  async function add(text,name){
    if(rows.length>=64)throw Error('The mix already contains 64 entries.');
@@ -176,6 +200,63 @@ JS = r"""
      ['GPU 0 busy','gpu_percent','#bd98fc'],['VRAM used','vram','#f2b463'],
      ['Storage free','working_volume','#66cad7']
    ];
+   const slots=[null,null], save=h('export'), notice=h('rec-status');
+   let exporting=false;
+   save.onclick=async()=>{
+     const rows=history.map(s=>s.sample_json);
+     exporting=true;save.disabled=true;
+     try{
+       const file=await call({action:'recording_export',rows});
+       download(file.text,'hardware-recording-'+Date.now()+'.json');
+       notice.textContent='Download requested · '+rows.length+(rows.length===1?' sample':' samples');
+     }catch(e){notice.textContent='Export failed. Check sample order and request size.'}
+     finally{exporting=false;save.disabled=!history.length}
+   };
+   const display=n=>n==null?'Unknown':n.toFixed(2)+'%';
+   function compare(){
+     const out=h('comparison'), [a,b]=slots;
+     out.replaceChildren();
+     if(!a&&!b)return;
+     if(a&&b&&a.file_sha256===b.file_sha256){
+       out.append(el('p','Identical recording bytes in A and B.'));
+     }
+     const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+     for(const name of ['Metric','File','Known / total','Min','Mean','Max','SD (pp)','Mean B − A']){
+       head.append(el('th',name));
+     }
+     for(const [label,key] of metrics){
+       const x=a?.stats[key].mean,y=b?.stats[key].mean;
+       const delta=x==null||y==null?null:y-x;
+       for(const [i,record] of slots.entries()){
+         if(!record)continue;
+         const row=body.insertRow(), s=record.stats[key];
+         const change=delta==null?'Unknown':(delta>0?'+':'')+delta.toFixed(2)+' pp';
+         for(const value of [label,i?'B':'A',s.known+' / '+record.count,display(s.minimum),
+             display(s.mean),display(s.maximum),s.population_sd?.toFixed(2)??'Unknown',
+             i&&a?change:''])row.insertCell().textContent=value;
+       }
+     }
+     out.append(table);
+   }
+   for(const [i,id] of ['a','b'].entries()){
+     const picker=h('rec-'+id), info=h('info-'+id);
+     h('open-'+id).onclick=()=>picker.click();
+     picker.onchange=async()=>{
+       const file=picker.files[0];picker.value='';if(!file)return;
+       slots[i]=null;compare();info.textContent='Checking…';
+       h('open-'+id).disabled=true;
+       try{
+         if(file.size>65536)throw Error();
+         const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+         const record=await call({action:'recording_inspect',text});
+         slots[i]=record;
+         info.replaceChildren(el('strong',file.name+' · '+record.count+(record.count===1?' sample':' samples')),
+           el('div',record.first+' → '+record.last),el('div','SHA-256 · '+record.file_sha256));
+         compare();
+       }catch(e){info.textContent='Could not verify recording. Use an unedited export.'}
+       finally{h('open-'+id).disabled=false}
+     };
+   }
    function reading(sample,key){
      const value=sample[key];
      if(key.endsWith('_percent'))return value;
@@ -212,7 +293,7 @@ JS = r"""
        for(const [,key] of metrics)row.append(el('td',fmt(reading(s,key))));
        body.append(row);
      }
-     h('history').hidden=false;
+     save.disabled=exporting;h('history').hidden=false;
      h('stamp').textContent=history.length+' / 60 samples · Latest '+latest.completed_utc;
    }
    function halt(message='Stopped'){
@@ -236,7 +317,7 @@ JS = r"""
    }
    start.onclick=()=>{
      if(pending||active||!box.open)return;
-     history.length=0;h('metrics').replaceChildren();h('samples').replaceChildren();
+     save.disabled=true;notice.textContent='';history.length=0;h('metrics').replaceChildren();h('samples').replaceChildren();
      h('history').hidden=true;h('stamp').textContent='';
      active=true;start.disabled=true;stop.disabled=false;status.textContent='Sampling…';
      poll(++generation);

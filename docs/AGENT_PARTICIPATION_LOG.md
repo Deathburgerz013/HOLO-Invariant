@@ -883,3 +883,21 @@ MODEL_ID: GPT-6
 ROLE: EnvPath hardware monitoring implementation assistant.
 ARTIFACT_REF: holosim/hardware_monitor.py; holosim/envpath_hardware.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_hardware_monitor.py; tests/test_envpath_hardware.py; local Linux and Chromium observations.
+
+### ENTRY-048
+
+ENTRY_ID: ENTRY-048
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 039f3b1
+INFORMATION_CLASS: CLAIM
+CONTENT: Added browser export, exact format and checksum checking, and descriptive comparison of two bounded monitoring windows.
+SOURCE: Reconstructed through 039f3b1. Matched merged monitor diff hash. Inspected tracked paths, instructions, map, test workflow, pyproject, EnvPath hardware handling, UI, monitoring, capacity validation, docs and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review and Windows validation pending. Unrelated coverage, origin, machine equivalence and workload attribution UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath hardware recording implementation assistant.
+ARTIFACT_REF: holosim/hardware_recording.py; holosim/envpath_hardware.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_hardware_recording.py; local Chromium export and comparison; synthetic 60-sample round trip.
