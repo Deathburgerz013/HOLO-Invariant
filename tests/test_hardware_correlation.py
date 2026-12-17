@@ -95,7 +95,7 @@ def test_browser(tmp_path, monkeypatch):
             page.click("#hw-start")
             page.wait_for_selector("#hw-metrics canvas")
             page.click("#hw-stop")
-            page.click("#hw-phases summary")
+            page.click("#hw-phases > summary")
             page.click("#hw-periods button >> nth=0")
 
             def load(selector, data):

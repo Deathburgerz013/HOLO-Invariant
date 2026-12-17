@@ -5564,6 +5564,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH HARDWARE RECOVERY ANALYSIS                            |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_recovery.py                  |
+| | INTERFACE: holosim/envpath_hardware_ui.py                     |
+| | FOCUSED_TEST: tests/test_hardware_recovery.py                 |
+| | SCOPE: Returns, deviations and excursions by metric           |
+| | BOUNDARY: Three checked windows and declared thresholds       |
+| | LIMIT: No continuous recovery or causal inference             |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH HARDWARE PERIOD COMPARISON                            |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_correlation.py               |
