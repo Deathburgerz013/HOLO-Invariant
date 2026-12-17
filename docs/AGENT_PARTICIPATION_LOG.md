@@ -973,3 +973,21 @@ MODEL_ID: GPT-6
 ROLE: Recovery replay test correction assistant.
 ARTIFACT_REF: tests/test_hardware_recovery.py
 EVIDENCE_REF: Windows traceback for test_replay_invalid and prior oversized parameter correction ENTRY-042.
+
+### ENTRY-053
+
+ENTRY_ID: ENTRY-053
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 8c9add3
+INFORMATION_CLASS: CLAIM
+CONTENT: Added bounded sensitivity tables, neighboring status differences and JSON export using the existing recovery metric calculation.
+SOURCE: Reconstructed through 8c9add3 from both reviewed replay patches. Inspected tracked inventory, AGENTS.md, map, test workflow, pyproject, recovery handler, hardware UI, calculator, docs and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows execution and independent review pending. Unrelated repository behavior, untested thresholds, host identity, workload timing and cause UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath recovery sensitivity implementation assistant.
+ARTIFACT_REF: holosim/hardware_recovery.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_hardware_recovery.py; 25-setting single-analysis comparison and Chromium matrix selection and export.

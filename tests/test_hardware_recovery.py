@@ -154,6 +154,19 @@ def test_browser(tmp_path):
             assert not page.text_content("#hw-phase-output")
             page.click("#hw-analyze")
             assert "must exceed" in page.inner_text("#hw-phase-msg")
+            page.click("#hw-sweep")
+            page.get_by_text("CPU busy · Varies", exact=True).wait_for()
+            assert page.locator("#hw-phase-output .hw-cell").count() == 45
+            page.get_by_role("button", name="CPU busy · Run 3 · ±2 pp · Return then exit").click()
+            assert "Confirmed +15.00 s" in page.inner_text("#hw-phase-output")
+            assert page.eval_on_selector("#hw", "x=>x.clientWidth===x.scrollWidth")
+            with page.expect_download() as exported_grid:
+                page.get_by_text("Download sensitivity report").click()
+            assert json.loads(exported_grid.value.path().read_bytes()) == grid(data["recordings"])
+            page.fill("#hw-runs", "3,3")
+            assert not page.text_content("#hw-phase-output")
+            page.click("#hw-sweep")
+            assert "increasing" in page.inner_text("#hw-phase-msg")
             browser.close()
     finally:
         server.shutdown()
@@ -221,3 +234,71 @@ def test_replay_settings(edit):
     data = request([10]*3)
     with pytest.raises(ValueError):
         replay_request(data, encode({**analyze(**data), **edit}))
+
+
+def grid(recordings, **edit):
+    data = dict(recordings=recordings, bands_pp=[1, 2, 3], streaks=[2, 3, 4], spike_pp=10)
+    return recovery_request(encode({**data, **edit}).encode())
+
+
+def test_sensitivity_parity(monkeypatch):
+    import holosim.hardware_recovery as recovery
+
+    recordings = [window(1, [10]*60), window(2, [13]*60),
+                  window(3, [10, None, 10, 12, 10, 24]*10)]
+    seen = []
+    original = recovery.inspect_recording
+
+    def inspect(text):
+        seen.append(text)
+        return original(text)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(recovery, "inspect_recording", inspect)
+        result = grid(recordings, bands_pp=[0, 1.5, 2, 3, 5], streaks=[2, 3, 4, 5, 60])
+    assert seen == recordings
+    assert result["check"] == "DESCRIPTIVE_ONLY"
+    assert all(result[k] == v for k, v in FLAGS.items())
+    assert result["metrics"]["gpu_percent"]["summary"] == "ALL_INCONCLUSIVE"
+    assert result["metrics"]["ram"]["summary"] == "UNCHANGED"
+    assert result["metrics"]["cpu_percent"]["summary"] == "VARIES"
+    for i, run in enumerate(result["streaks"]):
+        for j, band in enumerate(result["bands_pp"]):
+            single = analyze(recordings, band, run, 10)
+            assert result["sources"] == single["sources"]
+            for key, metric in single["metrics"].items():
+                rows = result["metrics"][key]["rows"]
+                cell = rows[i][j]
+                assert cell["status"] == metric["status"]
+                assert cell["excursion_count"] == len(metric["recovery_excursions"])
+                assert cell["longest_outside_run"] == metric["longest_outside_run"]
+                ret = metric["return_window"]
+                assert cell["confirmed_seconds"] == (ret and ret["seconds_from_first_recovery_sample"])
+                assert ("band" in cell["changes"]) == bool(j and rows[i][j-1]["status"] != cell["status"])
+                assert ("run" in cell["changes"]) == bool(i and rows[i-1][j]["status"] != cell["status"])
+
+
+def test_sensitivity_gap_and_order():
+    data = request([10, 10, 10], [0, 5, 21])
+    recordings = data["recordings"]
+    result = grid(recordings)
+    assert result["sources"][2]["break_before"] == [2]
+    rows = result["metrics"]["cpu_percent"]["rows"]
+    assert rows[0][0]["status"] == "RETURN_OBSERVED"
+    assert rows[1][0]["status"] == "INCONCLUSIVE"
+    assert rows[1][0]["changes"] == ["run"]
+    with pytest.raises(ValueError):
+        grid(recordings[::-1])
+    with pytest.raises(ValueError):
+        grid([*recordings[:2], recordings[2]+" "])
+
+
+@pytest.mark.parametrize("edit", [
+    dict(bands_pp=[]), dict(bands_pp=[1]), dict(bands_pp=[1, 1.0]),
+    dict(bands_pp=[1, 10]), dict(bands_pp=[False, 1]), dict(bands_pp=[2, 1]),
+    dict(streaks=[2, 3, 4, 5, 6, 7]), dict(streaks=[2, 3.0]), dict(streaks=[2, 61]),
+    dict(streaks=[2, 2]), dict(streaks="23"), dict(spike_pp=True), dict(report="{}"),
+])
+def test_invalid_sensitivity(edit):
+    with pytest.raises(ValueError):
+        grid(request([10]*3)["recordings"], **edit)

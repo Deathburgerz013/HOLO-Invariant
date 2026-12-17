@@ -89,13 +89,15 @@ def _metric(series, times, tolerance, streak, spike):
                 readings=[[_number(v) for v in values] for values in series])
 
 
-def analyze(recordings, tolerance_pp, streak, spike_pp):
-    _check(type(recordings) is list and len(recordings) == 3, "recordings")
+def _settings(tolerance_pp, streak, spike_pp):
     _check(_integer(streak, 2) and streak <= 60, "streak")
     for value in (tolerance_pp, spike_pp):
         _check(type(value) in (int, float) and 0 <= value <= 100, "threshold")
     _check(tolerance_pp < spike_pp, "threshold order")
-    tolerance, spike = Fraction(str(tolerance_pp)), Fraction(str(spike_pp))
+
+
+def _inputs(recordings):
+    _check(type(recordings) is list and len(recordings) == 3, "recordings")
     sources, windows, previous = [], [], None
     for phase, text in zip(PHASES, recordings):
         info = inspect_recording(text)
@@ -110,16 +112,68 @@ def analyze(recordings, tolerance_pp, streak, spike_pp):
                             break_before=breaks))
         windows.append(rows)
     times = [datetime.fromisoformat(t) for t in sources[-1]["timestamps"]]
-    metrics = {}
-    for key in _METRICS:
-        series = [[_percent(row, key) for row in rows] for rows in windows]
-        metrics[key] = _metric(series, times, tolerance, streak, spike)
+    series = {key: [[_percent(row, key) for row in rows] for rows in windows]
+              for key in _METRICS}
+    return sources, times, series
+
+
+def analyze(recordings, tolerance_pp, streak, spike_pp):
+    _settings(tolerance_pp, streak, spike_pp)
+    sources, times, series = _inputs(recordings)
+    tolerance, spike = Fraction(str(tolerance_pp)), Fraction(str(spike_pp))
+    metrics = {key: _metric(values, times, tolerance, streak, spike)
+               for key, values in series.items()}
     return dict(type="hardware_recovery", version=1, check="DESCRIPTIVE_ONLY", sources=sources,
                 tolerance_pp=tolerance_pp, streak=streak, spike_pp=spike_pp, max_gap_seconds=_GAP,
                 metrics=metrics, **_FLAGS,
                 interpretation_notice="Operator labels. Equal-weight known samples. Time starts at "
                 "first recovery sample. Excursions use zero-based recovery indices. No proof of "
                 "machine identity, workload attribution, continuous recovery or hardware fault.")
+
+
+def sensitivity(recordings, bands_pp, streaks, spike_pp):
+    """Compare adjacent settings on a finite grid, without inferring a cause."""
+    for axis in (bands_pp, streaks):
+        _check(type(axis) is list and 2 <= len(axis) <= 5, "axis size")
+    for band in bands_pp:
+        for run in streaks:
+            _settings(band, run, spike_pp)
+    for axis in (bands_pp, streaks):
+        _check(all(a < b for a, b in zip(axis, axis[1:])), "increasing axis")
+
+    sources, times, series = _inputs(recordings)
+    spike = Fraction(str(spike_pp))
+    metrics = {}
+    for key, values in series.items():
+        rows, statuses = [], set()
+        for i, run in enumerate(streaks):
+            row = []
+            for j, band in enumerate(bands_pp):
+                result = _metric(values, times, Fraction(str(band)), run, spike)
+                status = result["status"]
+                statuses.add(status)
+                changes = []
+                if j and row[-1]["status"] != status:
+                    changes.append("band")
+                if i and rows[-1][j]["status"] != status:
+                    changes.append("run")
+                window = result["return_window"]
+                row.append(dict(status=status, changes=changes,
+                                confirmed_seconds=window["seconds_from_first_recovery_sample"]
+                                if window else None,
+                                longest_outside_run=result["longest_outside_run"],
+                                excursion_count=len(result["recovery_excursions"])))
+            rows.append(row)
+        summary = "VARIES" if len(statuses) > 1 else "UNCHANGED"
+        if statuses == {"INCONCLUSIVE"}:
+            summary = "ALL_INCONCLUSIVE"
+        metrics[key] = dict(summary=summary, rows=rows)
+    return dict(type="hardware_recovery_sensitivity", version=1, check="DESCRIPTIVE_ONLY",
+                sources=sources, bands_pp=bands_pp, streaks=streaks, spike_pp=spike_pp,
+                max_gap_seconds=_GAP, metrics=metrics, **_FLAGS,
+                interpretation_notice="Rows are run lengths, columns are bands. Changes compare "
+                "status to the left (band) and above (run). Only these settings were checked. "
+                "No proof of continuous recovery, workload execution, cause or optimal settings.")
 
 
 def _same(expected, actual):
@@ -194,6 +248,8 @@ def replay(recordings, report):
 def recovery_request(raw):
     _check(len(raw) <= MAX_BODY, "size")
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+    if type(data) is dict and set(data) == {"recordings", "bands_pp", "streaks", "spike_pp"}:
+        return sensitivity(**data)
     if type(data) is dict and set(data) == {"recordings", "report"}:
         return replay(**data)
     _check(type(data) is dict and set(data) == {"recordings", "tolerance_pp", "streak", "spike_pp"},
