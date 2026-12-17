@@ -937,3 +937,39 @@ MODEL_ID: GPT-6
 ROLE: EnvPath recovery analysis implementation assistant.
 ARTIFACT_REF: holosim/hardware_recovery.py; holosim/envpath.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_hardware_recovery.py; tests/test_hardware_correlation.py; synthetic windows and local Chromium checks.
+
+### ENTRY-051
+
+ENTRY_ID: ENTRY-051
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 1bc6469
+INFORMATION_CLASS: CLAIM
+CONTENT: Added offline replay of a supplied recovery report against three checked recordings using the report thresholds and field comparisons.
+SOURCE: Reconstructed through 1bc6469 using the reviewed recovery patch hash. Inspected tracked paths, AGENTS.md, map, test workflow, pyproject, EnvPath guard, UI, recovery analysis, docs and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows validation and independent review pending. Unrelated repository behavior, original settings, host identity, execution and causation UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath recovery replay implementation assistant.
+ARTIFACT_REF: holosim/hardware_recovery.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_hardware_recovery.py; synthetic recordings and local Chromium download, replay and mismatch checks.
+
+### ENTRY-052
+
+ENTRY_ID: ENTRY-052
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 1bc6469 plus ENTRY-051 review patch DE637C6C49CB87AEDD5C2F4E03E41ABC1D4C495E0D245D6116EA7EA9C1B308CE
+INFORMATION_CLASS: CLAIM
+CONTENT: Assigned a short pytest ID to the 65,537-character report rejection case. Payload, assertions and production behavior remain unchanged.
+SOURCE: Windows focused run stopped after 310 passes with setup and teardown errors for test_replay_invalid. The generated ID exceeded the Windows environment variable limit during pytest current-test updates.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows retest and independent review pending. Unrelated behavior UNKNOWN.
+CORRECTS_ENTRY: ENTRY-051
+MODEL_ID: GPT-6
+ROLE: Recovery replay test correction assistant.
+ARTIFACT_REF: tests/test_hardware_recovery.py
+EVIDENCE_REF: Windows traceback for test_replay_invalid and prior oversized parameter correction ENTRY-042.
