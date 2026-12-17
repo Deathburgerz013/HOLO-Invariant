@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH HARDWARE RECOVERY SENSITIVITY                         |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_recovery.py                  |
+| | INTERFACE: holosim/envpath_hardware_ui.py                     |
+| | FOCUSED_TEST: tests/test_hardware_recovery.py                 |
+| | SCOPE: Compare classifications across bands and run lengths   |
+| | BOUNDARY: Three checked windows and up to 25 settings         |
+| | LIMIT: No optimal thresholds or causal inference              |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH HARDWARE RECOVERY REPLAY                              |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_recovery.py                  |

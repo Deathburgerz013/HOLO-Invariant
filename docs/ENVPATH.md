@@ -387,3 +387,37 @@ Coordinated edits or settings changes with unchanged results can match.
 Keep a separately trusted report hash to check the original file identity.
 Replay cannot establish origin, workload execution, cause or continuous
 recovery. It performs no sampling, tuning or retained-chain writes.
+
+### Compare recovery settings
+
+Select three ordered recordings or stopped windows under **Compare baseline,
+workload and recovery**. Open **Analyze return to baseline** and use **Compare
+settings**. Enter 2–5 distinct increasing bands (percentage points, up to
+two decimal places in the UI) and 2–5 distinct increasing whole run lengths
+from 2 to 60. Defaults are bands 1, 2, 3 and runs 2, 3, 4. The excursion
+threshold above stays fixed and must exceed every band. The single-analysis
+band, single run length, replay file and workload profile are ignored.
+
+Read each table across for wider bands and down for longer runs. Amber
+borders flag a change in classification from the cell immediately to the
+left or above. Select a cell to see which neighbors differ, the longest
+outside run, excursion count and any return confirmation time measured
+from the first recovery sample. A run length also sets the minimum known
+sample count for each mean. Unknown readings and gaps over 15 seconds
+break runs. Sampling and threshold rules match the single analysis.
+
+- UNCHANGED means one conclusive status across this grid. Times can vary.
+- ALL_INCONCLUSIVE means no cell yielded a conclusive status.
+- VARIES means two or more statuses, including any inconclusive cells.
+
+**Download sensitivity report** exports a separate version 1 JSON summary
+with the three source hashes, timestamps, gaps, axes, fixed excursion
+threshold and cell results. Keep the recordings to recompute it. The replay
+control accepts single-analysis reports only.
+
+The guarded POST /api/hardware-recovery accepts exactly recordings,
+bands_pp, streaks and spike_pp for this operation within its existing
+256 KiB limit. It validates each recording once and evaluates at most 25
+settings per metric. The comparison describes the selected grid only.
+It cannot establish optimal settings, origin, execution, cause or continuous
+recovery. It performs no sampling, tuning or retained-chain writes.

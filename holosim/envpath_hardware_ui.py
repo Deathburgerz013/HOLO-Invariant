@@ -61,6 +61,9 @@ CSS = r"""
 #hw-phase-output table{border-collapse:collapse;white-space:nowrap;text-align:right;width:100%;font-variant-numeric:tabular-nums}
 #hw-phase-output :is(td,th){padding:8px;border-bottom:1px solid var(--line)}
 #hw-phase-output :is(td,th):first-child{text-align:left}
+#hw-phase-output .hw-cell{width:100%;white-space:normal;min-width:126px}
+#hw-phase-output .hw-changed{border-color:#efad56}
+#hw-phase-output .hw-cell[aria-pressed=true]{outline:2px solid #82bcff}
 #hw-phase-output meter{min-width:70px;height:10px}
 #hw-recovery input{width:110px}
 #hw-recovery #hw-replay-file{width:100%;max-width:260px}
@@ -119,6 +122,13 @@ then use the stopped window or open an exported recording. Use one profile for a
 <button id="hw-analyze">Analyze recovery</button></div>
 <p>pp = percentage points from baseline mean. Unknowns and gaps over 15 seconds break runs.
 Confirmation time starts at the first recovery sample. A return can be temporary.</p>
+<h3>Recovery sensitivity</h3>
+<p>Enter 2–5 increasing values per list, separated by commas. Each band must be below
+the excursion threshold above. Run length also sets the minimum known readings per mean.</p>
+<div class="hw-bar">
+<label>Bands ± pp<input id="hw-bands" value="1, 2, 3" maxlength="60"></label>
+<label>Run lengths<input id="hw-runs" value="2, 3, 4" maxlength="30"></label>
+<button id="hw-sweep">Compare settings</button></div>
 <h3>Replay a saved report</h3>
 <p>Select the three original recordings above. Replay uses the settings inside the report.
 The report and recordings go to the local server.</p>
@@ -374,10 +384,10 @@ JS = r"""
        for(const name of names)axis.append(el('span',name));
        parent.append(canvas,axis);
      }
-     function recoveryView(report){
-       const labels={INCONCLUSIVE:'Inconclusive',WORKLOAD_MEAN_IN_BAND:'Workload mean in band',
+     const labels={INCONCLUSIVE:'Inconclusive',WORKLOAD_MEAN_IN_BAND:'Workload mean in band',
          RETURN_OBSERVED:'Return observed',RETURN_THEN_EXIT:'Return then exit',
          PERSISTENT_DEVIATION:'Persistent deviation'};
+     function recoveryView(report){
        const delta=v=>v==null?'Unknown':(v>0?'+':'')+v.toFixed(2)+' pp';
        out.append(el('h3','Recovery by metric'),el('p','Charts show 0–100%, evenly spaced within each period. Green marks the baseline band. Orange dots flag recovery excursions. Each delta uses the baseline mean.'));
        const grid=el('div',undefined,'hw-traces');
@@ -401,6 +411,70 @@ JS = r"""
      async function selected(item){
        return Array.isArray(item)?(await call({action:'recording_export',rows:item})).text:await read(item);
      }
+     const bands=h('bands'), runs=h('runs');
+     bands.oninput=runs.oninput=clear;
+     function axis(input,integer){
+       const parts=input.value.split(',').map(x=>x.trim()), values=parts.map(Number);
+       const valid=integer?/^[0-9]+$/:/^[0-9]+(?:\.[0-9]{1,2})?$/;
+       if(parts.length<2||parts.length>5||parts.some((x,i)=>!valid.test(x)||
+          (i>0&&values[i]<=values[i-1])||(integer?(values[i]<2||values[i]>60):values[i]>=spike.valueAsNumber)))
+         throw Error(integer?'Use 2–5 increasing whole run lengths from 2 to 60.':
+           'Use 2–5 increasing nonnegative bands below Excursion, with up to two decimal places.');
+       return values;
+     }
+     function sensitivityView(report){
+       const summaries={VARIES:'Varies',UNCHANGED:'Unchanged',ALL_INCONCLUSIVE:'All inconclusive'};
+       out.append(el('h3','Classification by setting'),el('p','Excursion ≥ '+report.spike_pp+
+         ' pp · Select a cell for details. Amber borders mark a change from the left or above.'));
+       const hashes=el('details');
+       hashes.append(el('summary','Recording SHA-256 hashes'));
+       for(const source of report.sources)hashes.append(el('p',source.phase+' · '+source.file_sha256));
+       for(const [title,key] of metrics){
+         const m=report.metrics[key], detail=el('p'), buttons=[];
+         detail.setAttribute('role','status');
+         out.append(el('strong',title+' · '+summaries[m.summary]));
+         const body=table(['Run',...report.bands_pp.map(x=>'±'+x+' pp')]);
+         body.parentNode.setAttribute('aria-label',title+' sensitivity');
+         m.rows.forEach((cells,i)=>{
+           const tr=body.insertRow(), run=report.streaks[i];
+           tr.append(el('th',String(run)));
+           cells.forEach((cell,j)=>{
+             const note=cell.changes.map(x=>x==='band'?'left':'above').join(' and ');
+             const button=el('button',labels[cell.status],'hw-cell');
+             if(note)button.classList.add('hw-changed');
+             const setting=title+' · Run '+run+' · ±'+report.bands_pp[j]+' pp';
+             button.setAttribute('aria-label',setting+' · '+labels[cell.status]);
+             button.setAttribute('aria-pressed','false');
+             buttons.push(button);
+             button.onclick=()=>{
+               for(const b of buttons)b.setAttribute('aria-pressed',String(b===button));
+               detail.textContent=setting+' · '+labels[cell.status]+
+                 (note?' · Differs from '+note:'')+' · Longest outside run '+cell.longest_outside_run+
+                 ' · Excursions '+cell.excursion_count+(cell.confirmed_seconds==null?'':
+                 ' · Confirmed +'+cell.confirmed_seconds.toFixed(2)+' s from first recovery sample');
+             };
+             tr.insertCell().append(button);
+           });
+         });
+         out.append(detail);
+       }
+       const save=el('button','Download sensitivity report');
+       save.onclick=()=>download(JSON.stringify(report,null,2)+'\n','hardware-recovery-sensitivity.json');
+       out.append(hashes,el('p',report.interpretation_notice),save);
+     }
+     h('sweep').onclick=async()=>{
+       clear();
+       if(!spike.reportValidity())return;
+       if(names.some((_,i)=>!selections[i])){msg.textContent='Select all three periods first.';return}
+       try{
+         const bands_pp=axis(bands,false), streaks=axis(runs,true), spike_pp=spike.valueAsNumber;
+         controls.disabled=true;
+         const recordings=[];
+         for(const item of selections)recordings.push(await selected(item));
+         sensitivityView(await api('hardware-recovery',{recordings,bands_pp,streaks,spike_pp}));
+       }catch(e){clear();msg.textContent=e.message}
+       finally{controls.disabled=false}
+     };
      const savedReport=h('replay-file');
      savedReport.onchange=clear;
      h('replay').onclick=async()=>{
