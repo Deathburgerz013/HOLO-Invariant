@@ -62,6 +62,11 @@ CSS = r"""
 #hw-phase-output :is(td,th){padding:8px;border-bottom:1px solid var(--line)}
 #hw-phase-output :is(td,th):first-child{text-align:left}
 #hw-phase-output meter{min-width:70px;height:10px}
+#hw-recovery input{width:110px}
+#hw-phase-output .hw-traces{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}
+#hw .hw-traces section{min-width:0;background:var(--field);border-radius:12px;padding:14px}
+#hw .hw-traces canvas{display:block;width:100%;height:92px;margin-top:8px}
+#hw .hw-axis{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;color:var(--muted)}
 #hw-phase-msg{color:var(--error)}
 @media(max-width:760px){#hw .hw-grid{grid-template-columns:minmax(0,1fr)}#hw .hw-grid>div{padding:14px}}
 """
@@ -103,6 +108,16 @@ then use the stopped window or open an exported recording. Use one profile for a
 <label>Copies <input type="number" id="hw-phase-count" value="1" min="1" max="9007199254740991" required></label></div>
 <div id="hw-periods"></div>
 <button class="primary" id="hw-phase-run">Compare periods</button>
+<details id="hw-recovery"><summary>Analyze return to baseline</summary>
+<p>Use the three recordings above. Profile and copies are ignored. Each mean requires at least the run length in known readings.</p>
+<div class="hw-bar">
+<label>Band ± pp<input id="hw-band" type="number" value="2" min="0" max="100" step="0.01" required></label>
+<label>Run length<input id="hw-streak" type="number" value="3" min="2" max="60" required></label>
+<label>Excursion ≥ pp<input id="hw-spike" type="number" value="10" min="0.01" max="100" step="0.01" required></label>
+<button id="hw-analyze">Analyze recovery</button></div>
+<p>pp = percentage points from baseline mean. Unknowns and gaps over 15 seconds break runs.
+Confirmation time starts at the first recovery sample. A return can be temporary.</p>
+</details>
 </fieldset>
 <p role="status" id="hw-phase-msg"></p>
 <div id="hw-phase-output"></div>
@@ -320,6 +335,80 @@ JS = r"""
        saveReport.onclick=()=>download('['+results.map(r=>r.evidence).join(',')+']\n','hardware-periods.json');
        out.append(proof,saveReport);
      }
+     const band=h('band'), streak=h('streak'), spike=h('spike');
+     for(const input of [band,streak,spike])input.oninput=clear;
+     function trace(parent,metric,report,title,color){
+       const canvas=el('canvas');canvas.width=960;canvas.height=160;
+       canvas.setAttribute('role','img');canvas.setAttribute('aria-label',title+' across three periods');
+       const ctx=canvas.getContext('2d'), center=metric.baseline_mean;
+       const y=v=>150-v*1.4;
+       if(center!=null){
+         ctx.fillStyle='rgba(67,180,145,.24)';
+         ctx.fillRect(0,y(center+report.tolerance_pp),960,report.tolerance_pp*2.8);
+         ctx.fillStyle='#52bc9c';ctx.fillRect(0,y(center),960,1.5);
+       }
+       const hits=new Set(metric.recovery_excursions.map(e=>e.index));
+       for(const [j,values] of metric.readings.entries()){
+         ctx.fillStyle='#8888';if(j)ctx.fillRect(j*320,0,1,160);
+         let last=null;
+         const breaks=new Set(report.sources[j].break_before);
+         values.forEach((v,i)=>{
+           if(v==null){last=null;return}
+           const x=j*320+12+(values.length===1?148:i*296/(values.length-1));
+           if(last&&!breaks.has(i)){
+             ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(...last);ctx.lineTo(x,y(v));ctx.stroke();
+           }
+           const hit=j===2&&hits.has(i);
+           ctx.fillStyle=hit?'#ff795f':color;ctx.beginPath();ctx.arc(x,y(v),hit?6:3,0,Math.PI*2);ctx.fill();
+           last=[x,y(v)];
+         });
+       }
+       const axis=el('div',undefined,'hw-axis');
+       for(const name of names)axis.append(el('span',name));
+       parent.append(canvas,axis);
+     }
+     function recoveryView(report){
+       const labels={INCONCLUSIVE:'Inconclusive',WORKLOAD_MEAN_IN_BAND:'Workload mean in band',
+         RETURN_OBSERVED:'Return observed',RETURN_THEN_EXIT:'Return then exit',
+         PERSISTENT_DEVIATION:'Persistent deviation'};
+       const delta=v=>v==null?'Unknown':(v>0?'+':'')+v.toFixed(2)+' pp';
+       out.append(el('h3','Recovery by metric'),el('p','Charts show 0–100%, evenly spaced within each period. Green marks the baseline band. Orange dots flag recovery excursions. Each delta uses the baseline mean.'));
+       const grid=el('div',undefined,'hw-traces');
+       for(const [title,key,color] of metrics){
+         const m=report.metrics[key], panel=el('section'), ret=m.return_window;
+         panel.append(el('strong',title+' · '+labels[m.status]));
+         trace(panel,m,report,title,color);
+         panel.append(el('p','Baseline '+display(m.baseline_mean)+' · Workload '+delta(m.workload_delta_pp)+
+           ' · Recovery '+delta(m.recovery_delta_pp)));
+         const summary=m.baseline_mean==null?'Insufficient baseline readings':
+           'Mean distance · '+m.mean_direction.toLowerCase().replaceAll('_',' ')+
+           ' · Longest outside run '+m.longest_outside_run+' · Excursions '+m.recovery_excursions.length;
+         panel.append(el('p',summary));
+         if(ret)panel.append(el('strong','First return confirmed at +'+ret.seconds_from_first_recovery_sample.toFixed(2)+' s'));
+         grid.append(panel);
+       }
+       const save=el('button','Download recovery report');
+       save.onclick=()=>download(JSON.stringify(report,null,2)+'\n','hardware-recovery.json');
+       out.append(grid,el('p',report.interpretation_notice),save);
+     }
+     async function selected(item){
+       return Array.isArray(item)?(await call({action:'recording_export',rows:item})).text:await read(item);
+     }
+     h('analyze').onclick=async()=>{
+       clear();
+       if(![band,streak,spike].every(x=>x.reportValidity()))return;
+       if(spike.valueAsNumber<=band.valueAsNumber){msg.textContent='Excursion must exceed the band.';return}
+       if(names.some((_,i)=>!selections[i])){msg.textContent='Select all three periods first.';return}
+       controls.disabled=true;
+       try{
+         const recordings=[];
+         for(const item of selections)recordings.push(await selected(item));
+         const report=await api('hardware-recovery',{recordings,tolerance_pp:band.valueAsNumber,
+           streak:streak.valueAsNumber,spike_pp:spike.valueAsNumber});
+         recoveryView(report);
+       }catch(e){clear();msg.textContent=e.message}
+       finally{controls.disabled=false}
+     };
      h('phase-run').onclick=async()=>{
        clear();
        if(!count.reportValidity())return;
@@ -332,8 +421,7 @@ JS = r"""
          await call({action:'profile',text});
          for(const [i,name] of names.entries()){
            stage=name;msg.textContent='Checking '+name+'…';
-           const item=selections[i];
-           const recording=Array.isArray(item)?(await call({action:'recording_export',rows:item})).text:await read(item);
+           const recording=await selected(selections[i]);
            results.push(await call({action:'phase',profile:text,instances:count.valueAsNumber,
              phase:name.toLowerCase(),recording}));
          }

@@ -31,6 +31,7 @@ from holosim.envpath_media import search_youtube
 from holosim.envpath_projects import ProjectConflict, ProjectError, ProjectStore
 from holosim.envpath_ui import PAGE
 from holosim.envpath_hardware import hardware_request
+from holosim.hardware_recovery import MAX_BODY as RECOVERY_LIMIT, recovery_request
 
 MAX_CHAIN_BYTES = 8 * 1024 * 1024
 MAX_RECORD_BYTES = 24 * 1024
@@ -461,10 +462,18 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= MAX_REQUEST_BYTES:
+                recovery = self.path == "/api/hardware-recovery"
+                if not 0 < length <= (RECOVERY_LIMIT if recovery else MAX_REQUEST_BYTES):
                     raise EnvPathError("request body exceeds the workspace limit")
                 self.connection.settimeout(15)
                 raw = self.rfile.read(length)
+                if recovery:
+                    try:
+                        result = recovery_request(raw)
+                    except (ValueError, TypeError, RecursionError, OverflowError):
+                        raise EnvPathError("Check recording integrity, period order and thresholds.")
+                    self.send_data(200, result)
+                    return
                 if self.path == "/api/hardware":
                     try:
                         result = hardware_request(raw)

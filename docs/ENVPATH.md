@@ -319,3 +319,41 @@ The labels are operator declarations. A shortfall during a workload may
 reflect resources already in use. Neither the labels nor the differences
 establish common hardware, execution, workload consumption, causation or
 recovery. No workload is launched and no retained-chain entry is written.
+
+### Analyze return to baseline
+
+In **Hardware → Compare baseline, workload and recovery**, select the three
+original recordings or assign stopped windows. Open **Analyze return to
+baseline** and choose **Analyze recovery**. This calculation ignores the
+profile and copies. The earlier period summary lacks the individual readings
+needed to check runs. Changing the selections or thresholds clears results.
+
+Only the guarded local POST /api/hardware-recovery accepts up to 256 KiB
+of JSON for all three recordings including escaping. Each recording still
+has its own 64 KiB limit, checksum, 1–60 samples and strictly increasing
+UTC timestamps. Period ranges must be separate and in order. The server
+does not open paths, run probes, launch workloads or write retained memory.
+
+The defaults are illustrative settings. Adjust them to the observation.
+
+- The band is ±2 percentage points around the baseline arithmetic mean,
+  including the edges. Each period mean requires at least the selected
+  run length (default 3) in known readings. Each known reading counts once.
+  Closer and farther compare absolute workload and recovery mean deviations.
+- A workload mean inside the band establishes no departure to recover from.
+  Otherwise the first run of three in-band recovery readings confirms an
+  observed return. The report gives its start and confirmation timestamps.
+  Elapsed seconds run from the first recovery sample to confirmation.
+  Later out-of-band readings change the label to Return then exit.
+- Without a confirmed return, a run of three outside the band qualifies
+  as persistent deviation. Direction can change during such a run. Missing
+  readings and gaps over 15 seconds break runs. Insufficient baseline or
+  workload evidence, or neither qualifying run, leaves the result inconclusive.
+- Orange points mark individual recovery readings at least 10 percentage
+  points from baseline in either direction. This threshold must exceed the
+  band. Excursions are descriptive flags, including during sustained shifts.
+  Graphs use equal widths per period and equal spacing within each period.
+
+**Download recovery report** saves input hashes, timestamps, percentages,
+thresholds and results. Keep the originals for rechecking. A reported return
+does not prove continuous recovery, workload timing, cause or hardware health.

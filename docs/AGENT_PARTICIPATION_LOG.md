@@ -919,3 +919,21 @@ MODEL_ID: GPT-6
 ROLE: EnvPath hardware period comparison implementation assistant.
 ARTIFACT_REF: holosim/hardware_correlation.py; holosim/envpath_hardware.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_hardware_correlation.py; synthetic full-window requests and Chromium stopped-window comparison.
+
+### ENTRY-050
+
+ENTRY_ID: ENTRY-050
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 4014c24
+INFORMATION_CLASS: CLAIM
+CONTENT: Added descriptive baseline bands, observed returns, departures, persistent deviations and recovery excursion graphs over three checked recordings.
+SOURCE: Reconstructed through 4014c24. Matched merged correlation diff hash. Inspected tracked paths, instructions, map, test workflow, pyproject, EnvPath request handling, hardware UI, recording validation, period comparisons, docs and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows validation and independent review pending. Unrelated coverage, actual workload timing, common hardware, continuous recovery and causation UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath recovery analysis implementation assistant.
+ARTIFACT_REF: holosim/hardware_recovery.py; holosim/envpath.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_hardware_recovery.py; tests/test_hardware_correlation.py; synthetic windows and local Chromium checks.
