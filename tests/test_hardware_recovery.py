@@ -131,6 +131,23 @@ def test_browser(tmp_path):
             with page.expect_download() as saved:
                 page.get_by_text("Download recovery report").click()
             assert json.loads(saved.value.path().read_bytes()) == analyze(**data)
+            exported = saved.value.path().read_bytes()
+            page.fill("#hw-band", "1")
+            page.set_input_files("#hw-replay-file", dict(name="saved.json",
+                                 mimeType="application/json", buffer=exported))
+            page.click("#hw-replay")
+            page.get_by_text("Replay · MATCH", exact=True).wait_for()
+            assert sha256(exported).hexdigest() in page.text_content("#hw-phase-output")
+            assert "Band ±2 pp" in page.text_content("#hw-phase-output")
+            changed = json.loads(exported)
+            changed["metrics"]["cpu_percent"]["status"] = "<b>ignored</b>"
+            page.set_input_files("#hw-replay-file", dict(name="edited.json",
+                                 mimeType="application/json", buffer=encode(changed).encode()))
+            assert not page.text_content("#hw-phase-output")
+            page.click("#hw-replay")
+            page.get_by_text("Replay · MISMATCH", exact=True).wait_for()
+            assert "cpu_percent.status" in page.inner_text("#hw-phase-output")
+            assert "ignored" not in page.inner_text("#hw-phase-output")
             page.set_viewport_size(dict(width=375, height=800))
             assert page.eval_on_selector("#hw", "x=>x.clientWidth===x.scrollWidth")
             page.fill("#hw-band", "10")
@@ -143,3 +160,64 @@ def test_browser(tmp_path):
         server.server_close()
         worker.join()
     assert not chain.exists()
+
+
+def replay_request(data, text):
+    raw = encode(dict(recordings=data["recordings"], report=text)).encode()
+    assert len(raw) <= MAX_BODY
+    return recovery_request(raw)
+
+
+def test_replay_full_windows():
+    data = request([None, 20, 0]*20)
+    data["recordings"][:2] = [window(1, [10]*60), window(2, [20]*60)]
+    text = json.dumps(analyze(**data), indent=2) + "\n"
+    result = replay_request(data, text)
+    assert result["status"] == "MATCH" and not result["differences"]
+    assert result["report_sha256"] == sha256(text.encode()).hexdigest()
+    assert list(result["recording_sha256"].values()) == [
+        sha256(x.encode()).hexdigest() for x in data["recordings"]]
+    assert all(result[k] == v for k, v in FLAGS.items())
+
+
+def test_replay_differences():
+    data = request([10, 10, 10, 25])
+    report = analyze(**data)
+    report["sources"][1]["timestamps"].reverse()
+    cpu = report["metrics"]["cpu_percent"]
+    cpu["readings"][2][0] = 11
+    cpu["recovery_excursions"].clear()
+    cpu["return_window"]["confirmed_utc"] = None
+    report["accepted"] = 0
+    report["extra"] = True
+    result = replay_request(data, encode(report))
+    assert result["status"] == "MISMATCH"
+    assert set(result["differences"]) == {
+        "workload.timestamps", "cpu_percent.readings", "cpu_percent.return_window",
+        "cpu_percent.recovery_excursions", "accepted", "report fields"}
+
+
+def test_replay_changed_recording():
+    data = request([10]*3)
+    text = encode(analyze(**data))
+    data["recordings"][2] = window(3, [30]*3)
+    result = replay_request(data, text)
+    assert "recovery.file_sha256" in result["differences"]
+    assert "cpu_percent.status" in result["differences"]
+    data["recordings"][2] += " "
+    with pytest.raises(ValueError):
+        replay_request(data, text)
+
+
+@pytest.mark.parametrize("bad", [None, {}, "{}", pytest.param("x"*65537, id="over-64-kib"), '{"a":1,"a":2}', '[NaN]'])
+def test_replay_invalid(bad):
+    with pytest.raises(ValueError):
+        replay_request(request([10]*3), bad)
+
+
+@pytest.mark.parametrize("edit", [dict(version=True), dict(type="other"), dict(streak=0),
+                                  dict(spike_pp=2), dict(tolerance_pp=False)])
+def test_replay_settings(edit):
+    data = request([10]*3)
+    with pytest.raises(ValueError):
+        replay_request(data, encode({**analyze(**data), **edit}))

@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH HARDWARE RECOVERY REPLAY                              |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/hardware_recovery.py                  |
+| | INTERFACE: holosim/envpath_hardware_ui.py                     |
+| | FOCUSED_TEST: tests/test_hardware_recovery.py                 |
+| | SCOPE: Recompute and compare saved recovery report fields     |
+| | BOUNDARY: Three checked recordings and report settings        |
+| | LIMIT: No origin, original settings or causal proof           |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH HARDWARE PERIOD COMPARISON                            |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_correlation.py               |

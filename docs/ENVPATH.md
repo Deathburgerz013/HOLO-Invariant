@@ -357,3 +357,33 @@ The defaults are illustrative settings. Adjust them to the observation.
 **Download recovery report** saves input hashes, timestamps, percentages,
 thresholds and results. Keep the originals for rechecking. A reported return
 does not prove continuous recovery, workload timing, cause or hardware health.
+
+### Replay a saved recovery report
+
+Open **Compare baseline, workload and recovery** and select the original
+baseline, workload and recovery recordings in that order. Under **Analyze
+return to baseline**, choose the saved recovery report and click **Verify
+replay**. No profile or running monitor is needed. The settings shown with
+the replay come from the report. The editable analysis controls are ignored.
+
+The existing guarded POST /api/hardware-recovery accepts a second JSON shape
+with exactly two fields, recordings (three recording texts) and report
+(version 1 JSON text, at most 64 KiB). The entire encoded request must fit
+256 KiB. The server checks each recording and period order, reruns analyze
+and compares all fields including source hashes, timestamps, gaps, readings,
+excursions, timing and authority flags. Duplicate keys and invalid settings
+are refused. Input SHA-256 hashes identify the supplied UTF-8 bytes.
+
+- MATCH means the current calculator reproduced the report. Formatting,
+  object key order and equivalent numeric spellings such as 10 and 10.0 in
+  measured values do not affect comparison. Version and streak require
+  integers. A reformatted report has a different file hash.
+- MISMATCH lists differing fields or groups. Check that the intended
+  recordings were selected before investigating report edits.
+- A rejected input produces no replay verdict.
+
+Replay uses the same implementation and trusts the supplied settings.
+Coordinated edits or settings changes with unchanged results can match.
+Keep a separately trusted report hash to check the original file identity.
+Replay cannot establish origin, workload execution, cause or continuous
+recovery. It performs no sampling, tuning or retained-chain writes.

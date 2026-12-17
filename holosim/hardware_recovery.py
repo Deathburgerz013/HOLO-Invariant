@@ -1,7 +1,9 @@
 """Offline, descriptive returns to an operator-defined baseline band."""
 
 from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from fractions import Fraction
+from hashlib import sha256
 import json
 
 from holosim.hardware_correlation import PHASES
@@ -120,9 +122,80 @@ def analyze(recordings, tolerance_pp, streak, spike_pp):
                 "machine identity, workload attribution, continuous recovery or hardware fault.")
 
 
+def _same(expected, actual):
+    # Browser exports can render 10.0 as 10. Booleans never count as numbers.
+    if type(expected) in (int, float):
+        return type(actual) in (int, Decimal) and Decimal(str(expected)) == actual
+    if type(expected) is not type(actual):
+        return False
+    if isinstance(expected, dict):
+        return expected.keys() == actual.keys() and all(
+            _same(value, actual[key]) for key, value in expected.items())
+    if isinstance(expected, list):
+        return len(expected) == len(actual) and all(
+            _same(a, b) for a, b in zip(expected, actual))
+    return expected == actual
+
+
+def _reject_constant(value):
+    raise ValueError("non-finite number")
+
+
+def replay(recordings, report):
+    """Repeat the calculation under supplied settings. No origin or execution claim."""
+    _check(type(report) is str and len(report.encode("utf-8")) <= 65536, "report size")
+    try:
+        saved = json.loads(report, object_pairs_hook=_unique, parse_float=Decimal,
+                           parse_constant=_reject_constant)
+    except InvalidOperation as exc:
+        raise ValueError("invalid number") from exc
+    _check(type(saved) is dict and saved.get("type") == "hardware_recovery"
+           and type(saved.get("version")) is int and saved["version"] == 1, "report")
+    settings = {}
+    for key in ("tolerance_pp", "streak", "spike_pp"):
+        value = saved.get(key)
+        if type(value) is Decimal and key != "streak":
+            _check(0 <= value <= 100 and Decimal(str(float(value))) == value, "precision")
+            value = float(value)
+        settings[key] = value
+    fresh = analyze(recordings, **settings)
+    differences = []
+    if saved.keys() != fresh.keys():
+        differences.append("report fields")
+    for key, expected in fresh.items():
+        actual = saved.get(key)
+        if key == "metrics" and type(actual) is dict and expected.keys() == actual.keys():
+            for name, metric in expected.items():
+                other = actual[name]
+                if type(other) is not dict or metric.keys() != other.keys():
+                    differences.append(name + ".fields")
+                else:
+                    differences.extend(name + "." + field for field, value in metric.items()
+                                       if not _same(value, other[field]))
+        elif key == "sources" and type(actual) is list and len(actual) == 3:
+            for source, other in zip(expected, actual):
+                if type(other) is not dict or source.keys() != other.keys():
+                    differences.append(source["phase"] + ".fields")
+                else:
+                    differences.extend(source["phase"] + "." + field
+                                       for field, value in source.items()
+                                       if not _same(value, other[field]))
+        elif key not in saved or not _same(expected, actual):
+            differences.append(key)
+    return dict(type="hardware_recovery_replay", version=1, check="RECALCULATION_ONLY",
+                status="MISMATCH" if differences else "MATCH", differences=differences,
+                report_sha256=sha256(report.encode("utf-8")).hexdigest(),
+                recording_sha256={s["phase"]: s["file_sha256"] for s in fresh["sources"]},
+                settings=settings, **_FLAGS,
+                interpretation_notice="Recomputed with report settings. A match cannot prove "
+                "origin, original settings, workload execution or continuous recovery.")
+
+
 def recovery_request(raw):
     _check(len(raw) <= MAX_BODY, "size")
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+    if type(data) is dict and set(data) == {"recordings", "report"}:
+        return replay(**data)
     _check(type(data) is dict and set(data) == {"recordings", "tolerance_pp", "streak", "spike_pp"},
            "recovery request")
     return analyze(**data)

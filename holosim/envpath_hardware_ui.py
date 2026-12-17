@@ -63,6 +63,8 @@ CSS = r"""
 #hw-phase-output :is(td,th):first-child{text-align:left}
 #hw-phase-output meter{min-width:70px;height:10px}
 #hw-recovery input{width:110px}
+#hw-recovery #hw-replay-file{width:100%;max-width:260px}
+#hw-phase-output details{overflow-wrap:anywhere}
 #hw-phase-output .hw-traces{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}
 #hw .hw-traces section{min-width:0;background:var(--field);border-radius:12px;padding:14px}
 #hw .hw-traces canvas{display:block;width:100%;height:92px;margin-top:8px}
@@ -117,6 +119,11 @@ then use the stopped window or open an exported recording. Use one profile for a
 <button id="hw-analyze">Analyze recovery</button></div>
 <p>pp = percentage points from baseline mean. Unknowns and gaps over 15 seconds break runs.
 Confirmation time starts at the first recovery sample. A return can be temporary.</p>
+<h3>Replay a saved report</h3>
+<p>Select the three original recordings above. Replay uses the settings inside the report.
+The report and recordings go to the local server.</p>
+<div class="hw-bar"><label>Recovery report <input id="hw-replay-file" type="file" accept=".json"></label>
+<button id="hw-replay">Verify replay</button></div>
 </details>
 </fieldset>
 <p role="status" id="hw-phase-msg"></p>
@@ -394,6 +401,35 @@ JS = r"""
      async function selected(item){
        return Array.isArray(item)?(await call({action:'recording_export',rows:item})).text:await read(item);
      }
+     const savedReport=h('replay-file');
+     savedReport.onchange=clear;
+     h('replay').onclick=async()=>{
+       clear();
+       if(!savedReport.files.length||names.some((_,i)=>!selections[i])){
+         msg.textContent='Select a recovery report and all three recordings.';return;
+       }
+       controls.disabled=true;
+       try{
+         const report=await read(savedReport.files[0]), recordings=[];
+         for(const item of selections)recordings.push(await selected(item));
+         const result=await api('hardware-recovery',{recordings,report});
+         const s=result.settings;
+         msg.textContent='Replay · '+result.status;
+         out.append(el('h3',result.status==='MATCH'?'Calculation reproduced':'Differences found'),
+           el('p','Band ±'+s.tolerance_pp+' pp · Run '+s.streak+' · Excursion ≥ '+s.spike_pp+' pp'));
+         if(result.differences.length){
+           const list=el('ul');
+           for(const field of result.differences)list.append(el('li',field));
+           out.append(list);
+         }
+         const hashes=el('details');
+         hashes.append(el('summary','Input SHA-256 hashes'),el('p','Report · '+result.report_sha256));
+         for(const [label,hash] of Object.entries(result.recording_sha256))
+           hashes.append(el('p',label+' · '+hash));
+         out.append(hashes,el('p',result.interpretation_notice));
+       }catch(e){clear();msg.textContent='Replay failed. Check the report and recordings. '+e.message}
+       finally{controls.disabled=false}
+     };
      h('analyze').onclick=async()=>{
        clear();
        if(![band,streak,spike].every(x=>x.reportValidity()))return;
