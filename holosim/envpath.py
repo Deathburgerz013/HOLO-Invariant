@@ -51,6 +51,9 @@ correction and revalidation links visible. Cite records as [#index] and do not
 invent sources. If no evidence matches, say so. You can prepare a note or
 correction proposal, but cannot save it into memory, authorize it, or execute
 anything. Tool errors are failures, not success. Answer plainly and briefly.
+Keep user-supplied observations separate from tool results. If lookups fail
+or return zero matches, do not attribute claims to those lookups. Do not
+repeat tool definitions in your answer.
 """
 
 
@@ -311,7 +314,7 @@ def run_turn(workspace: EnvPathWorkspace, message: str, history: Any,
     snap = workspace.snapshot()
     messages = [{"role": "system", "content": SYSTEM}, *deepcopy(history),
                 {"role": "user", "content": message}]
-    output = ""
+    generated_chars = 0
     call_count = 0
     for _ in range(MAX_TOOL_ROUNDS):
         if cancel.is_set():
@@ -333,8 +336,8 @@ def run_turn(workspace: EnvPathWorkspace, message: str, history: Any,
                 raise EnvPathError("invalid Ollama message")
             delta = part.get("content", "")
             content += delta
-            output += delta
-            if len(output) > MAX_OUTPUT_CHARS:
+            generated_chars += len(delta)
+            if generated_chars > MAX_OUTPUT_CHARS:
                 raise EnvPathError("answer exceeds the workspace output limit")
             if delta:
                 emit({"event": "delta", "text": delta})
@@ -358,13 +361,12 @@ def run_turn(workspace: EnvPathWorkspace, message: str, history: Any,
                 calls = [compatibility_call]
                 if call_count + len(calls) > MAX_TOOL_CALLS:
                     raise EnvPathError("tool call budget exceeded")
-                # Control JSON is not the final answer; diagnostics record execution.
-                output = output[:-len(content)]
         if not calls:
             workspace.require_unchanged(snap)
-            if not output.strip():
+            # Only the terminal round supplies an answer, even after native calls.
+            if not content.strip():
                 raise EnvPathError("model returned no answer")
-            emit({"event": "done", "answer": output,
+            emit({"event": "done", "answer": content,
                   "source_head_hash": snap["head_hash"], **AUTHORITY})
             return
         messages.append({"role": "assistant", "content": content, "tool_calls": calls})

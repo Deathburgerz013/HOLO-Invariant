@@ -129,6 +129,51 @@ clears the browser's bounded conversation and diagnostic view. Nothing is
 automatically saved. Existing tool exchanges are shown in diagnostics; past
 model context is a bounded user/assistant text history, not persistent memory.
 
+### Review a model reply
+
+In **Workspace chat**, send a question to the configured local model.
+Completed replies are numbered and marked **Unverified**. A quoted record
+number in a reply is still model text. **Retained lookups** shows only
+search and read events returned by EnvPath for that turn. Expand a record
+to inspect its hash, preview or exact returned content, and link count.
+Search previews may be truncated. Errors are listed as failed lookups.
+Check the Evidence pane for correction links and Tool activity for the
+full result. A verified historical record cannot validate an answer by itself.
+
+When all retained lookups fail or return zero matches, the completed
+reply shows **No retained records returned this turn**. An empty search
+is distinct from a rejected request. Neither supplies a supporting record.
+A record found in another turn is outside the scope of this indicator.
+
+Streaming text is provisional. When a tool result arrives, the browser
+clears that round's provisional text. Only the final tool-free round can
+complete the reply and enter subsequent chat history. Intermediate text
+still counts toward the output budget and can be part of the model's
+within-turn tool exchange. A blank final round fails. Tool-shaped text in
+a final prose answer can still be generated and remains unverified. Only
+tool events establish which calls returned results or errors.
+
+Open **Review reply**, choose **Uncertainty** or **Proposed correction**,
+write a note and select **Add note**. Up to eight notes per reply, each
+limited to 1,200 browser text units, stay on this page. Original answers
+remain visible. These are user statements and do not change retained records,
+create correction links, or mark claims as true.
+
+**Draft follow-up** puts one selected note and a quote of the reply into
+an empty composer. The quote uses the first 1,100 Unicode code points and
+marks truncation. Edit or remove it before sending. Only **Send** (or the
+existing send shortcut) submits the text as an ordinary user message.
+Unsent notes and lookup details are excluded from automatic chat history.
+Sent text can appear in subsequent history and existing model tool requests.
+
+The history label shows whether the completed pair remains in the browser's
+outgoing context (up to six pairs and 24,000 serialized UTF-8 bytes).
+An older reply can still be reviewed after eviction. This label cannot
+establish what the model processed. Incomplete replies and CSV conversions
+have no review controls. **New chat** clears the composer, reply numbers,
+notes and chat context. Reload also discards page-local reviews. No new
+model tools, automatic verification, training or retained writes are added.
+
 ## Evidence and drafts
 
 Search works with Ollama offline. Results retain the original entry and show

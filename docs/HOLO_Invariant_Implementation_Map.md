@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH CONVERSATIONAL FOUNDATION                             |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_ui.py                         |
+| | DOCUMENTATION: docs/ENVPATH.md                                |
+| | FOCUSED_TEST: tests/test_envpath.py                           |
+| | SCOPE: Turn lookups, uncertainty and correction notes         |
+| | BOUNDARY: Page-local reviews and explicit follow-up sends     |
+| | LIMIT: No answer verification or retained correction          |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH HARDWARE RECOVERY SENSITIVITY                         |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/hardware_recovery.py                  |

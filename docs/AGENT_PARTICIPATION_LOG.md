@@ -991,3 +991,39 @@ MODEL_ID: GPT-6
 ROLE: EnvPath recovery sensitivity implementation assistant.
 ARTIFACT_REF: holosim/hardware_recovery.py; holosim/envpath_hardware_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_hardware_recovery.py; 25-setting single-analysis comparison and Chromium matrix selection and export.
+
+### ENTRY-054
+
+ENTRY_ID: ENTRY-054
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: f640636
+INFORMATION_CLASS: CLAIM
+CONTENT: Extended existing Workspace chat with per-reply retained lookups, history indicators, page-local uncertainty and proposed correction notes, and explicitly drafted follow-ups.
+SOURCE: Reconstructed through f640636 and matched merged sensitivity patch hash. Inspected tracked inventory, AGENTS.md, map, test workflow, pyproject, EnvPath transport, tool dispatch, UI, CSV chat path, docs and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows execution, live Ollama behavior and independent review pending. Unrelated coverage, model comprehension, answer accuracy and source relevance UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath conversation review implementation assistant.
+ARTIFACT_REF: holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath.py::test_chat_review_in_browser with real HTTP, temporary evidence and simulated model output.
+
+### ENTRY-055
+
+ENTRY_ID: ENTRY-055
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: f640636 plus ENTRY-054 review patch B69B7F9195855F8785CF8BEEEDE377063F24ADBBD9876592B2D3D12F196BEA82
+INFORMATION_CLASS: CLAIM
+CONTENT: Isolated final chat answers from intermediate tool text while preserving the cumulative output limit. Added an explicit empty lookup indicator and model guidance on unsupported attribution.
+SOURCE: Operator supplied one empty search and one schema refusal. Local synthetic transport reproduced intermediate text entering a completed answer. Inspected run_turn, dispatcher, browser stream handling and history.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Exact origin of operator-visible text UNKNOWN. No evidence of calculate_metrics execution. Model accuracy, live retest and independent review pending.
+CORRECTS_ENTRY: ENTRY-054
+MODEL_ID: GPT-6
+ROLE: EnvPath conversation correction assistant.
+ARTIFACT_REF: holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath.py with synthetic tool rounds, empty search, refused calls, blank final answer, cumulative budget and browser history checks.
