@@ -20,6 +20,13 @@ input,textarea,select,#message {background:var(--field);color:var(--ink)}
 button:hover:not(:disabled) {background:var(--surface-hover)}
 .source,pre {background:var(--field);color:var(--ink)}
 .message.user {background:var(--message);border-color:var(--line)}
+.answer-review{white-space:normal;border-top:1px solid var(--line);margin-top:12px;padding-top:8px;font-size:13px}
+.lookup-empty{display:block;margin-top:6px;color:var(--ink)}
+.answer-review summary{cursor:pointer;font-weight:600;padding:6px 0}
+.answer-review textarea{display:block;width:100%;margin:8px 0;resize:vertical}
+.answer-review pre,.review-note div{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.lookup-entry,.review-note{padding:10px;margin:8px 0;border-left:3px solid var(--green);background:var(--field)}
+.answer-review button{font-size:12px;padding:6px 10px}
 .primary {background:var(--green);border-color:var(--green);color:var(--button-text)}
 .primary:hover:not(:disabled) {background:var(--green);filter:brightness(.9)}
 :root[data-theme="space"] .brand span,:root[data-theme="space"] .compass {color:var(--green)}
@@ -336,7 +343,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <form class="search" id="search-form"><input id="query" placeholder="Search retained words…" maxlength="200" aria-label="Search retained evidence" required><button type="submit">Find</button></form>
 <div id="results"><p class="small">Search the selected Holo/Sim chain. Original records and correction links stay visible.</p></div><div id="record" hidden></div></section>
 <section class="panel chat" id="workspace-chat"><div class="panel-head chat-head"><div><div class="eyebrow">Local conversation</div><h2>Workspace chat</h2></div><button id="new-chat">New chat</button></div>
-<div id="transcript" role="log" aria-label="Chat transcript"><div id="welcome" class="welcome"><div class="compass" aria-hidden="true">↗</div><h3>Start with a question.</h3><p class="sub">Ask about retained evidence, explore an idea, or prepare a note for review.</p><div class="suggestions"><button data-prompt="Find retained records about continuity and show their correction links.">Find continuity evidence</button><button data-prompt="Help me prepare a short note about an idea I want to explore.">Explore an idea</button></div><p class="small">Chat uses your local Ollama model.<br>Search and draft export work independently.</p></div></div>
+<div id="transcript" role="log" aria-label="Chat transcript"><div id="welcome" class="welcome"><div class="compass" aria-hidden="true">↗</div><h3>Start with a question.</h3><p class="sub">Ask about retained evidence, explore an idea, or prepare a note for review.</p><div class="suggestions"><button data-prompt="Find retained records about continuity and show their correction links.">Find continuity evidence</button><button data-prompt="Help me prepare a short note about an idea I want to explore.">Explore an idea</button></div><p class="small">Review replies to flag uncertainty or propose a correction.<br>Chat uses your local Ollama model.<br>Search and draft export work independently.</p></div></div>
 <form id="chat-form" class="composer"><textarea id="message" maxlength="4000" placeholder="What would you like to work on?" aria-label="Your message" required></textarea><div class="compose-actions"><span id="turn-status" class="small" role="status">Ready</span><div><button id="stop" type="button" disabled>Stop</button> <button id="send" type="submit" class="primary">Send ↗</button></div></div></form></section>
 <section class="panel draft-panel" id="workspace-draft"><div class="panel-head"><div><div class="eyebrow">Before persistence</div><h2>Draft for review</h2></div></div><div class="draft-body">
 <label>Draft type<select id="draft-kind"><option value="note">New note</option><option value="correction">Correction proposal</option></select></label>
@@ -373,19 +380,105 @@ function syncTarget(){$('draft-target').hidden=$('draft-kind').value!=='correcti
 function invalidateDraft(){draft=null;$('download').disabled=true;$('draft-preview').hidden=true;$('draft-status').textContent=''}
 function showDraft(value){draft=value;$('draft-preview').hidden=false;$('draft-preview').textContent=JSON.stringify(value,null,2);$('download').disabled=false;$('draft-status').textContent='Proposal ready for review · not persisted';$('draft-content').value=value.content;$('draft-kind').value=value.kind;target=value.target;syncTarget()}
 function message(role,text){$('welcome')?.remove();const box=el('div',undefined,'message '+role);box.append(el('div',role==='user'?'You':role==='error'?'Turn incomplete':'EnvPath','who'));const body=el('div',text);box.append(body);$('transcript').append(box);$('transcript').scrollTop=$('transcript').scrollHeight;return body}
+// Keep operator reviews and retained tool results outside model history.
+let answerNumber=0;
+const contextLabels=new Map();
+function retainedLookup(event,lookups){
+  if(!['search_retained','read_retained'].includes(event.name))return;
+  const r=event.result, search=event.name==='search_retained';
+  const entry=el('div',undefined,'lookup-entry');
+  if(r.error){
+    entry.append(el('strong',search?'Search failed':'Read failed'),el('p',r.error));
+  }else{
+    const records=search?r.matches:[r.record];
+    entry.append(el('strong',search?'Search previews · '+records.length+' of '+r.total_matches:'Exact record read'),
+      el('div','Source SHA-256 · '+r.source_sha256,'small'));
+    for(const record of records){
+      const item=el('details');
+      item.append(el('summary','#'+record.idx+' · '+record.kind),
+        el('div','Record hash · '+record.hash,'small'),
+        el('pre',search?record.preview+(record.preview_truncated?' … [truncated]':''):
+          JSON.stringify(record.content,null,2)),
+        el('div','Correction / revalidation links · '+(search?record.links:r.links).length,'small'));
+      entry.append(item);
+    }
+  }
+  lookups.push({entry,found:!r.error&&(!search||r.matches.length>0)});
+}
+function finishAnswer(output,prompt,lookups){
+  const number=++answerNumber, answer=output.textContent, box=output.parentElement;
+  box.querySelector('.who').textContent='Model reply '+number+' · Unverified';
+  const label=el('div','Included in chat history','small context-label');
+  const reply={role:'assistant',content:answer};
+  history.push({role:'user',content:prompt},reply);
+  contextLabels.set(reply,label);
+  while(history.length>12||new TextEncoder().encode(JSON.stringify(history)).length>24000){
+    const removed=history.splice(0,2)[1];
+    contextLabels.get(removed).textContent='Outside chat history · visible on this page';
+    contextLabels.delete(removed);
+  }
+  const bar=el('div',undefined,'answer-review');
+  bar.append(label);
+  if(lookups.length){
+    if(!lookups.some(item=>item.found)){
+      bar.append(el('strong','No retained records returned this turn.','lookup-empty'));
+    }
+    const sources=el('details',undefined,'turn-sources');
+    sources.append(el('summary','Retained lookups · '+lookups.length),
+      el('p','Historical results from this turn. A lookup does not verify the reply.'),...lookups.map(item=>item.entry));
+    bar.append(sources);
+  }else bar.append(el('div','No retained lookup this turn','small'));
+  const review=el('details'), heading=el('summary','Review reply'), notes=el('div');
+  const kind=el('select'), input=el('textarea'), add=el('button','Add note');
+  kind.setAttribute('aria-label','Review type');
+  for(const name of ['Uncertainty','Proposed correction'])kind.append(el('option',name));
+  input.setAttribute('aria-label','Review note');
+  input.rows=2;input.maxLength=1200;input.placeholder='What is missing or needs correcting?';
+  const feedback=el('div',undefined,'small');
+  feedback.setAttribute('role','status');
+  review.append(heading,el('p','Your notes stay on this page until New chat or reload. Only Send shares a follow-up with the model.'),
+    notes,kind,input,add,feedback);
+  add.onclick=()=>{
+    const note=input.value.trim(), type=kind.value;
+    if(!note){feedback.textContent='Enter a note first.';return}
+    const card=el('div',undefined,'review-note'), use=el('button','Draft follow-up');
+    card.append(el('strong','You · '+type),el('div',note),use);
+    use.onclick=()=>{
+      const composer=$('message');
+      if(turn||csvChatPending){feedback.textContent='Wait for the current turn.';return}
+      if(composer.value){feedback.textContent='Send or clear your current message first.';return}
+      const chars=Array.from(answer);
+      const quote=chars.slice(0,1100).join('')+(chars.length>1100?' … [truncated]':'');
+      composer.value='Please reconsider model reply '+number+'.\nQuoted model text:\n'+quote+
+        '\n\nMy '+type.toLowerCase()+':\n'+note+'\nExplain what can be checked and what remains uncertain.';
+      feedback.textContent='Draft ready. Review it before sending.';
+      composer.focus();
+    };
+    notes.append(card);input.value='';feedback.textContent='Note added to this page.';
+    heading.textContent='Review reply · '+notes.childElementCount;
+    if(notes.childElementCount>=8){
+      input.disabled=kind.disabled=add.disabled=true;
+      feedback.textContent='Eight notes added. Review limit reached for this reply.';
+    }
+  };
+  bar.append(review);box.append(bar);
+  $('transcript').scrollTop=$('transcript').scrollHeight;
+}
 function toolEvent(event){const d=el('details');d.open=appearance.expandToolErrors&&Boolean(event.result.error);d.append(el('summary',event.name+(event.result.error?' · failed':' · returned')),el('pre',JSON.stringify(event.result,null,2)));$('chat-tool-activity').append(d);if(event.name==='prepare_draft'&&!event.result.error)showDraft(event.result)}
 $('search-form').onsubmit=async e=>{e.preventDefault();try{notice();await search($('query').value)}catch(err){notice(err.message)}};
 $('refresh').onclick=status;$('draft-kind').onchange=()=>{syncTarget();invalidateDraft()};$('draft-content').oninput=invalidateDraft;
 $('prepare').onclick=async()=>{try{notice();const data={kind:$('draft-kind').value,content:$('draft-content').value};if(data.kind==='correction'){if(!target)throw Error('Open an original record and choose a correction target first.');data.target_idx=target.idx;data.target_hash=target.hash}showDraft(await api('draft',data))}catch(e){invalidateDraft();notice(e.message)}};
 $('download').onclick=()=>{if(!draft)return;const blob=new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='envpath-'+draft.kind+'-proposal.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('stop').onclick=async()=>{if(!turn)return;stopped=true;$('turn-status').textContent='Stopping…';try{await api('cancel',{turn_id:turn})}catch(e){notice(e.message)}};
-$('new-chat').onclick=()=>{history=[];$('transcript').replaceChildren();$('chat-tool-activity').replaceChildren(el('p','Chat tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
+$('new-chat').onclick=()=>{history=[];contextLabels.clear();answerNumber=0;$('message').value='';$('transcript').replaceChildren();$('chat-tool-activity').replaceChildren(el('p','Chat tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
 document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('message').value=b.dataset.prompt;$('message').focus()});
 $('message').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(!turn)$('chat-form').requestSubmit()}};
 $('chat-form').onsubmit=async e=>{e.preventDefault();if(turn||csvChatPending)return;const prompt=$('message').value.trim();if(!prompt)return;notice();message('user',prompt);
 if(prompt===csvChatCommand){$('message').value='';await convertCsvInChat();return}
-const output=message('assistant','');turn=crypto.randomUUID();stopped=false;busy(true);let completed=false,cancelled=false;
-try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:JSON.stringify({message:prompt,history,turn_id:turn})});if(!response.ok){const failure=await response.json();throw Error(failure.error||'Chat unavailable')}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let at;while((at=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,at);buffer=buffer.slice(at+1);if(!line)continue;const event=JSON.parse(line);if(event.event==='delta'){output.textContent+=event.text;$('transcript').scrollTop=$('transcript').scrollHeight}if(event.event==='tool')toolEvent(event);if(event.event==='error')throw Error(event.message);if(event.event==='cancelled'){cancelled=true;$('turn-status').textContent='Stopped · partial answer excluded from history'}if(event.event==='done'){completed=true;output.textContent=event.answer}}if(chunk.done)break}if(completed&&!stopped){history.push({role:'user',content:prompt},{role:'assistant',content:output.textContent});while(history.length>12||new TextEncoder().encode(JSON.stringify(history)).length>24000)history.splice(0,2);$('message').value=''}else if(cancelled||stopped){message('error','Stopped. Any partial text above is incomplete and was not added to chat history.')}else throw Error('Stream ended without a completed answer');
+const output=message('assistant',''), lookups=[];
+output.parentElement.querySelector('.who').textContent='Model reply · Incomplete';
+turn=crypto.randomUUID();stopped=false;busy(true);let completed=false,cancelled=false;
+try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:JSON.stringify({message:prompt,history,turn_id:turn})});if(!response.ok){const failure=await response.json();throw Error(failure.error||'Chat unavailable')}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let at;while((at=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,at);buffer=buffer.slice(at+1);if(!line)continue;const event=JSON.parse(line);if(event.event==='delta'){output.textContent+=event.text;$('transcript').scrollTop=$('transcript').scrollHeight}if(event.event==='tool'){output.textContent='';toolEvent(event);retainedLookup(event,lookups)}if(event.event==='error')throw Error(event.message);if(event.event==='cancelled'){cancelled=true;$('turn-status').textContent='Stopped · partial answer excluded from history'}if(event.event==='done'){completed=true;output.textContent=event.answer}}if(chunk.done)break}if(completed&&!stopped&&!cancelled){finishAnswer(output,prompt,lookups);if($('message').value.trim()===prompt)$('message').value=''}else if(cancelled||stopped){message('error','Stopped. Any partial text above is incomplete and was not added to chat history.')}else throw Error('Stream ended without a completed answer');
 }catch(err){invalidateDraft();message('error',err.message);notice(err.message)}finally{turn=null;busy(false);if(!completed||stopped)$('turn-status').textContent=stopped?'Stopped':'Turn incomplete'}};
 
 // Appearance preferences are local UI state, not HOLO evidence or authority.

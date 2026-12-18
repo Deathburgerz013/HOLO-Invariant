@@ -548,3 +548,176 @@ def test_project_attachment_reopens_after_source_removal_and_restart(tmp_path):
     with pytest.raises(ProjectError):
         reopened.attach(project["id"], "large.txt", "é" * (24 * 1024))
     assert reopened.save(project["id"], 1, fields)["files"] == [attachment]
+
+
+def test_chat_review_in_browser(evidence, tmp_path):
+    """Real chat route and verified source reads, with deterministic model output."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    work, _, first = evidence
+    before = work.chain_path.read_bytes()
+    seen = []
+    answer = "Two springs. <img src=x> [#999]"
+
+    def model(endpoint, name, messages, cancel):
+        seen.append(list(messages))
+        if len(seen) == 1:
+            yield _chunk(calls=[
+                {"function": {"name": "search_retained", "arguments": {"query": "freshwater"}}},
+                {"function": {"name": "read_retained",
+                              "arguments": {"idx": 1, "record_hash": first["hash"]}}},
+            ])
+        elif messages[-1]["role"] == "user" and messages[-1]["content"] == "empty":
+            yield _chunk("intermediate schema", calls=[
+                {"function": {"name": "search_retained", "arguments": {"query": "unmatched"}}},
+                {"function": {"name": "search_retained", "arguments": {}}},
+            ])
+        elif messages[-1]["content"] == "long":
+            yield _chunk("🌐"*7000)
+        elif messages[-1]["content"] == "fail":
+            yield {"message": {"content": "unfinished"}}
+        elif messages[-1]["content"] == "cancel":
+            cancel.set()
+            yield _chunk("stopped")
+        else:
+            yield _chunk(answer)
+
+    server = make_server(work, port=0, transport=model, projects_file=tmp_path/"projects.sqlite3")
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        with playwright.sync_playwright() as runtime:
+            browser = runtime.chromium.launch(channel="chrome")
+            page = browser.new_page()
+            page.set_default_timeout(10000)
+            errors = []
+            page.on("pageerror", lambda exc: errors.append(str(exc)))
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
+
+            def send(prompt):
+                page.fill("#message", prompt)
+                page.click("#send")
+                page.wait_for_selector("#send:enabled")
+
+            send("How many?")
+            review = page.locator(".answer-review").first
+            review.wait_for()
+            assert "Model reply 1 · Unverified" in page.text_content("#transcript")
+            lookups = review.locator(".turn-sources")
+            assert "Search previews · 2 of 2" in lookups.text_content()
+            assert "Exact record read" in lookups.text_content()
+            assert first["hash"] in lookups.text_content()
+            assert hashlib.sha256(before).hexdigest() in lookups.text_content()
+            assert "#999" not in lookups.text_content()
+            assert "revalidation links · 1" in lookups.text_content()
+            review.get_by_text("Review reply", exact=True).click()
+            review.locator("textarea").fill("Check the date <script>bad()</script>")
+            review.get_by_text("Add note").click()
+            review.locator("select").select_option(label="Proposed correction")
+            review.locator("textarea").fill("One spring per the correction.")
+            review.get_by_text("Add note").click()
+            assert review.locator(".review-note").count() == 2
+            assert page.locator("#transcript img, #transcript script").count() == 0
+            page.fill("#message", "keep me")
+            draft = review.get_by_text("Draft follow-up").last
+            draft.click()
+            assert page.input_value("#message") == "keep me"
+            page.fill("#message", "")
+            draft.click()
+            prompt = page.input_value("#message")
+            assert answer in prompt and "One spring per the correction." in prompt
+            assert "Check the date" not in prompt
+            assert len(seen) == 2
+            send(prompt)
+            assert seen[-1][1:] == [{"role": "user", "content": "How many?"},
+                                    {"role": "assistant", "content": answer},
+                                    {"role": "user", "content": prompt}]
+            assert "No retained lookup" in page.locator(".answer-review").last.inner_text()
+            send("fail")
+            send("cancel")
+            assert page.locator(".answer-review").count() == 2
+            for i in range(5):
+                send(str(i))
+            assert "Outside chat history" in review.inner_text()
+            assert len(seen[-1]) == 14
+            assert all(m["content"] not in ("fail", "cancel", "unfinished") for m in seen[-1])
+            page.click("#new-chat")
+            assert not page.inner_text("#transcript")
+            send("again")
+            assert len(seen[-1]) == 2
+            assert "Model reply 1 · Unverified" in page.text_content("#transcript")
+            assert "No retained records returned" not in page.inner_text("#transcript")
+            send("empty")
+            assert "intermediate schema" not in page.text_content("#transcript")
+            empty = page.locator(".answer-review").last
+            assert "No retained records returned this turn" in empty.inner_text()
+            assert "Search previews · 0 of 0" in empty.text_content()
+            assert "Search failed" in empty.text_content()
+            send("long")
+            assert seen[-1][-2] == {"role": "assistant", "content": answer}
+            last = page.locator(".answer-review").last
+            assert "Outside chat history" in last.inner_text()
+            last.get_by_text("Review reply", exact=True).click()
+            for i in range(8):
+                last.locator("textarea").fill("x"*1200)
+                last.get_by_text("Add note").click()
+            assert last.locator("textarea").is_disabled()
+            last.get_by_text("Draft follow-up").first.click()
+            followup = page.input_value("#message")
+            assert "[truncated]" in followup and "x"*1200 in followup
+            assert len(followup.encode("utf-16-le")) <= 8000
+            page.click("#new-chat")
+            assert not page.input_value("#message")
+            assert not errors
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+    assert work.chain_path.read_bytes() == before
+
+
+def test_chat_only_final_round_becomes_answer(tmp_path):
+    work = EnvPathWorkspace(tmp_path/"absent.jsonl")
+
+    def model(endpoint, name, messages, cancel):
+        count = sum(m["role"] == "tool" for m in messages)
+        if count == 0:
+            yield {"message": {"content": "partial "}, "done": False}
+            yield _chunk("schema", calls=[{"function": {
+                "name": "search_retained", "arguments": {"query": "anything"}}}])
+        elif count == 1:
+            yield _chunk('{"name":"search_retained","arguments":{}}')
+        elif count == 2:
+            yield _chunk("invented", calls=[{"function": {
+                "name": "calculate_metrics", "arguments": {}}}])
+        else:
+            yield {"message": {"content": "Final "}, "done": False}
+            yield _chunk("answer.")
+
+    events = []
+    run_turn(work, "Check", [], "test", "http://localhost:11434/api/chat",
+             threading.Event(), events.append, model)
+    results = [e["result"] for e in events if e["event"] == "tool"]
+    assert results[0]["matches"] == [] and results[0]["total_matches"] == 0
+    assert "closed schema" in results[1]["error"]
+    assert "not available" in results[2]["error"]
+    assert events[-1]["answer"] == "Final answer."
+    assert not work.chain_path.exists()
+
+
+@pytest.mark.parametrize("final,error", [(" ", "no answer"), ("xx", "output limit")])
+def test_chat_tool_text_cannot_supply_answer_or_reset_limit(evidence, final, error):
+    work, _, _ = evidence
+
+    def model(endpoint, name, messages, cancel):
+        if messages[-1]["role"] == "tool":
+            yield _chunk(final)
+        else:
+            yield _chunk("x"*15999, calls=[{"function": {
+                "name": "search_retained", "arguments": {"query": "anything"}}}])
+
+    events = []
+    with pytest.raises(EnvPathError, match=error):
+        run_turn(work, "Check", [], "test", "http://localhost:11434/api/chat",
+                 threading.Event(), events.append, model)
+    assert not any(e["event"] == "done" for e in events)
