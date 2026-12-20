@@ -556,6 +556,7 @@ def test_chat_review_in_browser(evidence, tmp_path):
     work, _, first = evidence
     before = work.chain_path.read_bytes()
     seen = []
+    incident = "The tool response indicates that the system reproduced the same calculation."
     answer = "Two springs. <img src=x> [#999]"
 
     def model(endpoint, name, messages, cancel):
@@ -571,6 +572,11 @@ def test_chat_review_in_browser(evidence, tmp_path):
                 {"function": {"name": "search_retained", "arguments": {"query": "unmatched"}}},
                 {"function": {"name": "search_retained", "arguments": {}}},
             ])
+        elif messages[-1]["role"] == "tool" and messages[-1]["tool_name"] == "search_retained":
+            yield _chunk(incident)
+        elif (messages[-1]["role"] == "user" and
+              (messages[-1]["content"] == "bad lookup" or "Retry lookup" in messages[-1]["content"])):
+            yield _chunk(calls=[{"function": {"name": "search_retained", "arguments": {}}}])
         elif messages[-1]["content"] == "long":
             yield _chunk("🌐"*7000)
         elif messages[-1]["content"] == "fail":
@@ -608,6 +614,10 @@ def test_chat_review_in_browser(evidence, tmp_path):
             assert first["hash"] in lookups.text_content()
             assert hashlib.sha256(before).hexdigest() in lookups.text_content()
             assert "#999" not in lookups.text_content()
+            panel = review.locator(".turn-attribution")
+            assert "Check attribution" in panel.inner_text()
+            assert "[#999] · not returned this turn" in panel.text_content()
+            assert "2 distinct records" in panel.text_content()
             assert "revalidation links · 1" in lookups.text_content()
             review.get_by_text("Review reply", exact=True).click()
             review.locator("textarea").fill("Check the date <script>bad()</script>")
@@ -627,11 +637,13 @@ def test_chat_review_in_browser(evidence, tmp_path):
             assert answer in prompt and "One spring per the correction." in prompt
             assert "Check the date" not in prompt
             assert len(seen) == 2
-            send(prompt)
+            page.click("#send")
+            page.wait_for_selector("#send:enabled")
             assert seen[-1][1:] == [{"role": "user", "content": "How many?"},
                                     {"role": "assistant", "content": answer},
                                     {"role": "user", "content": prompt}]
             assert "No retained lookup" in page.locator(".answer-review").last.inner_text()
+            assert "No original lookup failure" in page.locator(".correction-followup").inner_text()
             send("fail")
             send("cancel")
             assert page.locator(".answer-review").count() == 2
@@ -652,8 +664,12 @@ def test_chat_review_in_browser(evidence, tmp_path):
             assert "No retained records returned this turn" in empty.inner_text()
             assert "Search previews · 0 of 0" in empty.text_content()
             assert "Search failed" in empty.text_content()
+            panel = empty.locator(".turn-attribution")
+            assert "source wording with no retained records" in panel.inner_text()
+            assert "1 empty searches · 1 failed lookups" in panel.text_content()
+            assert "tool response" in panel.text_content()
             send("long")
-            assert seen[-1][-2] == {"role": "assistant", "content": answer}
+            assert seen[-1][-2] == {"role": "assistant", "content": incident}
             last = page.locator(".answer-review").last
             assert "Outside chat history" in last.inner_text()
             last.get_by_text("Review reply", exact=True).click()
@@ -667,6 +683,33 @@ def test_chat_review_in_browser(evidence, tmp_path):
             assert len(followup.encode("utf-16-le")) <= 8000
             page.click("#new-chat")
             assert not page.input_value("#message")
+            send("bad lookup")
+            source = page.locator(".answer-review").first
+            source.get_by_text("Review reply", exact=True).click()
+            source.locator("select").select_option(label="Proposed correction")
+            source.locator("textarea").fill("Retry lookup")
+            source.get_by_text("Add note").click()
+            retry = source.get_by_text("Draft follow-up")
+            retry.click()
+            page.click("#send")
+            page.wait_for_selector("#send:enabled")
+            follow = page.locator(".correction-followup")
+            assert "Correction follow-up to reply 1" in follow.inner_text()
+            assert "Failure repeated · search_retained" in follow.inner_text()
+            assert "closed schema" in page.locator(".repeat-failure").inner_text()
+            send("break")
+            retry.click()
+            page.click("#send")
+            page.wait_for_selector("#send:enabled")
+            assert follow.count() == 2 and page.locator(".repeat-failure").count() == 1
+            retry.click()
+            page.fill("#message", page.input_value("#message") + " edited")
+            page.click("#send")
+            page.wait_for_selector("#send:enabled")
+            assert follow.count() == 2 and page.locator(".repeat-failure").count() == 2
+            page.click("#new-chat")
+            send("bad lookup")
+            assert not page.locator(".repeat-failure,.correction-followup").count()
             assert not errors
             browser.close()
     finally:
@@ -721,3 +764,49 @@ def test_chat_tool_text_cannot_supply_answer_or_reset_limit(evidence, final, err
         run_turn(work, "Check", [], "test", "http://localhost:11434/api/chat",
                  threading.Event(), events.append, model)
     assert not any(e["event"] == "done" for e in events)
+
+
+def test_attribution_returned_scope():
+    from holosim.envpath import _attribution
+
+    first = {"idx": 1, "hash": "a"*64}
+    second = {"idx": 2, "hash": "b"*64}
+    events = [
+        ("read_retained", {"record": first, "related": [{"idx": 3}]}),
+        ("search_retained", {"matches": [first, second], "total_matches": 99}),
+        ("prepare_draft", {"target": {"idx": 4}}),
+    ]
+    check = _attribution("See [#3]", "[#1] [#2] [#3] [#3] [#4]", events)
+    assert check["missing"] == 2 and check["review_suggested"]
+    refs = {r["index"]: r for r in check["references"]}
+    assert refs["1"]["status"] == "READ" and refs["1"]["record_hash"] == first["hash"]
+    assert refs["2"]["status"] == "PREVIEW_ONLY"
+    assert refs["3"]["also_in_user_message"] and refs["3"]["record_hash"] is None
+    assert refs["4"]["status"] == "NOT_RETURNED"
+    assert check["accepted"] is check["truth_claimed"] is False
+    assert not _attribution("", "[#1]", events[::-1])["review_suggested"]
+    assert _attribution("", "[#1]", [])["missing"] == 1
+
+
+@pytest.mark.parametrize("answer", [
+    "The tool response indicates that the system reproduced the same calculation.",
+    "What the tool returned:\n+ Zero records\n+ The statement about reproducibility",
+    "The retained evidence shows a change.",
+])
+def test_attribution_empty_result(answer):
+    from holosim.envpath import _attribution
+
+    check = _attribution("Reproducibility", answer, [
+        ("search_retained", {"matches": []}), ("read_retained", {"error": "failed"})])
+    assert check["wording_without_records"] and check["review_suggested"]
+    assert check["returned"] == 0 and check["failed"] == check["empty"] == 1
+    assert not _attribution(answer, "Unknown.", [])["review_suggested"]
+
+
+def test_attribution_detail_limit():
+    from holosim.envpath import _attribution
+
+    answer = " ".join(f"[#{i}]" for i in range(40)) + "[#" + "9"*5000 + "]"
+    check = _attribution("", answer, [])
+    assert check["missing"] == 41 and check["omitted"] == 9
+    assert len(check["references"]) == 32

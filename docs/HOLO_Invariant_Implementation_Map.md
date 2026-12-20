@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH EVIDENCE ATTRIBUTION                                  |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath.py                            |
+| | INTERFACE: holosim/envpath_ui.py                              |
+| | FOCUSED_TEST: tests/test_envpath.py                           |
+| | SCOPE: Literal citations and empty-source wording cues        |
+| | BOUNDARY: Current turn, search previews and exact reads       |
+| | LIMIT: Semantic support and truth remain unknown              |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH CONVERSATIONAL FOUNDATION                             |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_ui.py                         |

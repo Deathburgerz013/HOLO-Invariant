@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import sqlite3
 import threading
@@ -294,6 +295,50 @@ def _content_tool_call(content: str) -> dict[str, Any] | None:
     return {"function": value}
 
 
+_CITATION = re.compile(r"\[#([0-9]+)\]")
+_SOURCE_WORDING = re.compile(
+    r"\b(?:tool\s+(?:response|output|results?|returned|found|indicates?|shows?|confirmed)"
+    r"|(?:retained|retrieved)\s+(?:records?|evidence|data)"
+    r"|(?:search|lookup)\s+(?:returned|found|results?))\b", re.I)
+
+
+def _attribution(message: str, answer: str,
+                 events: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
+    """Compare literal references with this turn's delivered records only."""
+    returned = {}
+    failed = empty = 0
+    for name, result in events:
+        if name not in ("search_retained", "read_retained"):
+            continue
+        if "error" in result:
+            failed += 1
+        elif name == "read_retained":
+            record = result["record"]
+            returned[str(record["idx"])] = ("READ", record["hash"])
+        else:
+            if not result["matches"]:
+                empty += 1
+            for record in result["matches"]:
+                returned.setdefault(str(record["idx"]), ("PREVIEW_ONLY", record["hash"]))
+
+    user_refs = set(_CITATION.findall(message))
+    refs = dict.fromkeys(_CITATION.findall(answer))
+    missing = [idx for idx in refs if idx not in returned]
+    # Show missing references first even if a long reply exceeds the detail cap.
+    ordered = missing + [idx for idx in refs if idx in returned]
+    details = []
+    for idx in ordered[:32]:
+        status, digest = returned.get(idx, ("NOT_RETURNED", None))
+        details.append({"index": idx, "status": status, "record_hash": digest,
+                        "also_in_user_message": idx in user_refs})
+    cue = None if returned else _SOURCE_WORDING.search(answer)
+    return {"references": details, "omitted": len(refs) - len(details),
+            "missing": len(missing), "returned": len(returned),
+            "failed": failed, "empty": empty,
+            "wording_without_records": cue.group() if cue else None,
+            "review_suggested": bool(missing or cue), **AUTHORITY}
+
+
 def run_turn(workspace: EnvPathWorkspace, message: str, history: Any,
              model: str, endpoint: str, cancel: threading.Event,
              emit: Callable[[dict[str, Any]], None],
@@ -314,6 +359,7 @@ def run_turn(workspace: EnvPathWorkspace, message: str, history: Any,
     snap = workspace.snapshot()
     messages = [{"role": "system", "content": SYSTEM}, *deepcopy(history),
                 {"role": "user", "content": message}]
+    tool_results = []
     generated_chars = 0
     call_count = 0
     for _ in range(MAX_TOOL_ROUNDS):
@@ -367,6 +413,7 @@ def run_turn(workspace: EnvPathWorkspace, message: str, history: Any,
             if not content.strip():
                 raise EnvPathError("model returned no answer")
             emit({"event": "done", "answer": content,
+                  "attribution": _attribution(message, content, tool_results),
                   "source_head_hash": snap["head_hash"], **AUTHORITY})
             return
         messages.append({"role": "assistant", "content": content, "tool_calls": calls})
@@ -383,6 +430,7 @@ def run_turn(workspace: EnvPathWorkspace, message: str, history: Any,
                 result = dispatch(workspace, snap, name, function.get("arguments"))
             except EnvPathError as exc:
                 result = {"error": str(exc), **AUTHORITY}
+            tool_results.append((name, result))
             emit({"event": "tool", "name": name, "result": result})
             messages.append({"role": "tool", "tool_name": name, "content": _json(result)})
     raise EnvPathError("tool round budget exhausted; no completed answer")
