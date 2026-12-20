@@ -174,6 +174,52 @@ have no review controls. **New chat** clears the composer, reply numbers,
 notes and chat context. Reload also discards page-local reviews. No new
 model tools, automatic verification, training or retained writes are added.
 
+## Checking attribution in a completed reply
+
+Expand the attribution summary to compare the model reply, your message and
+the retained results from that turn. The server checks the final answer
+independently of what the model says it checked. Only the original message
+and answer enter ordinary chat history. No extra tool calls, public searches,
+automatic corrections or retained writes occur.
+
+Each distinct literal `[#index]` with ASCII digits is compared by its exact
+digit spelling. The panel shows the returned record hash for a preview or
+full read. A full read takes precedence. The same citation in your message
+is marked separately. Earlier turns, related link metadata, drafts and
+matches outside the delivered previews cannot supply a record. The first
+32 distinct references are shown with missing ones first. Counts cover all
+references, including those omitted from the display.
+
+**Check attribution** appears for absent references or, when no records
+were returned, selected English phrases such as “tool response”, “the tool
+returned” and “retained evidence”. Compare the highlighted wording with
+your original question. For example, a search reporting zero matches says
+nothing about whether a calculation in the question was reproducible.
+Failed lookups and empty searches have separate counts. Both are zero
+when no retained lookup occurred.
+
+Quotes, denials and accurate statements about empty searches can trigger a
+cue. Other phrasing and citation formats can escape detection. Even a full
+read establishes only that the record was returned. Whether it supports
+the answer, whether a claim came from the user, and whether it is true
+remain open for review.
+
+### Repeated failures and proposed corrections
+
+The page compares each completed reply with the previous completed reply.
+A repeated failure requires the same retained tool name and exact error
+text in both turns. A turn can contain other results too. Empty searches
+are successful lookups. Incomplete turns and CSV conversions are skipped.
+
+Use **Draft follow-up** on a proposed correction and send the draft unchanged
+to compare the new reply with the original reply, even after intervening
+turns. Editing, replacing or submitting the draft clears the pending link.
+A typed reply number cannot create a link. New chat and reload clear this
+page-local comparison state. The model receives only ordinary chat text.
+
+Identical errors can have different causes. Absence of a repeat, including
+when no lookup occurred, cannot confirm a correction was understood or applied.
+
 ## Evidence and drafts
 
 Search works with Ollama offline. Results retain the original entry and show

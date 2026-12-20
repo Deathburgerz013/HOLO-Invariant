@@ -1027,3 +1027,39 @@ MODEL_ID: GPT-6
 ROLE: EnvPath conversation correction assistant.
 ARTIFACT_REF: holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_envpath.py with synthetic tool rounds, empty search, refused calls, blank final answer, cumulative budget and browser history checks.
+
+### ENTRY-056
+
+ENTRY_ID: ENTRY-056
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: d086245
+INFORMATION_CLASS: CLAIM
+CONTENT: Compared completed answer citations with same-turn retained lookup results and added a review cue for source wording when no records were returned.
+SOURCE: Operator supplied empty-search attribution incident. Reconstructed merged conversational changes and compared with prior working tree. Inspected tracked inventory, AGENTS.md, workflow, project metadata, map, lookup results, chat completion, browser history and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows retest, live Ollama and independent review pending. Semantic support, source relevance, paraphrase coverage and unrelated repository behavior UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath evidence attribution implementation assistant.
+ARTIFACT_REF: holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath.py with citation scope, empty results, simulated model output and browser history checks.
+
+### ENTRY-057
+
+ENTRY_ID: ENTRY-057
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: d086245 plus ENTRY-056 patch 883753D28CC731E3B5B44A71C659DE4885021C860BBB988B1D0C26DAD6ED4D4B
+INFORMATION_CLASS: CLAIM
+CONTENT: Added page-local comparison of repeated retained lookup failures across adjacent completed replies and unchanged proposed correction follow-ups.
+SOURCE: Operator showed two closed-schema search failures across an explicit correction. Inspected lookup events, review controls, composer, history, reset and browser fixture.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows execution, independent inspection and live retest pending. Identical error messages cannot establish identical arguments or understanding.
+CORRECTS_ENTRY: ENTRY-056
+MODEL_ID: GPT-6
+ROLE: EnvPath attribution follow-up implementation assistant.
+ARTIFACT_REF: holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath.py::test_chat_review_in_browser covers recurrence, intervening turn, edited draft and New chat.

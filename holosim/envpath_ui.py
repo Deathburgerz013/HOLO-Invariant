@@ -381,7 +381,22 @@ function invalidateDraft(){draft=null;$('download').disabled=true;$('draft-previ
 function showDraft(value){draft=value;$('draft-preview').hidden=false;$('draft-preview').textContent=JSON.stringify(value,null,2);$('download').disabled=false;$('draft-status').textContent='Proposal ready for review · not persisted';$('draft-content').value=value.content;$('draft-kind').value=value.kind;target=value.target;syncTarget()}
 function message(role,text){$('welcome')?.remove();const box=el('div',undefined,'message '+role);box.append(el('div',role==='user'?'You':role==='error'?'Turn incomplete':'EnvPath','who'));const body=el('div',text);box.append(body);$('transcript').append(box);$('transcript').scrollTop=$('transcript').scrollHeight;return body}
 // Keep operator reviews and retained tool results outside model history.
-let answerNumber=0;
+let answerNumber=0, previousFailures=[], correctionDraft=null;
+function compareFailures(bar,lookups,origin){
+  const failures=[...new Set(lookups.map(item=>item.failure).filter(Boolean))];
+  const repeated=failures.filter(key=>previousFailures.includes(key));
+  if(repeated.length){
+    bar.append(el('strong','Repeated lookup failure since reply '+(answerNumber-1)+' · '+repeated.join(' / '),'repeat-failure'));
+  }
+  previousFailures=failures;
+  if(!origin)return;
+  const matches=origin.failures.filter(key=>failures.includes(key));
+  const outcome=!origin.failures.length?'No original lookup failure to compare.':
+    matches.length?'Failure repeated · '+matches.join(' / '):
+    !lookups.length?'No retained lookup attempted.':'No identical failure observed.';
+  bar.append(el('div','Correction follow-up to reply '+origin.number+' · '+outcome+
+    ' Correction remains unverified.','correction-followup'));
+}
 const contextLabels=new Map();
 function retainedLookup(event,lookups){
   if(!['search_retained','read_retained'].includes(event.name))return;
@@ -403,9 +418,32 @@ function retainedLookup(event,lookups){
       entry.append(item);
     }
   }
-  lookups.push({entry,found:!r.error&&(!search||r.matches.length>0)});
+  lookups.push({entry,failure:r.error?event.name+' · '+r.error:null,found:!r.error&&(!search||r.matches.length>0)});
 }
-function finishAnswer(output,prompt,lookups){
+function attributionPanel(check,prompt){
+  if(!check)return el('div','Attribution check unavailable');
+  const panel=el('details',undefined,'turn-attribution');
+  const reasons=[];
+  if(check.missing)reasons.push(check.missing+' distinct citation(s) absent from this turn’s results');
+  if(check.wording_without_records)reasons.push('source wording with no retained records');
+  const summary=check.review_suggested?'Check attribution · '+reasons.join(' · '):
+    check.references.length?'Review citation sources':'No [#index] citations detected';
+  panel.append(el('summary',summary),
+    el('p','This turn · '+check.returned+' distinct records · '+check.empty+' empty searches · '+check.failed+' failed lookups'));
+  if(check.wording_without_records){
+    panel.append(el('p','Model wording “'+check.wording_without_records+'” warrants review. A quote, denial or description of an empty result can also trigger this cue.'));
+  }
+  for(const ref of check.references){
+    const description={READ:'full read',PREVIEW_ONLY:'preview only',NOT_RETURNED:'not returned this turn'}[ref.status];
+    panel.append(el('div','[#'+ref.index+'] · '+description+
+      (ref.also_in_user_message?' · also in your message':'')+(ref.record_hash?' · '+ref.record_hash:'')));
+  }
+  if(check.omitted)panel.append(el('div',check.omitted+' additional distinct citations checked but omitted here.'));
+  panel.append(el('p','Only literal record numbers are compared. A returned number does not establish support for a claim.'),
+    el('strong','Your message'),el('p',prompt));
+  return panel;
+}
+function finishAnswer(output,prompt,lookups,attribution,origin){
   const number=++answerNumber, answer=output.textContent, box=output.parentElement;
   box.querySelector('.who').textContent='Model reply '+number+' · Unverified';
   const label=el('div','Included in chat history','small context-label');
@@ -418,7 +456,9 @@ function finishAnswer(output,prompt,lookups){
     contextLabels.delete(removed);
   }
   const bar=el('div',undefined,'answer-review');
-  bar.append(label);
+  bar.append(label,attributionPanel(attribution,prompt));
+  compareFailures(bar,lookups,origin);
+  const failures=previousFailures;
   if(lookups.length){
     if(!lookups.some(item=>item.found)){
       bar.append(el('strong','No retained records returned this turn.','lookup-empty'));
@@ -451,7 +491,8 @@ function finishAnswer(output,prompt,lookups){
       const quote=chars.slice(0,1100).join('')+(chars.length>1100?' … [truncated]':'');
       composer.value='Please reconsider model reply '+number+'.\nQuoted model text:\n'+quote+
         '\n\nMy '+type.toLowerCase()+':\n'+note+'\nExplain what can be checked and what remains uncertain.';
-      feedback.textContent='Draft ready. Review it before sending.';
+      correctionDraft=type==='Proposed correction'?{number,failures,text:composer.value}:null;
+      feedback.textContent=correctionDraft?'Draft ready. Send unchanged to compare lookup failures. Editing removes the link.':'Draft ready. Review it before sending.';
       composer.focus();
     };
     notes.append(card);input.value='';feedback.textContent='Note added to this page.';
@@ -470,15 +511,19 @@ $('refresh').onclick=status;$('draft-kind').onchange=()=>{syncTarget();invalidat
 $('prepare').onclick=async()=>{try{notice();const data={kind:$('draft-kind').value,content:$('draft-content').value};if(data.kind==='correction'){if(!target)throw Error('Open an original record and choose a correction target first.');data.target_idx=target.idx;data.target_hash=target.hash}showDraft(await api('draft',data))}catch(e){invalidateDraft();notice(e.message)}};
 $('download').onclick=()=>{if(!draft)return;const blob=new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='envpath-'+draft.kind+'-proposal.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('stop').onclick=async()=>{if(!turn)return;stopped=true;$('turn-status').textContent='Stopping…';try{await api('cancel',{turn_id:turn})}catch(e){notice(e.message)}};
-$('new-chat').onclick=()=>{history=[];contextLabels.clear();answerNumber=0;$('message').value='';$('transcript').replaceChildren();$('chat-tool-activity').replaceChildren(el('p','Chat tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
-document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('message').value=b.dataset.prompt;$('message').focus()});
+$('new-chat').onclick=()=>{history=[];contextLabels.clear();answerNumber=0;previousFailures=[];correctionDraft=null;$('message').value='';$('transcript').replaceChildren();$('chat-tool-activity').replaceChildren(el('p','Chat tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
+document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{correctionDraft=null;$('message').value=b.dataset.prompt;$('message').focus()});
+$('message').addEventListener('input',()=>{correctionDraft=null});
 $('message').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(!turn)$('chat-form').requestSubmit()}};
 $('chat-form').onsubmit=async e=>{e.preventDefault();if(turn||csvChatPending)return;const prompt=$('message').value.trim();if(!prompt)return;notice();message('user',prompt);
+const origin=correctionDraft&&correctionDraft.text===$('message').value?correctionDraft:null;
+correctionDraft=null;
 if(prompt===csvChatCommand){$('message').value='';await convertCsvInChat();return}
+let attribution=null;
 const output=message('assistant',''), lookups=[];
 output.parentElement.querySelector('.who').textContent='Model reply · Incomplete';
 turn=crypto.randomUUID();stopped=false;busy(true);let completed=false,cancelled=false;
-try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:JSON.stringify({message:prompt,history,turn_id:turn})});if(!response.ok){const failure=await response.json();throw Error(failure.error||'Chat unavailable')}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let at;while((at=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,at);buffer=buffer.slice(at+1);if(!line)continue;const event=JSON.parse(line);if(event.event==='delta'){output.textContent+=event.text;$('transcript').scrollTop=$('transcript').scrollHeight}if(event.event==='tool'){output.textContent='';toolEvent(event);retainedLookup(event,lookups)}if(event.event==='error')throw Error(event.message);if(event.event==='cancelled'){cancelled=true;$('turn-status').textContent='Stopped · partial answer excluded from history'}if(event.event==='done'){completed=true;output.textContent=event.answer}}if(chunk.done)break}if(completed&&!stopped&&!cancelled){finishAnswer(output,prompt,lookups);if($('message').value.trim()===prompt)$('message').value=''}else if(cancelled||stopped){message('error','Stopped. Any partial text above is incomplete and was not added to chat history.')}else throw Error('Stream ended without a completed answer');
+try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:JSON.stringify({message:prompt,history,turn_id:turn})});if(!response.ok){const failure=await response.json();throw Error(failure.error||'Chat unavailable')}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let at;while((at=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,at);buffer=buffer.slice(at+1);if(!line)continue;const event=JSON.parse(line);if(event.event==='delta'){output.textContent+=event.text;$('transcript').scrollTop=$('transcript').scrollHeight}if(event.event==='tool'){output.textContent='';toolEvent(event);retainedLookup(event,lookups)}if(event.event==='error')throw Error(event.message);if(event.event==='cancelled'){cancelled=true;$('turn-status').textContent='Stopped · partial answer excluded from history'}if(event.event==='done'){attribution=event.attribution;completed=true;output.textContent=event.answer}}if(chunk.done)break}if(completed&&!stopped&&!cancelled){finishAnswer(output,prompt,lookups,attribution,origin);if($('message').value.trim()===prompt)$('message').value=''}else if(cancelled||stopped){message('error','Stopped. Any partial text above is incomplete and was not added to chat history.')}else throw Error('Stream ended without a completed answer');
 }catch(err){invalidateDraft();message('error',err.message);notice(err.message)}finally{turn=null;busy(false);if(!completed||stopped)$('turn-status').textContent=stopped?'Stopped':'Turn incomplete'}};
 
 // Appearance preferences are local UI state, not HOLO evidence or authority.
