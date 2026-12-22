@@ -174,6 +174,41 @@ have no review controls. **New chat** clears the composer, reply numbers,
 notes and chat context. Reload also discards page-local reviews. No new
 model tools, automatic verification, training or retained writes are added.
 
+## Fact_Check for arithmetic claims
+
+Open **Fact_Check** under a completed Workspace reply. Paste an exact excerpt
+(up to 400 browser text units). You choose what the excerpt means and which
+rule to use as the target. The page checks that the excerpt occurs in that
+reply. It cannot establish whether your interpretation is faithful.
+
+For the claim that returning 5 always implements addition, enter target
+`x+y`, candidates `5; x+y; x*y` and pairs `2,3; 2,2`. Click **Check candidates**.
+The first pair agrees with 5. The second requires 4 and rules out 5.
+Withdraw (2, 2) to reopen 5, then restore it to reproduce the contradiction.
+
+- FALSIFIED means at least one selected pair differs from the target.
+- SURVIVING means agreement on every selected pair, with at least one tested.
+- UNRESOLVED means no active pairs remain.
+- EXHAUSTED means every supplied candidate has a counterexample. Review
+  the target, conditions and candidate list. No replacement is implied.
+
+The local token-protected POST /api/fact-check accepts up to 8192 UTF-8 bytes
+with exactly target, rules and cases. Each rule uses at most 48 characters
+with x, y, decimal integers, spaces, parentheses, +, - and explicit *.
+Supply 1–6 distinct trimmed candidate strings and 1–12 distinct integer
+pairs from -9999 through 9999, each with x, y and a boolean active flag.
+Both sides use the existing exact calculator. Invalid inputs reject the
+whole request. Agreement cannot exclude a shared calculator error.
+
+Each revision recomputes active cases from the selected historical check.
+Withdrawals are operator choices. Other counterexamples can still eliminate
+the same candidate. Editing the form starts a separate check. Up to 20
+results per reply stay on the page until New chat or reload. The excerpt
+stays in the browser for this check. Only expressions and cases go to the
+local endpoint. Results do not enter model history or retained evidence.
+No public retrieval, automatic claim extraction, acceptance or verification
+of a model's understanding occurs.
+
 ## Checking attribution in a completed reply
 
 Expand the attribution summary to compare the model reply, your message and

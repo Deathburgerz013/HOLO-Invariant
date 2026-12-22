@@ -27,6 +27,7 @@ import webbrowser
 from holosim.config import DEFAULT_CHAIN_FILE
 from holosim.continuity_topology import build_continuity_topology
 from holosim.csv_converter import CsvConversionError, csv_to_json
+from holosim.envpath_fact_check import fact_check
 from holosim.envpath_games import make_player_server
 from holosim.envpath_media import search_youtube
 from holosim.envpath_projects import ProjectConflict, ProjectError, ProjectStore
@@ -517,6 +518,13 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                     raise EnvPathError("request body exceeds the workspace limit")
                 self.connection.settimeout(15)
                 raw = self.rfile.read(length)
+                if self.path == "/api/fact-check":
+                    try:
+                        result = fact_check(raw)
+                    except (ValueError, TypeError, RecursionError, OverflowError):
+                        raise EnvPathError("Check the arithmetic rules and unique input pairs.")
+                    self.send_data(200, result)
+                    return
                 if recovery:
                     try:
                         result = recovery_request(raw)

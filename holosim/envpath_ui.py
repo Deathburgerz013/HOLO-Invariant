@@ -22,6 +22,10 @@ button:hover:not(:disabled) {background:var(--surface-hover)}
 .message.user {background:var(--message);border-color:var(--line)}
 .answer-review{white-space:normal;border-top:1px solid var(--line);margin-top:12px;padding-top:8px;font-size:13px}
 .lookup-empty{display:block;margin-top:6px;color:var(--ink)}
+.fact-panel label,.fact-result strong{display:block;margin-top:8px}
+.fact-panel input{width:100%;display:block;margin:4px 0}
+.fact-result{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px;overflow-wrap:anywhere}
+.fact-result button{margin:6px 6px 0 0}
 .answer-review summary{cursor:pointer;font-weight:600;padding:6px 0}
 .answer-review textarea{display:block;width:100%;margin:8px 0;resize:vertical}
 .answer-review pre,.review-note div{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
@@ -443,6 +447,73 @@ function attributionPanel(check,prompt){
     el('strong','Your message'),el('p',prompt));
   return panel;
 }
+function factPanel(number,answer){
+  const panel=el('details',undefined,'fact-panel');
+  panel.append(el('summary','Fact_Check · arithmetic counterexamples'),
+    el('p','Choose an exact quote from reply '+number+'. You supply its interpretation. A single mismatch rules out equality on all integer inputs.'));
+  function field(name,hint){
+    const label=el('label',name), input=el('input');
+    input.type='text';input.placeholder=hint;input.maxLength=400;
+    label.append(input);panel.append(label);
+    return input;
+  }
+  const quote=field('Claim from this reply','Paste a short exact excerpt');
+  const target=field('Target rule','x + y');
+  const rules=field('Candidates · separate with ;','5; x + y; x * y');
+  const pairs=field('Input pairs · separate with ;','2,3; 2,2');
+  const run=el('button','Check candidates'), feedback=el('div'), historyBox=el('div');
+  run.type='button';feedback.setAttribute('role','status');
+  panel.append(el('p','Use x, y, integers, parentheses and + − * (type - for subtraction). Up to 6 rules and 12 distinct pairs from −9999 to 9999.'),
+    run,feedback,historyBox);
+  let busy=false, count=0;
+  async function check(claim,request,prior){
+    if(busy)return;
+    if(count>=20){feedback.textContent='20 checks reached for this reply.';return}
+    busy=true;run.disabled=true;feedback.textContent='Checking…';
+    try{
+      const result=await api('fact-check',request);
+      const card=el('section',undefined,'fact-result');
+      card.append(el('strong','Check '+(++count)+' · reply '+number+(prior?' · revised from check '+prior.id:'')),
+        el('p','“'+claim+'”'),el('div','Target · '+result.target));
+      if(result.exhausted)card.append(el('strong','EXHAUSTED · all listed rules contradicted. Revisit the candidates or target.'));
+      for(const [i,item] of result.candidates.entries()){
+        const reopened=prior&&prior.items[i].status==='FALSIFIED'&&item.status!=='FALSIFIED';
+        card.append(el('strong',item.rule+' · '+item.status+(reopened?' · reopened':'')));
+        for(const row of item.observations){
+          card.append(el('div','('+row.x+', '+row.y+') · expected '+row.expected+' · got '+row.actual+
+            (row.differs?' · counterexample':' · agrees')));
+        }
+      }
+      card.append(el('p','Only selected pairs count. All other inputs remain unchecked. The target and interpretation remain unverified.'));
+      const revision={id:count,items:result.candidates};
+      const controls=el('div');
+      for(const [i,c] of result.cases.entries()){
+        const toggle=el('button',(c.active?'Withdraw':'Restore')+' ('+c.x+', '+c.y+')');
+        toggle.type='button';
+        toggle.onclick=()=>check(claim,{...request,cases:result.cases.map((row,j)=>
+          i===j?{...row,active:!row.active}:row)},revision);
+        controls.append(toggle);
+      }
+      card.append(controls);historyBox.prepend(card);
+      feedback.textContent='Check '+count+' added. Earlier checks stay on this page.';
+    }catch(error){feedback.textContent=error.message}
+    finally{run.disabled=false;busy=false}
+  }
+  run.onclick=()=>{
+    const claim=quote.value.trim();
+    if(!claim||!answer.includes(claim)){feedback.textContent='Use an exact excerpt of this reply.';return}
+    const cases=[];
+    for(const pair of pairs.value.split(';')){
+      const parts=pair.split(',').map(x=>x.trim());
+      if(parts.length!==2||parts.some(x=>!/^[-]?[0-9]{1,4}$/.test(x))){
+        feedback.textContent='Enter pairs such as 2,3; 2,2.';return;
+      }
+      cases.push({x:Number(parts[0]),y:Number(parts[1]),active:true});
+    }
+    check(claim,{target:target.value,rules:rules.value.split(';'),cases},null);
+  };
+  return panel;
+}
 function finishAnswer(output,prompt,lookups,attribution,origin){
   const number=++answerNumber, answer=output.textContent, box=output.parentElement;
   box.querySelector('.who').textContent='Model reply '+number+' · Unverified';
@@ -502,7 +573,7 @@ function finishAnswer(output,prompt,lookups,attribution,origin){
       feedback.textContent='Eight notes added. Review limit reached for this reply.';
     }
   };
-  bar.append(review);box.append(bar);
+  bar.append(review,factPanel(number,answer));box.append(bar);
   $('transcript').scrollTop=$('transcript').scrollHeight;
 }
 function toolEvent(event){const d=el('details');d.open=appearance.expandToolErrors&&Boolean(event.result.error);d.append(el('summary',event.name+(event.result.error?' · failed':' · returned')),el('pre',JSON.stringify(event.result,null,2)));$('chat-tool-activity').append(d);if(event.name==='prepare_draft'&&!event.result.error)showDraft(event.result)}

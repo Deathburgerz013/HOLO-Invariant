@@ -280,6 +280,13 @@ def test_real_http_page_search_stream_and_origin_boundary(evidence):
         def post(route, body, **extra):
             headers = {"Content-Type": "application/json", "X-EnvPath-Token": token, **extra}
             return urlopen(Request(base + route, json.dumps(body).encode(), headers, method="POST"))
+        with post("/api/fact-check", _fact_request()) as response:
+            assert json.load(response)["candidates"][0]["status"] == "FALSIFIED"
+        for kwargs, code in [({"Origin": "https://foreign.example"}, 403),
+                             ({"X-EnvPath-Token": "wrong"}, 403), ({}, 400)]:
+            with pytest.raises(HTTPError) as rejected:
+                post("/api/fact-check", {}, **kwargs)
+            assert rejected.value.code == code
         with post("/api/search", {"query": "freshwater"}) as response:
             assert json.load(response)["total_matches"] == 2
         with post("/api/chat", {"message": "hello", "history": [], "turn_id": "turn-one"}) as response:
@@ -608,6 +615,24 @@ def test_chat_review_in_browser(evidence, tmp_path):
             review = page.locator(".answer-review").first
             review.wait_for()
             assert "Model reply 1 · Unverified" in page.text_content("#transcript")
+            panel = review.locator(".fact-panel")
+            panel.locator("summary").click()
+            panel.get_by_text("Check candidates").click()
+            assert "Use an exact excerpt" in panel.inner_text()
+            panel.get_by_label("Claim from this reply").fill(answer)
+            panel.get_by_label("Target rule").fill("x+y")
+            panel.get_by_label("Candidates").fill("5")
+            panel.get_by_label("Input pairs").fill("2,3;2,2")
+            panel.get_by_text("Check candidates").click()
+            panel.get_by_text("5 · FALSIFIED", exact=True).wait_for()
+            panel.get_by_text("Withdraw (2, 2)").click()
+            panel.get_by_text("5 · SURVIVING · reopened").wait_for()
+            panel.get_by_text("Restore (2, 2)").click()
+            panel.get_by_text("Check 3 · reply 1 · revised from check 2").wait_for()
+            assert panel.locator(".fact-result").count() == 3
+            assert "EXHAUSTED" in panel.locator(".fact-result").first.inner_text()
+            assert panel.locator("img").count() == 0 and len(seen) == 2
+            panel.locator("summary").click()
             lookups = review.locator(".turn-sources")
             assert "Search previews · 2 of 2" in lookups.text_content()
             assert "Exact record read" in lookups.text_content()
@@ -810,3 +835,64 @@ def test_attribution_detail_limit():
     check = _attribution("", answer, [])
     assert check["missing"] == 41 and check["omitted"] == 9
     assert len(check["references"]) == 32
+
+
+def _fact_request():
+    return {"target": "x+y", "rules": ["5", "y+x", "x*y"],
+            "cases": [{"x": 2, "y": 3, "active": True},
+                      {"x": 2, "y": 2, "active": True},
+                      {"x": -1, "y": 0, "active": True}]}
+
+
+def test_fact_elimination_and_withdrawal():
+    from holosim.envpath_fact_check import fact_check
+
+    data = _fact_request()
+
+    def run():
+        return fact_check(json.dumps(data).encode())
+
+    result = run()
+    assert all(result[k] == v for k, v in AUTHORITY.items())
+    assert [r["status"] for r in result["candidates"]] == ["FALSIFIED", "SURVIVING", "FALSIFIED"]
+    assert result["candidates"][0]["observations"][1] == {
+        "x": 2, "y": 2, "expected": "4", "actual": "5", "differs": True}
+    data["rules"] = ["5"]
+    data["cases"][1]["active"] = False
+    assert run()["exhausted"]
+    data["cases"][2]["active"] = False
+    assert run()["candidates"][0]["status"] == "SURVIVING"
+    data["cases"][0]["active"] = False
+    assert not run()["exhausted"]
+    assert run()["candidates"][0]["status"] == "UNRESOLVED"
+    data["cases"][1]["active"] = True
+    assert run()["exhausted"]
+
+
+@pytest.mark.parametrize("change", [
+    {"target": "x**2"}, {"rules": ["x/0"]}, {"rules": ["print(x)"]},
+    {"rules": ["x", " x"]}, {"rules": []}, {"rules": list("1234567")},
+    {"rules": ["x"*49]}, {"accepted": True}, {"cases": []},
+    {"cases": [{"x": True, "y": 2, "active": True}]},
+    {"cases": [{"x": 1, "y": 10000, "active": True}]},
+    {"cases": [{"x": 1, "y": 2, "active": 1}]},
+    {"cases": [{"x": 1, "y": 2, "active": True}]*2},
+])
+def test_fact_invalid(change):
+    from holosim.envpath_fact_check import fact_check
+
+    with pytest.raises(ValueError):
+        fact_check(json.dumps({**_fact_request(), **change}).encode())
+
+
+def test_fact_bounds():
+    from holosim.envpath_fact_check import fact_check
+
+    data = {"target": "x*y", "rules": ["x", "y", "0", "-1", "(x*y)", "x*y+1"],
+            "cases": [{"x": i, "y": -9999, "active": True} for i in range(12)]}
+    result = fact_check(json.dumps(data).encode())
+    assert sum(len(item["observations"]) for item in result["candidates"]) == 72
+    data["cases"].append({"x": 99, "y": 0, "active": True})
+    for raw in (json.dumps(data).encode(), b" "*8193, b'{"target":"x","target":"y"}'):
+        with pytest.raises(ValueError):
+            fact_check(raw)
