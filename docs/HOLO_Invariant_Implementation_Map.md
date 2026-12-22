@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH FACT_CHECK                                            |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_fact_check.py                 |
+| | INTERFACE: holosim/envpath_ui.py                              |
+| | FOCUSED_TEST: tests/test_envpath.py                           |
+| | SCOPE: Counterexamples to declared integer rules              |
+| | BOUNDARY: Selected pairs and page-local revision history      |
+| | LIMIT: No premise, meaning or general truth verification      |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH EVIDENCE ATTRIBUTION                                  |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath.py                            |

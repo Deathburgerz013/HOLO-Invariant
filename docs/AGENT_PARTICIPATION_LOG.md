@@ -1063,3 +1063,21 @@ MODEL_ID: GPT-6
 ROLE: EnvPath attribution follow-up implementation assistant.
 ARTIFACT_REF: holosim/envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_envpath.py::test_chat_review_in_browser covers recurrence, intervening turn, edited draft and New chat.
+
+### ENTRY-058
+
+ENTRY_ID: ENTRY-058
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 3d0707d
+INFORMATION_CLASS: CLAIM
+CONTENT: Added Fact_Check for finite integer counterexamples to operator-declared arithmetic rules. Withdrawing and restoring cases recomputes the candidate set and preserves earlier checks on the page.
+SOURCE: Reconstructed merged diff and compared with prior working tree. Inspected inventory, AGENTS.md, test workflow, pyproject, map, EnvPath review and POST handlers, ai_calculator, bounded_claim_correction, bounded_solution_coverage and recall_kernel_falsification.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows, live model and independent review pending. Quote interpretation, premises, general correctness and unrelated repository behavior UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath bounded falsification implementation assistant.
+ARTIFACT_REF: holosim/envpath_fact_check.py; holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath.py covers exact arithmetic, elimination, withdrawal, restoration, input limits, endpoint guards and browser history.
