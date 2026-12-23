@@ -28,12 +28,16 @@ def _evaluate(rule, x, y):
     return result["numerator"]
 
 
-def _discover(target, rules, low, high, *, trace=False):
-    """Scan the whole square in ascending x, then y, even after a mismatch."""
+def _interval(low, high):
     if (type(low) is not int or type(high) is not int or
             not -9999 <= low <= high <= 9999 or high - low > 10):
         raise ValueError("Invalid discovery interval")
-    domain = range(low, high + 1)
+    return range(low, high + 1)
+
+
+def _discover(target, rules, low, high, *, trace=False):
+    """Scan the whole square in ascending x, then y, even after a mismatch."""
+    domain = _interval(low, high)
     candidates = [{"rule": rule, "status": "SURVIVING", "mismatches": 0,
                    "first": None} for rule in rules]
     if trace:
@@ -89,6 +93,31 @@ def _reexamine(target, rules, data):
     return after
 
 
+def _propose(scan, window):
+    """Rank survivor predictions outside this scan without consulting target outputs there."""
+    if type(window) is not dict or set(window) != {"low", "high"}:
+        raise ValueError("Invalid proposal bounds")
+    domain = _interval(window["low"], window["high"])
+    known = _square(scan)
+    survivors = [c["rule"] for c in scan["candidates"] if c["status"] == "SURVIVING"]
+    result = {"window": window, "survivors": survivors, "ranked": 0, "choice": None}
+    if len(survivors) < 2:
+        return dict(result, reason="TOO_FEW_SURVIVORS")
+    best = 0
+    for x, y in product(domain, repeat=2):
+        if (x, y) in known:
+            continue
+        predictions = [_evaluate(rule, x, y) for rule in survivors]
+        result["ranked"] += 1
+        score = sum(a != b for a, b in combinations(predictions, 2))
+        if score > best:
+            best = score
+            result["choice"] = {"x": x, "y": y, "separated": score,
+                                "predictions": dict(zip(survivors, predictions))}
+    reason = "NO_DISTINCTION" if result["ranked"] else "NO_NEW_INPUTS"
+    return dict(result, reason="PROPOSED" if best else reason)
+
+
 def fact_check(raw: bytes) -> dict:
     """Recompute all active cases. Never trust client verdicts or expected values."""
     if len(raw) > 8192:
@@ -96,7 +125,8 @@ def fact_check(raw: bytes) -> dict:
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_object)
     if type(data) is not dict or set(data) not in (
             {"target", "rules", "cases"}, {"target", "rules", "low", "high"},
-            {"target", "rules", "low", "high", "previous"}):
+            {"target", "rules", "low", "high", "previous"},
+            {"target", "rules", "low", "high", "window"}):
         raise ValueError("Invalid fields")
     target = _rule(data["target"])
     rules = data["rules"]
@@ -109,6 +139,8 @@ def fact_check(raw: bytes) -> dict:
         return _report(target, _reexamine(target, rules, data))
     if "low" in data:
         scan = _discover(target, rules, data["low"], data["high"])
+        if "window" in data:
+            scan["proposal"] = _propose(scan, data["window"])
         return _report(target, scan)
     cases = data["cases"]
     if type(cases) is not list or not 1 <= len(cases) <= 12:

@@ -534,6 +534,37 @@ function factPanel(number,answer){
       if(range)check(claim,{target:result.target,rules:result.candidates.map(c=>c.rule),
         ...range,previous:{low:result.low,high:result.high}},{id,at});
     };
+    const suggest=el('button','Suggest next input'), output=el('div');
+    suggest.type='button';
+    output.setAttribute('aria-live','polite');
+    suggest.onclick=async()=>{
+      if(busy)return;
+      const windowBounds=searchBounds();
+      if(!windowBounds)return;
+      const fixed={target:result.target,rules:result.candidates.map(c=>c.rule)};
+      busy=true;suggest.disabled=true;output.textContent='Comparing survivor predictions…';
+      try{
+        const {proposal:p}=await api('fact-check',{...fixed,low:result.low,high:result.high,window:windowBounds});
+        output.replaceChildren(el('p','From '+p.window.low+' through '+p.window.high+' · '+p.ranked+
+          ' inputs ranked outside this card’s square. Other checks may already cover them.'));
+        const w=p.choice;
+        if(!w){
+          output.append(el('p',({TOO_FEW_SURVIVORS:'Fewer than two survivors on this card.',
+            NO_NEW_INPUTS:'This window is entirely covered by this card.',
+            NO_DISTINCTION:'Survivors agree on every remaining input in this window.'})[p.reason]));
+          return;
+        }
+        output.append(el('strong','Proposed ('+w.x+', '+w.y+') · separates '+w.separated+' of '+
+          (p.survivors.length*(p.survivors.length-1)/2)+' survivor pairs'));
+        for(const rule of p.survivors)output.append(el('div',rule+' predicts '+w.predictions[rule]));
+        output.append(el('p','Most disagreements, ties by lowest x then y. No target check at this input yet in this proposal.'));
+        const test=el('button','Check proposed input');
+        test.type='button';
+        test.onclick=()=>check(claim,{...fixed,cases:[{x:w.x,y:w.y,active:true}]},{id,proposal:true});
+        output.append(test);
+      }catch(error){output.textContent=error.message}
+      finally{busy=false;suggest.disabled=false}
+    };
     save.onclick=()=>{
       const report={type:'fact_check_search',version:1,reply:number,claim,id,at,parent,result};
       const blob=new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'});
@@ -541,7 +572,8 @@ function factPanel(number,answer){
       link.download='fact-check-'+number+'-'+id+'.json';link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),1000);
     };
-    card.append(el('p','Recheck uses this card’s quote and rules with From and Through above. The download includes the quote and browser time.'),repeat,save);
+    card.append(el('p','Recheck uses this card’s quote and rules with From and Through above. The download includes the quote and browser time.'),repeat,save,
+      el('p','Suggest uses this card’s survivors and the current From/Through window. Suggestions stay separate from the download.'),suggest,output);
   }
   let busy=false, count=0;
   async function check(claim,request,prior){
@@ -551,7 +583,7 @@ function factPanel(number,answer){
     try{
       const result=await api('fact-check',request);
       const card=el('section',undefined,'fact-result');
-      card.append(el('strong','Check '+(++count)+' · reply '+number+(prior?' · revised from check '+prior.id:'')),
+      card.append(el('strong','Check '+(++count)+' · reply '+number+(prior?(prior.proposal?' · single input proposed from check ':' · revised from check ')+prior.id:'')),
         el('p','“'+claim+'”'),el('div','Target · '+result.target));
       if(result.exhausted)card.append(el('strong','EXHAUSTED · all listed rules contradicted. Revisit the candidates or target.'));
       if(result.comparisons){
@@ -578,7 +610,7 @@ function factPanel(number,answer){
         return;
       }
       for(const [i,item] of result.candidates.entries()){
-        const reopened=prior&&prior.items[i].status==='FALSIFIED'&&item.status!=='FALSIFIED';
+        const reopened=prior&&!prior.proposal&&prior.items[i].status==='FALSIFIED'&&item.status!=='FALSIFIED';
         card.append(el('strong',item.rule+' · '+item.status+(reopened?' · reopened':'')));
         for(const row of item.observations){
           card.append(el('div','('+row.x+', '+row.y+') · expected '+row.expected+' · got '+row.actual+

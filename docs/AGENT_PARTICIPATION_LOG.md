@@ -1135,3 +1135,21 @@ MODEL_ID: GPT-6
 ROLE: EnvPath condition reexamination implementation assistant.
 ARTIFACT_REF: holosim/envpath_fact_check.py; holosim/envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_envpath.py compares input sets and arithmetic witnesses for fixed, expanded, reduced, overlapping and disjoint squares, plus browser history and download checks.
+
+### ENTRY-062
+
+ENTRY_ID: ENTRY-062
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 3787785
+INFORMATION_CLASS: CLAIM
+CONTENT: Rank inputs outside one Fact_Check square by disagreements among its surviving candidates. Offer a separate manual check.
+SOURCE: Reconstructed Phase 22 from the reviewed patch. Inspected tracked inventory, workflows, pyproject, AGENTS.md, map, EnvPath docs, Fact_Check evaluator, route, UI and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows, live model and independent review pending. Other cards, unrelated repository coverage and external conditions UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath next-condition discovery implementation assistant.
+ARTIFACT_REF: holosim/envpath_fact_check.py; holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath.py covers ranking, bounds, no-choice reasons, target isolation and separate browser checks.

@@ -274,6 +274,38 @@ Downloaded files are unauthenticated. The page clears its history on New
 chat or reload. No model call or retained write is added. The environment
 here is the declared input square. No external event or event time is sensed.
 
+## Suggesting the next input
+
+Run an automatic search for target `x+y` with candidates `5;x+y;x*y` from
+0 through 0. Change Through to 1 and click **Suggest next input** on that
+card. The suggestion (0, 1) separates addition and multiplication. Their
+predictions are 1 and 0. The constant already failed on the source card.
+
+The card supplies the quote, target and rules. From and Through select a
+proposal window of up to 11 consecutive integers on each axis. The server
+recomputes the source square and excludes its pairs. Other cards, including
+ancestors, may already have checked a suggested pair. A smaller source
+square can make an earlier contradiction worth revisiting.
+
+For each remaining input, score one point per unordered pair of surviving
+rules with different predictions. Choose the highest positive score, breaking
+ties by lowest x then lowest y. This measures disagreement only. The target
+is checked only on the source square during ranking. A surviving candidate
+can itself have the same expression as the target. A proposal cannot decide
+which prediction is correct. The panel distinguishes fewer than two survivors,
+a fully covered window and no distinction within the remaining window.
+
+Click **Check proposed input** to evaluate all original candidates against
+the target on that single pair. This creates a separate manual card subject
+to the 20-check limit. It leaves the original square unchanged. Each source
+card displays only its latest suggestion. Suggestions are page-local and
+excluded from search downloads, retained evidence and model history.
+
+The local Fact_Check route accepts target, rules, low, high and a window
+object containing exactly low and high. Both ranges use discovery limits.
+The response adds proposal to the recomputed source scan. Its ranked count
+is separate from checked. No supplied verdict or prediction is accepted.
+
 ## Checking attribution in a completed reply
 
 Expand the attribution summary to compare the model reply, your message and

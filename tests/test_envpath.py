@@ -679,6 +679,15 @@ def test_chat_review_in_browser(evidence, tmp_path):
             assert report["at"].endswith("Z") and report["parent"]["at"].endswith("Z")
             assert report["result"]["change"]["added"] == [[0, 1], [1, 0], [1, 1]]
             assert report["result"]["accepted"] is False
+            source = panel.locator(".fact-result").nth(1)
+            source.get_by_text("Suggest next input").click()
+            source.get_by_text("Proposed (0, 1) · separates 1 of 1 survivor pairs").wait_for()
+            assert "x*y predicts 0" in source.inner_text()
+            assert panel.locator(".fact-result").count() == 6
+            source.get_by_text("Check proposed input").click()
+            scan.get_by_text("single input proposed from check 5", exact=False).wait_for()
+            assert "(0, 1) · expected 1 · got 0" in scan.inner_text()
+            assert "Target · x+y" in scan.inner_text() and len(seen) == 2
             assert panel.locator("img").count() == 0
             panel.locator("summary").first.click()
             lookups = review.locator(".turn-sources")
@@ -1042,3 +1051,53 @@ def test_fact_reexamination(old, new):
 def test_fact_reexamination_invalid(previous):
     with pytest.raises(ValueError):
         _discovery(previous=previous)
+
+
+def test_fact_proposal_ranks_all_inputs_and_preserves_scan(monkeypatch):
+    import holosim.envpath_fact_check as fc
+
+    base = dict(target="x+y", rules=["5", "y+x", "x*y", "x-y"], low=0, high=0)
+    scan = _discovery(**base)
+    evaluate = fc._evaluate
+    calls = []
+
+    def observe(rule, x, y):
+        calls.append((rule, x, y))
+        return evaluate(rule, x, y)
+
+    monkeypatch.setattr(fc, "_evaluate", observe)
+    result = _discovery(**base, window=dict(low=0, high=10))
+    p = result.pop("proposal")
+    assert result == scan
+    assert len(calls) == 5 + 120 * 3
+    assert all(rule not in ("5", "x+y") for rule, x, y in calls if x or y)
+    assert p["ranked"] == 120 and p["reason"] == "PROPOSED"
+    assert p["choice"] == dict(x=0, y=1, separated=3,
+                               predictions={"y+x": "1", "x*y": "0", "x-y": "-1"})
+
+
+def test_fact_proposal_later_better_split():
+    p = _discovery(low=0, high=0, rules=["x", "y", "x+y"],
+                   window=dict(low=0, high=2))["proposal"]
+    assert p["choice"] == dict(x=1, y=2, separated=3,
+                               predictions={"x": "1", "y": "2", "x+y": "3"})
+
+
+@pytest.mark.parametrize("rules,high,reason", [
+    (["5"], 1, "TOO_FEW_SURVIVORS"),
+    (["5", "x+y"], 1, "TOO_FEW_SURVIVORS"),
+    (["x+y", "x*y"], 0, "NO_NEW_INPUTS"),
+    (["x+y", "y+x"], 1, "NO_DISTINCTION"),
+])
+def test_fact_proposal_no_choice(rules, high, reason):
+    p = _discovery(low=0, high=0, rules=rules, window=dict(low=0, high=high))["proposal"]
+    assert p["reason"] == reason and p["choice"] is None
+
+
+@pytest.mark.parametrize("window", [
+    None, {}, {"low": True, "high": 1}, {"low": 1, "high": 0},
+    {"low": -1, "high": 10}, {"low": 0, "high": 1, "choice": [0, 1]},
+])
+def test_fact_proposal_invalid(window):
+    with pytest.raises(ValueError):
+        _discovery(window=window)

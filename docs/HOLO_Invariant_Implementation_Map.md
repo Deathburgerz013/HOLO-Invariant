@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH NEXT CONDITION DISCOVERY                              |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_fact_check.py                 |
+| | INTERFACE: holosim/envpath_ui.py                              |
+| | FOCUSED_TEST: tests/test_envpath.py                           |
+| | SCOPE: Rank inputs by survivor pair disagreements             |
+| | BOUNDARY: Exclude only the selected source square             |
+| | LIMIT: Prediction alone does not check the target             |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH CONDITION REEXAMINATION                               |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_fact_check.py                 |
