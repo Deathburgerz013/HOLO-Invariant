@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH CONDITION REEXAMINATION                               |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_fact_check.py                 |
+| | INTERFACE: holosim/envpath_ui.py                              |
+| | FOCUSED_TEST: tests/test_envpath.py                           |
+| | SCOPE: Recompute two squares and explain status changes       |
+| | BOUNDARY: Fixed rules, input pairs and browser times          |
+| | LIMIT: No external change detection or clock assurance        |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH COUNTEREXAMPLE DISCOVERY                              |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_fact_check.py                 |
