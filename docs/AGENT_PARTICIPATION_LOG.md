@@ -1117,3 +1117,21 @@ MODEL_ID: GPT-6
 ROLE: EnvPath Fact_Check input handling assistant.
 ARTIFACT_REF: holosim/envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_envpath.py::test_chat_review_in_browser covers edge whitespace, internal tabs, unsupported symbols and preserved results.
+
+### ENTRY-061
+
+ENTRY_ID: ENTRY-061
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: bdfd401
+INFORMATION_CLASS: CLAIM
+CONTENT: Added comparison of automatic Fact_Check searches with fixed rules, changed input pairs, exact mismatch witnesses, browser timestamps and optional JSON download.
+SOURCE: Reconstructed merged diff and compared with Phase 21 tree. Inspected inventory, AGENTS.md, workflow, pyproject, map, bounded_solution_coverage (requires identical condition IDs), Fact_Check evaluator, endpoint, UI and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows, live model and independent review pending. Browser clock accuracy, interpretation, external event timing and unrelated coverage UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath condition reexamination implementation assistant.
+ARTIFACT_REF: holosim/envpath_fact_check.py; holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath.py compares input sets and arithmetic witnesses for fixed, expanded, reduced, overlapping and disjoint squares, plus browser history and download checks.

@@ -483,17 +483,66 @@ function factPanel(number,answer){
     }
     return {target:values[0],rules:values.slice(1)};
   }
-  discover.onclick=()=>{
-    const claim=quote.value.trim();
-    if(!claim||!answer.includes(claim)){feedback.textContent='Use an exact excerpt of this reply.';return}
+  function searchBounds(){
     const bounds=[low.value.trim(),high.value.trim()];
     const [a,b]=bounds.map(Number);
     if(bounds.some(v=>!/^-?[0-9]{1,4}$/.test(v))||a>b||b-a>10){
       feedback.textContent='Choose 1–11 consecutive integers from −9999 to 9999.';return;
     }
+    return {low:a,high:b};
+  }
+  discover.onclick=()=>{
+    const claim=quote.value.trim();
+    if(!claim||!answer.includes(claim)){feedback.textContent='Use an exact excerpt of this reply.';return}
+    const range=searchBounds();
+    if(!range)return;
     const expressions=readRules();
-    if(expressions)check(claim,{...expressions,low:a,high:b},null);
+    if(expressions)check(claim,{...expressions,...range},null);
   };
+  function reexamination(card,claim,result,parent){
+    const id=count, at=new Date().toISOString();
+    const change=result.change;
+    card.append(el('div','Browser time · '+at,'small'));
+    if(change){
+      const old=change.previous;
+      card.append(el('strong','Compared with check '+parent.id+' · '+old.low+' through '+old.high),
+        el('div','Earlier browser time · '+parent.at,'small'),
+        el('p',change.added.length+' added · '+change.removed.length+' removed · '+change.shared_count+' shared'));
+      if(!change.added.length&&!change.removed.length)card.append(el('div','Same input pairs.'));
+      const points=el('details');
+      points.append(el('summary','Input pairs added or removed'));
+      for(const key of ['added','removed']){
+        points.append(el('p',key+' · '+(change[key].map(pair=>'('+pair.join(', ')+')').join(' ')||'none')));
+      }
+      card.append(points);
+      for(const t of change.transitions){
+        card.append(el('strong',t.rule+' · '+t.before+' → '+t.after));
+        for(const [label,rows] of [['Added',t.added_mismatches],['Removed',t.removed_mismatches]]){
+          if(!rows.length)continue;
+          const details=el('details');
+          details.append(el('summary',label+' counterexamples · '+rows.length));
+          for(const w of rows)details.append(el('div','('+w.x+', '+w.y+') · expected '+w.expected+' · got '+w.actual));
+          card.append(details);
+        }
+      }
+      card.append(el('p','Both ranges were recomputed. Removing a counterexample only changes the active range.'));
+    }
+    const repeat=el('button','Recheck with current bounds'), save=el('button','Download search JSON');
+    repeat.type=save.type='button';
+    repeat.onclick=()=>{
+      const range=searchBounds();
+      if(range)check(claim,{target:result.target,rules:result.candidates.map(c=>c.rule),
+        ...range,previous:{low:result.low,high:result.high}},{id,at});
+    };
+    save.onclick=()=>{
+      const report={type:'fact_check_search',version:1,reply:number,claim,id,at,parent,result};
+      const blob=new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'});
+      const link=el('a');link.href=URL.createObjectURL(blob);
+      link.download='fact-check-'+number+'-'+id+'.json';link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    };
+    card.append(el('p','Recheck uses this card’s quote and rules with From and Through above. The download includes the quote and browser time.'),repeat,save);
+  }
   let busy=false, count=0;
   async function check(claim,request,prior){
     if(busy)return;
@@ -523,6 +572,7 @@ function factPanel(number,answer){
           card.append(compare);
         }
         card.append(el('p','Outside this square inputs remain unchecked. Agreement cannot establish general correctness or validate your interpretation.'));
+        reexamination(card,claim,result,prior);
         historyBox.prepend(card);
         feedback.textContent='Search complete · check '+count+'. Earlier checks are unchanged.';
         return;

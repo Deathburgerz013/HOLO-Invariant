@@ -656,6 +656,30 @@ def test_chat_review_in_browser(evidence, tmp_path):
             scan.get_by_text("Where candidates differ").click()
             assert "5 vs x+y · first difference" in scan.inner_text()
             assert panel.locator(".fact-result").count() == 4 and len(seen) == 2
+            panel.get_by_label("Target rule").fill("x-y")
+            panel.get_by_label("Candidates").fill("0")
+            panel.get_by_label("Claim from this reply").fill("unrelated")
+            panel.get_by_label("From (inclusive)").fill("0")
+            panel.get_by_label("Through (inclusive)").fill("0")
+            scan.get_by_text("Recheck with current bounds").click()
+            scan.get_by_text("x*y · FALSIFIED → SURVIVING", exact=True).wait_for()
+            assert "0 added · 24 removed · 1 shared" in scan.inner_text()
+            assert "Target · x+y" in scan.inner_text()
+            panel.get_by_label("Through (inclusive)").fill("1")
+            scan.get_by_text("Recheck with current bounds").click()
+            scan.get_by_text("x*y · SURVIVING → FALSIFIED", exact=True).wait_for()
+            assert "3 added · 0 removed · 1 shared" in scan.inner_text()
+            assert "Compared with check 5" in scan.inner_text()
+            assert panel.locator(".fact-result").count() == 6 and len(seen) == 2
+            assert "25 / 25" in panel.locator(".fact-result").nth(2).inner_text()
+            with page.expect_download() as saved:
+                scan.get_by_text("Download search JSON").click()
+            report = json.loads(saved.value.path().read_bytes())
+            assert report["claim"] == answer and report["parent"]["id"] == 5
+            assert report["at"].endswith("Z") and report["parent"]["at"].endswith("Z")
+            assert report["result"]["change"]["added"] == [[0, 1], [1, 0], [1, 1]]
+            assert report["result"]["accepted"] is False
+            assert panel.locator("img").count() == 0
             panel.locator("summary").first.click()
             lookups = review.locator(".turn-sources")
             assert "Search previews · 2 of 2" in lookups.text_content()
@@ -974,3 +998,47 @@ def test_discovery_expanding_range():
 def test_discovery_invalid(changes):
     with pytest.raises(ValueError):
         _discovery(**changes)
+
+
+@pytest.mark.parametrize("old,new", [
+    ((0, 0), (0, 1)), ((0, 1), (0, 0)), ((-1, 1), (-1, 1)),
+    ((-2, 0), (0, 2)), ((-9999, -9989), (9989, 9999)),
+])
+def test_fact_reexamination(old, new):
+    prior = dict(low=old[0], high=old[1])
+    current = dict(low=new[0], high=new[1])
+    result = _discovery(previous=prior, **current)
+    delta = result.pop("change")
+    assert result == _discovery(**current)
+    baseline = _discovery(**prior)
+    assert delta["previous"]["candidates"] == baseline["candidates"]
+    assert all(result[k] == v for k, v in AUTHORITY.items())
+
+    def square(bounds):
+        values = range(bounds[0], bounds[1]+1)
+        return {(x, y) for x in values for y in values}
+
+    before, after = square(old), square(new)
+    assert delta["added"] == sorted(after - before)
+    assert delta["removed"] == sorted(before - after)
+    assert delta["shared_count"] == len(before & after)
+    functions = {"5": lambda x, y: 5, "y+x": lambda x, y: y+x, "x*y": lambda x, y: x*y}
+    assert len(delta["transitions"]) == len(functions)
+    for row in delta["transitions"]:
+        f = functions[row["rule"]]
+        for name, points in [("before", before), ("after", after)]:
+            differs = any(f(x, y) != x+y for x, y in points)
+            assert row[name] == ("FALSIFIED" if differs else "SURVIVING")
+        for name, points in [("added", after-before), ("removed", before-after)]:
+            assert row[name+"_mismatches"] == [
+                dict(x=x, y=y, expected=str(x+y), actual=str(f(x, y)))
+                for x, y in sorted(points) if f(x, y) != x+y]
+
+
+@pytest.mark.parametrize("previous", [
+    None, [], {"low": 0}, {"low": False, "high": 1}, {"low": 1, "high": 0},
+    {"low": 0, "high": 11}, {"low": 0, "high": 1, "status": "SURVIVING"},
+])
+def test_fact_reexamination_invalid(previous):
+    with pytest.raises(ValueError):
+        _discovery(previous=previous)

@@ -242,6 +242,38 @@ quoted text to rules remain operator choices. The shared 20-check limit,
 page lifetime and authority restrictions apply. To explore withdrawals,
 enter the discovered inputs in a separate manual check.
 
+### Reexamining a search when conditions change
+
+Run **Find counterexamples**, change From or Through, then click **Recheck
+with current bounds** on the result you want to compare. This uses the
+selected card's original excerpt, target and candidate order. Edits to the
+quote, rules or manual pairs are ignored. Each comparison creates a new
+card linked to its parent. You can branch from an earlier card. The shared
+20-check limit still applies.
+
+For target `x+y` and candidate `x*y`, start at 0 through 0 and expand to
+0 through 1. The original pair remains. The three added pairs all disagree.
+Open the counterexample details to see the inputs and both outputs. A
+smaller range can remove every active mismatch. The earlier counterexample
+still refutes universal equality. SURVIVING applies to the current range.
+
+The same local Fact_Check route accepts the search fields plus previous,
+an object containing only low and high. Both squares use the existing
+limits of 121 ordered pairs each. The server recomputes both with the
+same rules. It lists added and removed pairs, the shared count, each status
+transition and every added or removed mismatch. Status can stay FALSIFIED
+while the witnesses change. Neither timestamps nor previous verdicts are
+accepted as inputs.
+
+Each automatic result displays the browser's UTC time after receiving the
+response. Check numbers record page order even if the clock changes.
+**Download search JSON** saves one result including the quoted text, reply
+and check numbers, browser time and, for a recheck, its immediate parent's
+number and time plus the recalculated comparison. It omits earlier ancestry.
+Downloaded files are unauthenticated. The page clears its history on New
+chat or reload. No model call or retained write is added. The environment
+here is the declared input square. No external event or event time is sensed.
+
 ## Checking attribution in a completed reply
 
 Expand the attribution summary to compare the model reply, your message and

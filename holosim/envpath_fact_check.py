@@ -28,7 +28,7 @@ def _evaluate(rule, x, y):
     return result["numerator"]
 
 
-def _discover(target, rules, low, high):
+def _discover(target, rules, low, high, *, trace=False):
     """Scan the whole square in ascending x, then y, even after a mismatch."""
     if (type(low) is not int or type(high) is not int or
             not -9999 <= low <= high <= 9999 or high - low > 10):
@@ -36,6 +36,9 @@ def _discover(target, rules, low, high):
     domain = range(low, high + 1)
     candidates = [{"rule": rule, "status": "SURVIVING", "mismatches": 0,
                    "first": None} for rule in rules]
+    if trace:
+        for item in candidates:
+            item["differences"] = []
     comparisons = {(i, j): {"left": rules[i], "right": rules[j], "first": None}
                    for i, j in combinations(range(len(rules)), 2)}
     checked = 0
@@ -46,8 +49,11 @@ def _discover(target, rules, low, high):
             if value != expected:
                 item["mismatches"] += 1
                 item["status"] = "FALSIFIED"
+                witness = {"x": x, "y": y, "expected": expected, "actual": value}
+                if trace:
+                    item["differences"].append(witness)
                 if item["first"] is None:
-                    item["first"] = {"x": x, "y": y, "expected": expected, "actual": value}
+                    item["first"] = witness
         for (i, j), pair in comparisons.items():
             if pair["first"] is None and values[i] != values[j]:
                 pair["first"] = {"x": x, "y": y, "left": values[i], "right": values[j]}
@@ -56,13 +62,41 @@ def _discover(target, rules, low, high):
             "candidates": candidates, "comparisons": list(comparisons.values())}
 
 
+def _square(scan):
+    return set(product(range(scan["low"], scan["high"] + 1), repeat=2))
+
+
+def _reexamine(target, rules, data):
+    """Hold the arithmetic fixed. Only the selected input domain can change."""
+    prior = data["previous"]
+    if type(prior) is not dict or set(prior) != {"low", "high"}:
+        raise ValueError("Invalid previous bounds")
+    before = _discover(target, rules, prior["low"], prior["high"], trace=True)
+    after = _discover(target, rules, data["low"], data["high"], trace=True)
+    old, new = _square(before), _square(after)
+    added, removed = new - old, old - new
+    transitions = []
+    for left, right in zip(before["candidates"], after["candidates"]):
+        lost = [w for w in left.pop("differences") if (w["x"], w["y"]) in removed]
+        found = [w for w in right.pop("differences") if (w["x"], w["y"]) in added]
+        transitions.append({"rule": left["rule"], "before": left["status"],
+                            "after": right["status"], "added_mismatches": found,
+                            "removed_mismatches": lost})
+    after["change"] = {
+        "previous": before, "added": sorted(added), "removed": sorted(removed),
+        "shared_count": len(old & new), "transitions": transitions,
+    }
+    return after
+
+
 def fact_check(raw: bytes) -> dict:
     """Recompute all active cases. Never trust client verdicts or expected values."""
     if len(raw) > 8192:
         raise ValueError("Oversized check")
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_object)
     if type(data) is not dict or set(data) not in (
-            {"target", "rules", "cases"}, {"target", "rules", "low", "high"}):
+            {"target", "rules", "cases"}, {"target", "rules", "low", "high"},
+            {"target", "rules", "low", "high", "previous"}):
         raise ValueError("Invalid fields")
     target = _rule(data["target"])
     rules = data["rules"]
@@ -71,6 +105,8 @@ def fact_check(raw: bytes) -> dict:
     rules = [_rule(rule) for rule in rules]
     if len(set(rules)) != len(rules):
         raise ValueError("Duplicate rule")
+    if "previous" in data:
+        return _report(target, _reexamine(target, rules, data))
     if "low" in data:
         scan = _discover(target, rules, data["low"], data["high"])
         return _report(target, scan)
