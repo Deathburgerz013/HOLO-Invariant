@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH COUNTEREXAMPLE DISCOVERY                              |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_fact_check.py                 |
+| | INTERFACE: holosim/envpath_ui.py                              |
+| | FOCUSED_TEST: tests/test_envpath.py                           |
+| | SCOPE: First mismatches and pairwise distinctions             |
+| | BOUNDARY: Up to 121 ordered pairs per candidate               |
+| | LIMIT: Agreement is confined to the selected square           |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH FACT_CHECK                                            |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_fact_check.py                 |

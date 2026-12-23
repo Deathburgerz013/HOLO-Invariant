@@ -620,8 +620,8 @@ def test_chat_review_in_browser(evidence, tmp_path):
             panel.get_by_text("Check candidates").click()
             assert "Use an exact excerpt" in panel.inner_text()
             panel.get_by_label("Claim from this reply").fill(answer)
-            panel.get_by_label("Target rule").fill("x+y")
-            panel.get_by_label("Candidates").fill("5")
+            panel.get_by_label("Target rule").fill("\tx+y\u00a0")
+            panel.get_by_label("Candidates").fill("\t5\t")
             panel.get_by_label("Input pairs").fill("2,3;2,2")
             panel.get_by_text("Check candidates").click()
             panel.get_by_text("5 · FALSIFIED", exact=True).wait_for()
@@ -632,7 +632,31 @@ def test_chat_review_in_browser(evidence, tmp_path):
             assert panel.locator(".fact-result").count() == 3
             assert "EXHAUSTED" in panel.locator(".fact-result").first.inner_text()
             assert panel.locator("img").count() == 0 and len(seen) == 2
-            panel.locator("summary").click()
+            panel.get_by_label("Input pairs").fill("")
+            panel.get_by_label("Candidates").fill("5; x\t+y; x*y")
+            panel.get_by_text("Find counterexamples").click()
+            assert "Candidate 2 contains unsupported" in panel.inner_text()
+            panel.get_by_label("Target rule").fill("x÷y")
+            panel.get_by_text("Find counterexamples").click()
+            assert "Target rule contains unsupported" in panel.inner_text()
+            assert panel.locator(".fact-result").count() == 3
+            panel.get_by_label("Target rule").fill("\tx+y")
+            panel.get_by_label("Candidates").fill(" 5;\tx+y;\u00a0x*y\t")
+            panel.get_by_label("Through (inclusive)").fill("9")
+            panel.get_by_text("Find counterexamples").click()
+            assert "Choose 1–11" in panel.inner_text()
+            panel.get_by_label("Through (inclusive)").fill("2")
+            panel.get_by_text("Find counterexamples").click()
+            scan = panel.locator(".fact-result").first
+            panel.get_by_text("Search complete", exact=False).wait_for()
+            assert "25 / 25" in scan.inner_text()
+            assert "5 · FALSIFIED · 25 mismatches" in scan.inner_text()
+            assert "x+y · SURVIVING" in scan.inner_text()
+            assert "(-2, -2) · expected -4 · got 5" in scan.inner_text()
+            scan.get_by_text("Where candidates differ").click()
+            assert "5 vs x+y · first difference" in scan.inner_text()
+            assert panel.locator(".fact-result").count() == 4 and len(seen) == 2
+            panel.locator("summary").first.click()
             lookups = review.locator(".turn-sources")
             assert "Search previews · 2 of 2" in lookups.text_content()
             assert "Exact record read" in lookups.text_content()
@@ -896,3 +920,57 @@ def test_fact_bounds():
     for raw in (json.dumps(data).encode(), b" "*8193, b'{"target":"x","target":"y"}'):
         with pytest.raises(ValueError):
             fact_check(raw)
+
+
+def _discovery(**changes):
+    from holosim.envpath_fact_check import fact_check
+
+    data = dict(target="x+y", rules=["5", "y+x", "x*y"], low=-2, high=2)
+    return fact_check(json.dumps({**data, **changes}).encode())
+
+
+def test_discovery_exact_coverage():
+    result = _discovery(low=-5, high=5, rules=["5", "y+x", "x*y", "x+y", "x-y", "0"])
+    assert result["checked"] == result["total"] == 121
+    assert len(result["comparisons"]) == 15
+    assert all(result[k] == v for k, v in AUTHORITY.items())
+    assert not result["exhausted"] and result["premise_status"] == "NOT_VALIDATED"
+    functions = [lambda x, y: 5, lambda x, y: y+x, lambda x, y: x*y,
+                 lambda x, y: x+y, lambda x, y: x-y, lambda x, y: 0]
+    points = [(x, y) for x in range(-5, 6) for y in range(-5, 6)]
+    for item, function in zip(result["candidates"], functions):
+        failures = [(x, y) for x, y in points if function(x, y) != x+y]
+        assert item["mismatches"] == len(failures)
+        assert item["status"] == ("FALSIFIED" if failures else "SURVIVING")
+        if failures:
+            x, y = failures[0]
+            assert item["first"] == dict(x=x, y=y, expected=str(x+y), actual=str(function(x, y)))
+        else:
+            assert item["first"] is None
+    mapping = dict(zip([c["rule"] for c in result["candidates"]], functions))
+    for comparison in result["comparisons"]:
+        left, right = mapping[comparison["left"]], mapping[comparison["right"]]
+        expected = next((dict(x=x, y=y, left=str(left(x, y)), right=str(right(x, y)))
+                         for x, y in points if left(x, y) != right(x, y)), None)
+        assert comparison["first"] == expected
+
+
+def test_discovery_expanding_range():
+    small = _discovery(low=0, high=0, rules=["x*y", "y+x"])
+    assert small["comparisons"][0]["first"] is None
+    assert all(c["status"] == "SURVIVING" for c in small["candidates"])
+    larger = _discovery(low=0, high=1, rules=["x*y", "y+x"])
+    assert larger["comparisons"][0]["first"] == dict(x=0, y=1, left="0", right="1")
+    assert larger["candidates"][0]["mismatches"] == 3
+    assert _discovery(low=9999, high=9999, rules=["5"])["exhausted"]
+    assert _discovery(low=-9999, high=-9999, rules=["5"])["checked"] == 1
+
+
+@pytest.mark.parametrize("changes", [
+    {"low": True}, {"high": 2.0}, {"high": "2"}, {"high": 1, "low": 2},
+    {"low": -10000, "high": -9999}, {"low": 9999, "high": 10000},
+    {"low": 0, "high": 11}, {"cases": []}, {"checked": 121}, {"rules": ["x**2"]},
+])
+def test_discovery_invalid(changes):
+    with pytest.raises(ValueError):
+        _discovery(**changes)

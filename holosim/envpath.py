@@ -522,7 +522,7 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                     try:
                         result = fact_check(raw)
                     except (ValueError, TypeError, RecursionError, OverflowError):
-                        raise EnvPathError("Check the arithmetic rules and unique input pairs.")
+                        raise EnvPathError("Check the arithmetic rules, input pairs or search range.")
                     self.send_data(200, result)
                     return
                 if recovery:
