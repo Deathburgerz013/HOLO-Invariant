@@ -306,6 +306,34 @@ object containing exactly low and high. Both ranges use discovery limits.
 The response adds proposal to the recomputed source scan. Its ranked count
 is separate from checked. No supplied verdict or prediction is accepted.
 
+## Reconstructing arithmetic examinations
+
+After a successful check, **Save examination JSON** downloads a version 1
+checkpoint for that reply. Save the file before closing the page. It contains
+the entire reply text, quote, check IDs, declared browser times, arithmetic
+requests and explicit parent links (square revision, single pair toggle or
+checked proposal). Unchecked suggestions, model context, tool results, notes
+and verdicts are not included. Treat this local file as potentially private.
+
+After restarting EnvPath, **Restore examination JSON** is available even
+before a model reply. Select the saved file. The token-protected local POST
+/api/examination-reconstruction reads up to 64 KiB and 20 checks, rejects
+duplicate fields, invalid quote membership, malformed checks, inconsistent
+parent links, changed rules and unsupported proposal links. It reruns the same
+arithmetic evaluator for each check and reranks the proposal source when a
+checked proposed input is linked. A withdrawal restores the appropriate
+uncertainty, not the old verdict. No partial checkpoint is reconstructed when
+validation fails. The source SHA-256 identifies the received bytes only.
+
+Recovered replies are explicitly unverified, operator-supplied historical
+text. Their cards can be reexamined or revised and saved as another checkpoint.
+They remain outside model history and retained evidence; restoring does not
+call Ollama, write the chain, establish that the historical events occurred,
+authenticate the reply or validate its interpretation or browser time.
+No conversation is automatically saved, and unsaved checks cannot be
+reconstructed by this feature. Preserve earlier files if retaining revision
+history across separate saves; the download never edits the source file.
+
 ## Checking attribution in a completed reply
 
 Expand the attribution summary to compare the model reply, your message and

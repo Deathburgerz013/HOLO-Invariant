@@ -27,7 +27,7 @@ import webbrowser
 from holosim.config import DEFAULT_CHAIN_FILE
 from holosim.continuity_topology import build_continuity_topology
 from holosim.csv_converter import CsvConversionError, csv_to_json
-from holosim.envpath_fact_check import fact_check
+from holosim.envpath_fact_check import fact_check, reconstruct_examination
 from holosim.envpath_games import make_player_server
 from holosim.envpath_media import search_youtube
 from holosim.envpath_projects import ProjectConflict, ProjectError, ProjectStore
@@ -523,6 +523,13 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                         result = fact_check(raw)
                     except (ValueError, TypeError, RecursionError, OverflowError):
                         raise EnvPathError("Check the arithmetic rules, input pairs or search range.")
+                    self.send_data(200, result)
+                    return
+                if self.path == "/api/examination-reconstruction":
+                    try:
+                        result = reconstruct_examination(raw)
+                    except (ValueError, TypeError, RecursionError, OverflowError):
+                        raise EnvPathError("Invalid examination checkpoint or revision.")
                     self.send_data(200, result)
                     return
                 if recovery:

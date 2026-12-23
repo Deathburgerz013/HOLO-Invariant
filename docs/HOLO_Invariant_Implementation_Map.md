@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH EXAMINATION RECONSTRUCTION                           |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_fact_check.py                 |
+| | INTERFACE: holosim/envpath_ui.py                              |
+| | FOCUSED_TEST: tests/test_envpath.py                           |
+| | SCOPE: Explicit per-reply checkpoint and arithmetic replay   |
+| | BOUNDARY: Validated quote, requests and revision references   |
+| | LIMIT: No automatic retention, authenticity or truth claim   |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH NEXT CONDITION DISCOVERY                              |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_fact_check.py                 |

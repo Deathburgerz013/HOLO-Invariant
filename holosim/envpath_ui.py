@@ -346,7 +346,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <section class="panel evidence" id="workspace-evidence"><div class="panel-head"><div><div class="eyebrow">Retained evidence</div><h2>Find a record</h2></div><button id="refresh" aria-label="Refresh chain status">↻</button></div>
 <form class="search" id="search-form"><input id="query" placeholder="Search retained words…" maxlength="200" aria-label="Search retained evidence" required><button type="submit">Find</button></form>
 <div id="results"><p class="small">Search the selected Holo/Sim chain. Original records and correction links stay visible.</p></div><div id="record" hidden></div></section>
-<section class="panel chat" id="workspace-chat"><div class="panel-head chat-head"><div><div class="eyebrow">Local conversation</div><h2>Workspace chat</h2></div><button id="new-chat">New chat</button></div>
+<section class="panel chat" id="workspace-chat"><div class="panel-head chat-head"><div><div class="eyebrow">Local conversation</div><h2>Workspace chat</h2></div><div><button id="restore-examination" type="button">Restore examination JSON</button><input id="examination-file" type="file" accept=".json,application/json" hidden> <button id="new-chat">New chat</button></div></div><div id="examination-status" class="small" role="status"></div>
 <div id="transcript" role="log" aria-label="Chat transcript"><div id="welcome" class="welcome"><div class="compass" aria-hidden="true">↗</div><h3>Start with a question.</h3><p class="sub">Ask about retained evidence, explore an idea, or prepare a note for review.</p><div class="suggestions"><button data-prompt="Find retained records about continuity and show their correction links.">Find continuity evidence</button><button data-prompt="Help me prepare a short note about an idea I want to explore.">Explore an idea</button></div><p class="small">Review replies to flag uncertainty or propose a correction.<br>Chat uses your local Ollama model.<br>Search and draft export work independently.</p></div></div>
 <form id="chat-form" class="composer"><textarea id="message" maxlength="4000" placeholder="What would you like to work on?" aria-label="Your message" required></textarea><div class="compose-actions"><span id="turn-status" class="small" role="status">Ready</span><div><button id="stop" type="button" disabled>Stop</button> <button id="send" type="submit" class="primary">Send ↗</button></div></div></form></section>
 <section class="panel draft-panel" id="workspace-draft"><div class="panel-head"><div><div class="eyebrow">Before persistence</div><h2>Draft for review</h2></div></div><div class="draft-body">
@@ -447,7 +447,7 @@ function attributionPanel(check,prompt){
     el('strong','Your message'),el('p',prompt));
   return panel;
 }
-function factPanel(number,answer){
+function factPanel(number,answer,recovered=[]){
   const panel=el('details',undefined,'fact-panel');
   panel.append(el('summary','Fact_Check · arithmetic counterexamples'),
     el('p','Choose an exact quote from reply '+number+'. You supply its interpretation. A single mismatch rules out equality on all integer inputs.'));
@@ -469,7 +469,20 @@ function factPanel(number,answer){
   low.value='-2';high.value='2';
   const discover=el('button','Find counterexamples');
   discover.type='button';
-  panel.append(discover,feedback,historyBox);
+  const checkpoint=el('button','Save examination JSON');
+  checkpoint.type='button';checkpoint.disabled=true;
+  panel.append(discover,checkpoint,el('p','Save checks and their source reply to a local file for reconstruction. Does not retain evidence or chat history.'),feedback,historyBox);
+  const records=[];
+  checkpoint.onclick=()=>{
+    const data={type:'fact_check_checkpoint',version:1,reply:number,answer,
+      checks:records.map(({result,...row})=>row)};
+    const blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'});
+    if(blob.size>65536){feedback.textContent='Checkpoint exceeds 64 KiB; cannot save this reply.';return}
+    const link=el('a');link.href=URL.createObjectURL(blob);
+    link.download='examination-reply-'+number+'.json';link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    feedback.textContent='Checkpoint file requested · keep it for reconstruction.';
+  };
   function readRules(){
     const values=[target.value,...rules.value.split(';')].map(value=>value.trim());
     for(const [index,value] of values.entries()){
@@ -499,8 +512,8 @@ function factPanel(number,answer){
     const expressions=readRules();
     if(expressions)check(claim,{...expressions,...range},null);
   };
-  function reexamination(card,claim,result,parent){
-    const id=count, at=new Date().toISOString();
+  function reexamination(card,claim,result,parent,at){
+    const id=count;
     const change=result.change;
     card.append(el('div','Browser time · '+at,'small'));
     if(change){
@@ -560,13 +573,13 @@ function factPanel(number,answer){
         output.append(el('p','Most disagreements, ties by lowest x then y. No target check at this input yet in this proposal.'));
         const test=el('button','Check proposed input');
         test.type='button';
-        test.onclick=()=>check(claim,{...fixed,cases:[{x:w.x,y:w.y,active:true}]},{id,proposal:true});
+        test.onclick=()=>check(claim,{...fixed,cases:[{x:w.x,y:w.y,active:true}]},{id,proposal:true,window:windowBounds});
         output.append(test);
       }catch(error){output.textContent=error.message}
       finally{busy=false;suggest.disabled=false}
     };
     save.onclick=()=>{
-      const report={type:'fact_check_search',version:1,reply:number,claim,id,at,parent,result};
+      const report={type:'fact_check_search',version:1,reply:number,claim,id,at,parent:parent?{id:parent.id,at:parent.at}:null,result};
       const blob=new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'});
       const link=el('a');link.href=URL.createObjectURL(blob);
       link.download='fact-check-'+number+'-'+id+'.json';link.click();
@@ -582,6 +595,18 @@ function factPanel(number,answer){
     busy=true;discover.disabled=run.disabled=true;feedback.textContent='Checking…';
     try{
       const result=await api('fact-check',request);
+      const parent=prior?{id:prior.id,kind:prior.proposal?'proposal':result.comparisons?'square':'toggle',
+        ...(prior.proposal?{window:prior.window}:{})}:null;
+      render({id:count+1,at:new Date().toISOString(),claim,request,parent,result});
+    }catch(error){feedback.textContent=error.message}
+    finally{discover.disabled=run.disabled=false;busy=false}
+  }
+  function render(row){
+      const {claim,request,result,at,parent}=row;
+      const source=parent?records[parent.id-1]:null;
+      const prior=source?{id:source.id,at:source.at,items:source.result.candidates,
+        proposal:parent.kind==='proposal'}:null;
+      records.push(row);checkpoint.disabled=false;
       const card=el('section',undefined,'fact-result');
       card.append(el('strong','Check '+(++count)+' · reply '+number+(prior?(prior.proposal?' · single input proposed from check ':' · revised from check ')+prior.id:'')),
         el('p','“'+claim+'”'),el('div','Target · '+result.target));
@@ -604,7 +629,7 @@ function factPanel(number,answer){
           card.append(compare);
         }
         card.append(el('p','Outside this square inputs remain unchecked. Agreement cannot establish general correctness or validate your interpretation.'));
-        reexamination(card,claim,result,prior);
+        reexamination(card,claim,result,prior,at);
         historyBox.prepend(card);
         feedback.textContent='Search complete · check '+count+'. Earlier checks are unchanged.';
         return;
@@ -617,6 +642,7 @@ function factPanel(number,answer){
             (row.differs?' · counterexample':' · agrees')));
         }
       }
+      card.append(el('div','Browser time · '+at,'small'));
       card.append(el('p','Only selected pairs count. All other inputs remain unchecked. The target and interpretation remain unverified.'));
       const revision={id:count,items:result.candidates};
       const controls=el('div');
@@ -629,8 +655,6 @@ function factPanel(number,answer){
       }
       card.append(controls);historyBox.prepend(card);
       feedback.textContent='Check '+count+' added. Earlier checks stay on this page.';
-    }catch(error){feedback.textContent=error.message}
-    finally{discover.disabled=run.disabled=false;busy=false}
   }
   run.onclick=()=>{
     const claim=quote.value.trim();
@@ -646,8 +670,35 @@ function factPanel(number,answer){
     const expressions=readRules();
     if(expressions)check(claim,{...expressions,cases},null);
   };
+  for(const row of recovered)render(row);
+  if(recovered.length)feedback.textContent='Reconstructed '+count+' checks from checkpoint · arithmetic recomputed.';
   return panel;
 }
+let examinationEpoch=0;
+$('restore-examination').onclick=()=>$('examination-file').click();
+$('examination-file').onchange=async()=>{
+  const input=$('examination-file'), file=input.files[0], status=$('examination-status');
+  input.value='';
+  if(!file)return;
+  if(file.size>65536||!file.size){status.textContent='Choose a nonempty examination JSON of at most 64 KiB.';return}
+  const epoch=examinationEpoch;
+  $('restore-examination').disabled=true;
+  status.textContent='Recomputing examination…';
+  try{
+    const response=await fetch('/api/examination-reconstruction',{method:'POST',
+      headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:file});
+    const data=await response.json();
+    if(epoch!==examinationEpoch)return;
+    if(!response.ok)throw Error(data.error||'Reconstruction failed');
+    const panel=factPanel(data.reply,data.answer,data.checks);panel.open=true;
+    const output=message('assistant',data.answer), box=output.parentElement;
+    box.querySelector('.who').textContent='Recovered reply '+data.reply+' · Unverified';
+    const bar=el('div',undefined,'answer-review');
+    bar.append(el('p','Operator-supplied checkpoint · outside chat history · not retained evidence. Source SHA-256: '+data.source_sha256,'small'),panel);
+    box.append(bar);status.textContent='Examination reconstructed · '+data.checks.length+' checks.';
+  }catch(error){if(epoch===examinationEpoch)status.textContent=error.message}
+  finally{$('restore-examination').disabled=false}
+};
 function finishAnswer(output,prompt,lookups,attribution,origin){
   const number=++answerNumber, answer=output.textContent, box=output.parentElement;
   box.querySelector('.who').textContent='Model reply '+number+' · Unverified';
@@ -716,7 +767,7 @@ $('refresh').onclick=status;$('draft-kind').onchange=()=>{syncTarget();invalidat
 $('prepare').onclick=async()=>{try{notice();const data={kind:$('draft-kind').value,content:$('draft-content').value};if(data.kind==='correction'){if(!target)throw Error('Open an original record and choose a correction target first.');data.target_idx=target.idx;data.target_hash=target.hash}showDraft(await api('draft',data))}catch(e){invalidateDraft();notice(e.message)}};
 $('download').onclick=()=>{if(!draft)return;const blob=new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='envpath-'+draft.kind+'-proposal.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('stop').onclick=async()=>{if(!turn)return;stopped=true;$('turn-status').textContent='Stopping…';try{await api('cancel',{turn_id:turn})}catch(e){notice(e.message)}};
-$('new-chat').onclick=()=>{history=[];contextLabels.clear();answerNumber=0;previousFailures=[];correctionDraft=null;$('message').value='';$('transcript').replaceChildren();$('chat-tool-activity').replaceChildren(el('p','Chat tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
+$('new-chat').onclick=()=>{examinationEpoch++;$('examination-status').textContent='';history=[];contextLabels.clear();answerNumber=0;previousFailures=[];correctionDraft=null;$('message').value='';$('transcript').replaceChildren();$('chat-tool-activity').replaceChildren(el('p','Chat tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
 document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{correctionDraft=null;$('message').value=b.dataset.prompt;$('message').focus()});
 $('message').addEventListener('input',()=>{correctionDraft=null});
 $('message').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(!turn)$('chat-form').requestSubmit()}};

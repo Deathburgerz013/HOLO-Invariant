@@ -1153,3 +1153,41 @@ MODEL_ID: GPT-6
 ROLE: EnvPath next-condition discovery implementation assistant.
 ARTIFACT_REF: holosim/envpath_fact_check.py; holosim/envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_envpath.py covers ranking, bounds, no-choice reasons, target isolation and separate browser checks.
+
+
+### ENTRY-063
+
+ENTRY_ID: ENTRY-063
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: c64f575
+INFORMATION_CLASS: CLAIM
+CONTENT: Add explicit per-reply examination checkpoint export and reconstruction through the existing arithmetic evaluator. Preserve revision links and separate restored text from live model history and retained evidence.
+SOURCE: Operator-provided archive with commit comment c64f5759313f6630694f9009a0f4ab49d1f8b831. Inspected tracked inventory, workflows, pyproject, AGENTS.md, relevant map entries, EnvPath docs, evaluator, route, UI and tests; unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows, live model and independent review pending. Browser clock, historical event authenticity, original interpretation and unattended recovery UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath examination reconstruction implementation assistant.
+ARTIFACT_REF: holosim/envpath_fact_check.py; holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath.py covers arithmetic replay, malformed or inconsistent inputs, fresh HTTP server, browser checkpoint round trip and no chain writes.
+
+
+### ENTRY-064
+
+ENTRY_ID: ENTRY-064
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: c64f575
+INFORMATION_CLASS: CLAIM
+CONTENT: Correct browser assertion to inspect original text rather than CSS-transformed uppercase text. No runtime implementation changed.
+SOURCE: Windows focused run: 529 passed, 1 failed. Corrected isolated reconstruction browser test: 1 passed.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Full corrected suite and independent review pending.
+CORRECTS_ENTRY: ENTRY-063
+MODEL_ID: GPT-6.2
+ROLE: Browser assertion correction.
+ARTIFACT_REF: tests/test_envpath.py
+EVIDENCE_REF: test_examination_restart_in_browser

@@ -1101,3 +1101,212 @@ def test_fact_proposal_no_choice(rules, high, reason):
 def test_fact_proposal_invalid(window):
     with pytest.raises(ValueError):
         _discovery(window=window)
+
+
+def _examination_checkpoint():
+    answer = "One point proves the rule. <img src=x>"
+    fixed = dict(target="x+y", rules=["5", "x+y", "x*y", "x-y"])
+    scan = dict(**fixed, low=0, high=0)
+    selected = dict(**fixed, cases=[dict(x=0, y=1, active=True)])
+    withdrawn = dict(**fixed, cases=[dict(x=0, y=1, active=False)])
+    checks = [
+        (scan, None),
+        (dict(**fixed, low=0, high=10, previous=dict(low=0, high=0)),
+         dict(id=1, kind="square")),
+        (selected, dict(id=1, kind="proposal", window=dict(low=0, high=10))),
+        (withdrawn, dict(id=3, kind="toggle")),
+    ]
+    return dict(type="fact_check_checkpoint", version=1, reply=1, answer=answer,
+                checks=[dict(id=i, claim=answer, at="2026-12-23T17:15:08.423Z",
+                             request=request, parent=parent)
+                        for i, (request, parent) in enumerate(checks, 1)])
+
+
+def test_examination_reconstruction_recomputes_and_reopens():
+    from holosim.envpath_fact_check import reconstruct_examination, fact_check
+    packet = _examination_checkpoint()
+    raw = json.dumps(packet).encode()
+    restored = reconstruct_examination(raw)
+    assert restored["source_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert restored["answer"] == packet["answer"]
+    assert all(restored[key] == val for key, val in AUTHORITY.items())
+    for actual, original in zip(restored["checks"], packet["checks"]):
+        assert {k: v for k, v in actual.items() if k != "result"} == original
+        expected = fact_check(json.dumps(original["request"]).encode())
+        assert actual["result"] == expected
+    assert [c["status"] for c in restored["checks"][2]["result"]["candidates"]] == [
+        "FALSIFIED", "SURVIVING", "FALSIFIED", "FALSIFIED"]
+    assert all(c["status"] == "UNRESOLVED" and not c["observations"]
+               for c in restored["checks"][3]["result"]["candidates"])
+    assert len(restored["checks"]) == 4
+
+
+@pytest.mark.parametrize("mutation", [
+    lambda p: p.update(accepted=True),
+    lambda p: p.update(version=True),
+    lambda p: p.update(checks=[]),
+    lambda p: p["checks"][0].update(result={"accepted": True}),
+    lambda p: p["checks"][0].update(claim="Not in this reply"),
+    lambda p: p["checks"][0].update(at="2026-02-31T00:00:00.000Z"),
+    lambda p: p["checks"][1].update(parent=None),
+    lambda p: p["checks"][1]["request"].update(previous=dict(low=1, high=1)),
+    lambda p: p["checks"][2]["parent"].update(id=3),
+    lambda p: p["checks"][2]["request"]["cases"][0].update(y=2),
+    lambda p: p["checks"][2]["request"].update(target="x-y"),
+    lambda p: p["checks"][3].update(parent=None),
+    lambda p: p["checks"][3]["request"]["cases"][0].update(active=True),
+    lambda p: p["checks"][3]["request"]["cases"][0].update(x=1),
+    lambda p: p["checks"][0]["request"].update(window=dict(low=0, high=2)),
+    lambda p: p["checks"][0]["request"].update(status="SURVIVING"),
+])
+def test_examination_reconstruction_rejects_inconsistent_checkpoint(mutation):
+    from holosim.envpath_fact_check import reconstruct_examination
+    packet = _examination_checkpoint()
+    mutation(packet)
+    with pytest.raises(ValueError):
+        reconstruct_examination(json.dumps(packet).encode())
+
+
+def test_examination_reconstruction_rejects_malformed_bytes():
+    from holosim.envpath_fact_check import reconstruct_examination
+    for raw in (b"", b" " * 65537, b"\xff", b'{"version":1,"version":2}',
+                b'{"type":NaN}', b"[]"):
+        with pytest.raises(ValueError):
+            reconstruct_examination(raw)
+
+
+def test_examination_restart_in_browser(evidence, tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    work, _, _ = evidence
+    before = work.chain_path.read_bytes()
+    answer = _examination_checkpoint()["answer"]
+    seen = []
+
+    def model(endpoint, name, messages, cancel):
+        seen.append(list(messages))
+        yield _chunk(answer)
+
+    def start():
+        server = make_server(work, port=0, transport=model, projects_file=tmp_path/"projects.sqlite3")
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        return server, worker
+
+    def stop(server, worker):
+        server.shutdown()
+        server.server_close()
+        worker.join()
+
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch(channel="chrome")
+        try:
+            server, worker = start()
+            try:
+                page = browser.new_page()
+                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                page.fill("#message", "Which rule?")
+                page.click("#send")
+                panel = page.locator(".fact-panel")
+                panel.locator("summary").first.click()
+                panel.get_by_label("Claim from this reply").fill(answer)
+                panel.get_by_label("Target rule").fill("x+y")
+                panel.get_by_label("Candidates").fill("5;x+y;x*y;x-y")
+                panel.get_by_label("From (inclusive)").fill("0")
+                panel.get_by_label("Through (inclusive)").fill("0")
+                panel.get_by_text("Find counterexamples").click()
+                panel.get_by_text("Search complete", exact=False).wait_for()
+                panel.get_by_label("Through (inclusive)").fill("10")
+                panel.get_by_text("Suggest next input").click()
+                panel.get_by_text("Check proposed input").click()
+                panel.get_by_text("Withdraw (0, 1)").click()
+                panel.get_by_text("5 · UNRESOLVED · reopened", exact=True).wait_for()
+                with page.expect_download() as saved:
+                    panel.get_by_text("Save examination JSON").click()
+                checkpoint = tmp_path/"checkpoint.json"
+                saved.value.save_as(checkpoint)
+                raw = checkpoint.read_bytes()
+                data = json.loads(raw)
+                assert len(data["checks"]) == 3
+                assert all("result" not in row for row in data["checks"])
+                assert data["checks"][2]["parent"] == {"id": 2, "kind": "toggle"}
+                assert len(seen) == 1
+                page.close()
+            finally:
+                stop(server, worker)
+
+            server, worker = start()
+            try:
+                page = browser.new_page()
+                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                assert page.locator(".fact-panel").count() == 0
+                page.locator("#examination-file").set_input_files(checkpoint)
+                page.get_by_text("Examination reconstructed · 3 checks.").wait_for()
+                panel = page.locator(".fact-panel")
+                assert panel.locator(".fact-result").count() == 3
+                assert "5 · UNRESOLVED · reopened" in panel.locator(".fact-result").first.inner_text()
+                assert "single input proposed from check 1" in panel.inner_text()
+                assert "Recovered reply 1 · Unverified" in page.text_content("#transcript")
+                assert hashlib.sha256(raw).hexdigest() in page.inner_text("#transcript")
+                assert page.locator("#transcript img").count() == 0
+                assert len(seen) == 1
+                panel.locator(".fact-result").first.get_by_text("Restore (0, 1)").click()
+                panel.get_by_text("Check 4 · reply 1 · revised from check 3").wait_for()
+                assert "5 · FALSIFIED" in panel.locator(".fact-result").first.inner_text()
+                # Invalid file cannot add partial results.
+                data["checks"][-1]["parent"]["id"] = 99
+                page.locator("#examination-file").set_input_files({
+                    "name": "invalid.json", "mimeType": "application/json",
+                    "buffer": json.dumps(data).encode()})
+                page.get_by_text("Invalid examination checkpoint or revision.").wait_for()
+                assert page.locator(".fact-panel").count() == 1
+                page.fill("#message", "A fresh prompt")
+                page.click("#send")
+                page.wait_for_selector("#send:enabled")
+                assert [m["role"] for m in seen[-1]] == ["system", "user"]
+                assert checkpoint.read_bytes() == raw
+                assert work.chain_path.read_bytes() == before
+            finally:
+                stop(server, worker)
+        finally:
+            browser.close()
+
+
+def test_examination_reconstruction_http_fresh_server(evidence, tmp_path):
+    work, _, _ = evidence
+    before = work.chain_path.read_bytes()
+    packet = _examination_checkpoint()
+    raw = json.dumps(packet).encode()
+    # Write only the operator checkpoint, then recreate the server.
+    checkpoint = tmp_path/"checkpoint.json"
+    checkpoint.write_bytes(raw)
+    def denied_model(*args):
+        raise AssertionError("Reconstruction must not contact model")
+    results = []
+    for _ in range(2):
+        server = make_server(work, port=0, transport=denied_model,
+                             projects_file=tmp_path/"projects.sqlite3")
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        try:
+            token = re.search(r"token='([^']+)'", urlopen(base).read().decode()).group(1)
+            def post(body, **extra):
+                headers = {"Content-Type": "application/json", "X-EnvPath-Token": token, **extra}
+                return urlopen(Request(base+"/api/examination-reconstruction", body,
+                                       headers, method="POST"))
+            with post(checkpoint.read_bytes()) as response:
+                results.append(json.load(response))
+            for body, headers, code in [(b'{"bad":1}', {}, 400),
+                    (raw, {"X-EnvPath-Token": "wrong"}, 403),
+                    (raw, {"Origin": "https://foreign.example"}, 403)]:
+                with pytest.raises(HTTPError) as rejected:
+                    post(body, **headers)
+                assert rejected.value.code == code
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join()
+    assert results[0] == results[1]
+    assert results[1]["checks"][-1]["result"]["candidates"][0]["status"] == "UNRESOLVED"
+    assert checkpoint.read_bytes() == raw
+    assert work.chain_path.read_bytes() == before

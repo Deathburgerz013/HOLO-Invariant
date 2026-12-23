@@ -1,6 +1,8 @@
 """Finite arithmetic counterexamples for operator-supplied interpretations."""
 from itertools import combinations, product
 import json
+import hashlib
+from datetime import datetime
 import re
 
 from holosim.ai_calculator import calculate_expression
@@ -180,5 +182,71 @@ def _report(target, result):
     candidates = result["candidates"]
     return {"target": target, **result,
             "exhausted": all(c["status"] == "FALSIFIED" for c in candidates),
+            "accepted": False, "truth_claimed": False, "premise_status": "NOT_VALIDATED",
+            "write_authority": "NONE", "execution_authority": "NONE"}
+
+
+def reconstruct_examination(raw: bytes) -> dict:
+    """Recompute a bounded, operator-supplied reply checkpoint; never import evidence."""
+    if not 0 < len(raw) <= 64 * 1024:
+        raise ValueError("Oversized checkpoint")
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=_object)
+    if (type(data) is not dict or set(data) != {"type", "version", "reply", "answer", "checks"}
+            or data["type"] != "fact_check_checkpoint" or type(data["version"]) is not int
+            or data["version"] != 1 or type(data["reply"]) is not int
+            or not 1 <= data["reply"] <= 2**31-1 or type(data["answer"]) is not str
+            or type(data["checks"]) is not list or not 1 <= len(data["checks"]) <= 20):
+        raise ValueError("Invalid checkpoint")
+    data["answer"].encode("utf-8")  # Reject escaped lone surrogates.
+    rows = []
+    for index, row in enumerate(data["checks"], 1):
+        if (type(row) is not dict or set(row) != {"id", "at", "claim", "request", "parent"}
+                or type(row["id"]) is not int or row["id"] != index
+                or type(row["claim"]) is not str or not 1 <= len(row["claim"]) <= 400
+                or row["claim"] != row["claim"].strip()
+                or row["claim"] not in data["answer"]
+                or type(row["at"]) is not str
+                or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z", row["at"])):
+            raise ValueError("Invalid checkpoint check")
+        datetime.fromisoformat(row["at"].replace("Z", "+00:00"))
+        request, parent = row["request"], row["parent"]
+        if type(request) is not dict or "window" in request:
+            raise ValueError("Proposal is not a check")
+        result = fact_check(json.dumps(request, ensure_ascii=True).encode("utf-8"))
+        if parent is None:
+            if "previous" in request or any(not c["active"] for c in result.get("cases", [])):
+                raise ValueError("Missing revision parent")
+        else:
+            if (type(parent) is not dict or set(parent) not in (
+                    {"id", "kind"}, {"id", "kind", "window"})
+                    or type(parent["id"]) is not int or not 1 <= parent["id"] < index):
+                raise ValueError("Invalid parent")
+            source = rows[parent["id"]-1]
+            old = source["result"]
+            if (row["claim"] != source["claim"] or result["target"] != old["target"]
+                    or [c["rule"] for c in result["candidates"]] != [c["rule"] for c in old["candidates"]]):
+                raise ValueError("Revision changed claim or rules")
+            kind = parent["kind"]
+            if kind == "square" and set(parent) == {"id", "kind"}:
+                if ("low" not in old or request.get("previous") != {"low": old["low"], "high": old["high"]}):
+                    raise ValueError("Invalid square revision")
+            elif kind == "toggle" and set(parent) == {"id", "kind"}:
+                before, after = old.get("cases"), result.get("cases")
+                if (not before or not after or len(before) != len(after)
+                        or [(c["x"], c["y"]) for c in before] != [(c["x"], c["y"]) for c in after]
+                        or sum(a["active"] != b["active"] for a, b in zip(before, after)) != 1):
+                    raise ValueError("Invalid input revision")
+            elif kind == "proposal" and set(parent) == {"id", "kind", "window"}:
+                if "low" not in old:
+                    raise ValueError("Invalid proposal source")
+                choice = _propose(old, parent["window"])["choice"]
+                if not choice or result.get("cases") != [{"x": choice["x"], "y": choice["y"], "active": True}]:
+                    raise ValueError("Invalid proposed input")
+            else:
+                raise ValueError("Unknown revision kind")
+        rows.append({**row, "result": result})
+    return {"type": data["type"], "version": 1, "reply": data["reply"],
+            "answer": data["answer"], "checks": rows,
+            "source_sha256": hashlib.sha256(raw).hexdigest(),
             "accepted": False, "truth_claimed": False, "premise_status": "NOT_VALIDATED",
             "write_authority": "NONE", "execution_authority": "NONE"}
