@@ -464,18 +464,69 @@ function factPanel(number,answer){
   const run=el('button','Check candidates'), feedback=el('div'), historyBox=el('div');
   run.type='button';feedback.setAttribute('role','status');
   panel.append(el('p','Use x, y, integers, parentheses and + − * (type - for subtraction). Up to 6 rules and 12 distinct pairs from −9999 to 9999.'),
-    run,feedback,historyBox);
+    run,el('strong','Automatic search'),el('div','Uses the target and candidates above. Manual pairs are ignored. Choose up to 11 consecutive integers for both x and y.'));
+  const low=field('From (inclusive)',''), high=field('Through (inclusive)','');
+  low.value='-2';high.value='2';
+  const discover=el('button','Find counterexamples');
+  discover.type='button';
+  panel.append(discover,feedback,historyBox);
+  function readRules(){
+    const values=[target.value,...rules.value.split(';')].map(value=>value.trim());
+    for(const [index,value] of values.entries()){
+      const name=index?'Candidate '+index:'Target rule';
+      if(!value){feedback.textContent=name+' is empty. Enter an expression.';return null}
+      if(/[^xy0-9 +()*-]/.test(value)||value.includes('**')){
+        feedback.textContent=name+' contains unsupported characters or operators. Use x, y, digits, ordinary spaces, parentheses and + - * only.';
+        return null;
+      }
+      if(value.length>48){feedback.textContent=name+' exceeds 48 characters.';return null}
+    }
+    return {target:values[0],rules:values.slice(1)};
+  }
+  discover.onclick=()=>{
+    const claim=quote.value.trim();
+    if(!claim||!answer.includes(claim)){feedback.textContent='Use an exact excerpt of this reply.';return}
+    const bounds=[low.value.trim(),high.value.trim()];
+    const [a,b]=bounds.map(Number);
+    if(bounds.some(v=>!/^-?[0-9]{1,4}$/.test(v))||a>b||b-a>10){
+      feedback.textContent='Choose 1–11 consecutive integers from −9999 to 9999.';return;
+    }
+    const expressions=readRules();
+    if(expressions)check(claim,{...expressions,low:a,high:b},null);
+  };
   let busy=false, count=0;
   async function check(claim,request,prior){
     if(busy)return;
     if(count>=20){feedback.textContent='20 checks reached for this reply.';return}
-    busy=true;run.disabled=true;feedback.textContent='Checking…';
+    busy=true;discover.disabled=run.disabled=true;feedback.textContent='Checking…';
     try{
       const result=await api('fact-check',request);
       const card=el('section',undefined,'fact-result');
       card.append(el('strong','Check '+(++count)+' · reply '+number+(prior?' · revised from check '+prior.id:'')),
         el('p','“'+claim+'”'),el('div','Target · '+result.target));
       if(result.exhausted)card.append(el('strong','EXHAUSTED · all listed rules contradicted. Revisit the candidates or target.'));
+      if(result.comparisons){
+        card.append(el('p','Both inputs from '+result.low+' through '+result.high+' · '+result.checked+' / '+result.total+' ordered pairs checked per rule'));
+        for(const item of result.candidates){
+          const w=item.first;
+          card.append(el('strong',item.rule+' · '+item.status+' · '+item.mismatches+' mismatches'));
+          if(w)card.append(el('div','First counterexample ('+w.x+', '+w.y+') · expected '+w.expected+' · got '+w.actual));
+        }
+        if(result.comparisons.length){
+          const compare=el('details');
+          compare.append(el('summary','Where candidates differ'));
+          for(const pair of result.comparisons){
+            const w=pair.first;
+            compare.append(el('p',pair.left+' vs '+pair.right+' · '+(w?
+              'first difference at ('+w.x+', '+w.y+') · '+w.left+' vs '+w.right:'agree throughout this range')));
+          }
+          card.append(compare);
+        }
+        card.append(el('p','Outside this square inputs remain unchecked. Agreement cannot establish general correctness or validate your interpretation.'));
+        historyBox.prepend(card);
+        feedback.textContent='Search complete · check '+count+'. Earlier checks are unchanged.';
+        return;
+      }
       for(const [i,item] of result.candidates.entries()){
         const reopened=prior&&prior.items[i].status==='FALSIFIED'&&item.status!=='FALSIFIED';
         card.append(el('strong',item.rule+' · '+item.status+(reopened?' · reopened':'')));
@@ -497,7 +548,7 @@ function factPanel(number,answer){
       card.append(controls);historyBox.prepend(card);
       feedback.textContent='Check '+count+' added. Earlier checks stay on this page.';
     }catch(error){feedback.textContent=error.message}
-    finally{run.disabled=false;busy=false}
+    finally{discover.disabled=run.disabled=false;busy=false}
   }
   run.onclick=()=>{
     const claim=quote.value.trim();
@@ -510,7 +561,8 @@ function factPanel(number,answer){
       }
       cases.push({x:Number(parts[0]),y:Number(parts[1]),active:true});
     }
-    check(claim,{target:target.value,rules:rules.value.split(';'),cases},null);
+    const expressions=readRules();
+    if(expressions)check(claim,{...expressions,cases},null);
   };
   return panel;
 }

@@ -193,7 +193,7 @@ Withdraw (2, 2) to reopen 5, then restore it to reproduce the contradiction.
   the target, conditions and candidate list. No replacement is implied.
 
 The local token-protected POST /api/fact-check accepts up to 8192 UTF-8 bytes
-with exactly target, rules and cases. Each rule uses at most 48 characters
+with exactly target, rules and cases for manual checks. Each rule uses at most 48 characters
 with x, y, decimal integers, spaces, parentheses, +, - and explicit *.
 Supply 1–6 distinct trimmed candidate strings and 1–12 distinct integer
 pairs from -9999 through 9999, each with x, y and a boolean active flag.
@@ -208,6 +208,39 @@ stays in the browser for this check. Only expressions and cases go to the
 local endpoint. Results do not enter model history or retained evidence.
 No public retrieval, automatic claim extraction, acceptance or verification
 of a model's understanding occurs.
+
+For both check buttons, the browser trims whitespace around the target and
+each semicolon-separated candidate before submission. The form keeps the
+original text. Internal tabs and unsupported symbols trigger a message
+naming the target or candidate. Use ordinary spaces within expressions.
+The local API continues to validate the submitted rules independently.
+
+### Automatic counterexample discovery
+
+Under Fact_Check, supply an exact excerpt, a target and candidates. Choose
+**From** and **Through** and click **Find counterexamples**. The bounds
+default to -2 and 2. The scan ignores the manual pair field and runs a
+separate check. It leaves previous results and withdrawn cases untouched.
+
+For example, compare `5; x+y; x*y` with `x+y`. Searching 0 through 0
+leaves multiplication and addition tied. Expand to 0 through 1 and open
+**Where candidates differ**. At (0, 1), multiplication gives 0 and
+addition gives 1. Distinct formulas can agree across a whole square.
+
+The same local POST /api/fact-check also accepts exactly target, rules,
+low and high. Both bounds must be integers within -9999 through 9999,
+low <= high and high - low <= 10. The same rule limits and exact calculator
+apply. Every ordered pair in the inclusive square is evaluated, in ascending
+x then ascending y. At most 121 pairs per candidate and 6 candidates are
+allowed. A rejected request supplies no partial verdict.
+
+Each candidate shows its total mismatches and first counterexample if any.
+Pairwise comparisons show the first different outputs for each pair of
+candidates. A difference alone cannot decide which rule is correct.
+SURVIVING covers only the scanned square. The target and the mapping from
+quoted text to rules remain operator choices. The shared 20-check limit,
+page lifetime and authority restrictions apply. To explore withdrawals,
+enter the discovered inputs in a separate manual check.
 
 ## Checking attribution in a completed reply
 

@@ -1,4 +1,5 @@
 """Finite arithmetic counterexamples for operator-supplied interpretations."""
+from itertools import combinations, product
 import json
 import re
 
@@ -27,20 +28,53 @@ def _evaluate(rule, x, y):
     return result["numerator"]
 
 
+def _discover(target, rules, low, high):
+    """Scan the whole square in ascending x, then y, even after a mismatch."""
+    if (type(low) is not int or type(high) is not int or
+            not -9999 <= low <= high <= 9999 or high - low > 10):
+        raise ValueError("Invalid discovery interval")
+    domain = range(low, high + 1)
+    candidates = [{"rule": rule, "status": "SURVIVING", "mismatches": 0,
+                   "first": None} for rule in rules]
+    comparisons = {(i, j): {"left": rules[i], "right": rules[j], "first": None}
+                   for i, j in combinations(range(len(rules)), 2)}
+    checked = 0
+    for x, y in product(domain, repeat=2):
+        expected = _evaluate(target, x, y)
+        values = [_evaluate(rule, x, y) for rule in rules]
+        for item, value in zip(candidates, values):
+            if value != expected:
+                item["mismatches"] += 1
+                item["status"] = "FALSIFIED"
+                if item["first"] is None:
+                    item["first"] = {"x": x, "y": y, "expected": expected, "actual": value}
+        for (i, j), pair in comparisons.items():
+            if pair["first"] is None and values[i] != values[j]:
+                pair["first"] = {"x": x, "y": y, "left": values[i], "right": values[j]}
+        checked += 1
+    return {"low": low, "high": high, "checked": checked, "total": len(domain)**2,
+            "candidates": candidates, "comparisons": list(comparisons.values())}
+
+
 def fact_check(raw: bytes) -> dict:
     """Recompute all active cases. Never trust client verdicts or expected values."""
     if len(raw) > 8192:
         raise ValueError("Oversized check")
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_object)
-    if type(data) is not dict or set(data) != {"target", "rules", "cases"}:
+    if type(data) is not dict or set(data) not in (
+            {"target", "rules", "cases"}, {"target", "rules", "low", "high"}):
         raise ValueError("Invalid fields")
     target = _rule(data["target"])
-    rules, cases = data["rules"], data["cases"]
+    rules = data["rules"]
     if type(rules) is not list or not 1 <= len(rules) <= 6:
         raise ValueError("Invalid candidate count")
     rules = [_rule(rule) for rule in rules]
     if len(set(rules)) != len(rules):
         raise ValueError("Duplicate rule")
+    if "low" in data:
+        scan = _discover(target, rules, data["low"], data["high"])
+        return _report(target, scan)
+    cases = data["cases"]
     if type(cases) is not list or not 1 <= len(cases) <= 12:
         raise ValueError("Invalid case count")
     seen = set()
@@ -71,7 +105,12 @@ def fact_check(raw: bytes) -> dict:
         if any(row["differs"] for row in observations):
             status = "FALSIFIED"
         candidates.append({"rule": rule, "status": status, "observations": observations})
-    return {"target": target, "cases": cases, "candidates": candidates,
+    return _report(target, {"cases": cases, "candidates": candidates})
+
+
+def _report(target, result):
+    candidates = result["candidates"]
+    return {"target": target, **result,
             "exhausted": all(c["status"] == "FALSIFIED" for c in candidates),
             "accepted": False, "truth_claimed": False, "premise_status": "NOT_VALIDATED",
             "write_authority": "NONE", "execution_authority": "NONE"}

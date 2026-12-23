@@ -1081,3 +1081,39 @@ MODEL_ID: GPT-6
 ROLE: EnvPath bounded falsification implementation assistant.
 ARTIFACT_REF: holosim/envpath_fact_check.py; holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_envpath.py covers exact arithmetic, elimination, withdrawal, restoration, input limits, endpoint guards and browser history.
+
+### ENTRY-059
+
+ENTRY_ID: ENTRY-059
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 87cba0e
+INFORMATION_CLASS: CLAIM
+CONTENT: Extended Fact_Check with exhaustive search inside a declared integer square. Reports per-rule mismatch counts, first counterexamples and pairwise distinctions independently of manual cases.
+SOURCE: Reconstructed merged diff and compared with Phase 20 patch. Inspected tracked inventory, AGENTS.md, pyproject, workflow, map, bounded_invariant_breaker, math_test_engine, Fact_Check validation, POST route, UI and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Inputs outside the selected square, premise validity, quote interpretation and unrelated repository coverage UNKNOWN. Windows, live model and independent inspection pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6
+ROLE: EnvPath counterexample discovery implementation assistant.
+ARTIFACT_REF: holosim/envpath_fact_check.py; holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath.py compares exact results with Python arithmetic, includes range expansion, limits, invalid requests and browser interaction.
+
+### ENTRY-060
+
+ENTRY_ID: ENTRY-060
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: Codex
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 87cba0e plus ENTRY-059 patch 4C7AB7158E5D52CE96ECC82C0DA0951CEB82EDA7BF7B6629F987C753211F3FA9
+INFORMATION_CLASS: CLAIM
+CONTENT: Trimmed outer whitespace on each submitted expression in both Fact_Check browser paths. Added field-specific feedback for empty, oversized and unsupported expressions.
+SOURCE: Operator showed a leading tab in the target and a successful retyped scan. Reproduced Invalid rule with a leading tab and inspected factPanel, fact_check and the browser fixture.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows retest and independent review pending. Other causes of rejected input remain possible. No changes to evaluator or authority.
+CORRECTS_ENTRY: ENTRY-059
+MODEL_ID: GPT-6
+ROLE: EnvPath Fact_Check input handling assistant.
+ARTIFACT_REF: holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath.py::test_chat_review_in_browser covers edge whitespace, internal tabs, unsupported symbols and preserved results.
