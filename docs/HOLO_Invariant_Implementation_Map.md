@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH BOUNDED INTERNET SOURCE RETRIEVAL                   |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_internet_open.py              |
+| | INTERFACE: holosim/envpath_ui.py                              |
+| | FOCUSED_TEST: tests/test_envpath_internet_open.py             |
+| | SCOPE: Public HTTPS text projection and body hash             |
+| | BOUNDARY: Explicit opt-in, pinned IPv4, same-turn URL          |
+| | LIMIT: No rendering, truth, replay or automatic retention     |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH BOUNDED INTERNET SEARCH                              |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_internet.py                   |

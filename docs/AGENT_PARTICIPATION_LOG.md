@@ -1229,3 +1229,22 @@ MODEL_ID: GPT-6.2
 ROLE: Windows test portability correction.
 ARTIFACT_REF: tests/test_envpath_internet.py
 EVIDENCE_REF: test_invalid_provider_response_is_not_empty_success
+
+
+### ENTRY-067
+
+ENTRY_ID: ENTRY-067
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 8827d4f
+INFORMATION_CLASS: CLAIM
+CONTENT: Add explicit bounded public HTTPS source retrieval. Permit model retrieval only for an exact URL from a prior successful search round in the same opted-in turn. Render source text separately from unverified previews and retained records.
+SOURCE: Operator-provided archive with commit comment 8827d4f94817370d0030a71e1b53a8026a38f5ea. Inspected AGENTS.md, tracked inventory, workflows, pyproject, relevant map, existing EnvPath server, UI, internet adapter, loopback HTTP observer and tests; unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Live HTTPS, live model, Windows/browser, full suite and independent review pending. Source truth, completeness, public network routing, DNS duration and unrelated coverage UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath bounded internet source retrieval implementation assistant.
+ARTIFACT_REF: holosim/envpath_internet_open.py; holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath_internet_open.py covers URL and DNS rejection, pinned connection and TLS hostname fixture, bounded projection, failure paths, authorization, local guards, browser separation and chain non-mutation.

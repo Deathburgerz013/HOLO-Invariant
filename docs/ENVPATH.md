@@ -169,14 +169,65 @@ Each result records the provider, query, server retrieval time, SHA-256 of
 the received response body, byte count, first-page scope, projection counts,
 and provider-reported availability metadata when present. Raw provider bodies
 are not saved or returned; a hash alone cannot reconstruct them. Links are
-operator-opened, not automatically fetched. Results and snippets are untrusted
+operator-opened, not automatically fetched by the search adapter. Results and snippets are untrusted
 text and cannot grant tool authority or establish that a claim is true or
 false. Empty previews do not prove absence. The model may use them to locate
 potential counterexamples but no external claim evaluator, crawler, index,
-source-page verification or automatic retention is added in this phase.
+source-page verification or automatic retention is provided by search itself.
 Search activity appears separately from retained lookups and does not write
 to the chain. Live provider behavior and Windows/browser validation remain
 subject to separate observation.
+
+### Opt-in internet source retrieval
+
+Add `--internet-open` to enable **Open internet source** in Evidence. This
+is separate from search; neither feature is enabled by default.
+
+```powershell
+python -m holosim.envpath --port 8767 --model llama3.2:1b --internet-search searxng --searxng-port 8080 --internet-open
+```
+
+The manual form sends a URL chosen by the operator. The model may call
+`internet_open` only if both **Allow internet search this turn** and
+**Allow source retrieval this turn** are selected. It must use the exact URL
+from a successful search preview already returned in a previous model round
+of that same turn. A past chat, manual search or model-invented URL cannot
+authorize that call. Both permissions reset on send and New chat; one open
+attempt per turn is permitted within the existing shared tool budget.
+One source request may be in progress at a time.
+
+Only ASCII HTTPS DNS hostnames on the default port and paths (no explicit
+port, credentials, query, fragment, IP literal or backslash) are supported.
+The direct GET uses one IPv4 DNS resolution; if any returned address is
+nonpublic or special-use, the request is rejected. It connects to the selected
+numeric address without resolving again and validates TLS using the original
+hostname. No proxies, cookies, authorization headers, redirects, implicit
+subresources or script execution. IPv6-only sites, sign-in walls, redirects,
+compressed bodies, non-200 responses and unsupported or incomplete content
+fail closed. The deadline is ten seconds with remaining-time socket I/O;
+system DNS and platform TLS setup can have their own timing behavior.
+These restrictions reduce local-address access risks; they are not a general
+network sandbox, and public servers can log requests or have GET side effects.
+Select only non-sensitive public URLs.
+
+At most 1 MiB of UTF-8 or ASCII HTML/plain text is read. The receipt records
+URL, retrieval time, connected IPv4 address, media type, raw response body
+SHA-256 and byte count, plus an independently hashed projection of at most
+6,000 Unicode code points. HTML is lexically parsed, excluding specified
+noncontent tags and explicitly hidden elements; whitespace is normalized.
+This is not a browser rendering, visibility guarantee, complete document,
+verbatim quotation of bytes, or a claim that every string is relevant.
+Truncation is explicit. No raw body is retained or exported by this feature,
+and hashes alone cannot reconstruct it. No source text is executed or saved
+into retained evidence. A later model turn can receive the prior answer as
+chat text, not the prior source receipt as authorization.
+
+The manual endpoint uses the existing token and origin guard. Separate
+**Internet sources** receipts appear in the reply and Tool activity. A
+successful retrieval establishes only that this bounded observation succeeded,
+not that any claim is true, supported, authorized or accepted.
+Claim quotation/comparison, replayable source capture, automated citation
+validation and authenticated browsing remain outside this scope.
 
 ### Review a model reply
 
