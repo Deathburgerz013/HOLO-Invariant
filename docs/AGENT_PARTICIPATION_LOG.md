@@ -1248,3 +1248,22 @@ MODEL_ID: GPT-6.2
 ROLE: EnvPath bounded internet source retrieval implementation assistant.
 ARTIFACT_REF: holosim/envpath_internet_open.py; holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_envpath_internet_open.py covers URL and DNS rejection, pinned connection and TLS hostname fixture, bounded projection, failure paths, authorization, local guards, browser separation and chain non-mutation.
+
+
+### ENTRY-068
+
+ENTRY_ID: ENTRY-068
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: abb77b4
+INFORMATION_CLASS: CLAIM
+CONTENT: Add exact claim and source excerpt examination bound to a completed model reply and same-turn successful retrieval by a process-local HMAC. Keep interpretation operator-supplied and earlier examinations separate; explicit report export only.
+SOURCE: Operator-provided archive with commit comment abb77b4db23961eaabeba139522c654b34e031d3. Inspected AGENTS.md, tracked inventory (1127 paths), workflow inventory, pyproject, relevant map, EnvPath source observation, server, UI, witnessed source membership and focused tests. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Independent review, Windows/browser, full-suite and live model validation pending. Semantic relationships, source truth, completeness and portable receipt authenticity UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath source claim examination implementation assistant.
+ARTIFACT_REF: holosim/envpath_source_claim.py; holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath_source_claim.py covers literal membership, Unicode offsets, tampered receipt rejection, completed-turn binding, local guards, browser separation and chain non-mutation.

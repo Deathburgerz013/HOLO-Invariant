@@ -33,6 +33,7 @@ from holosim.envpath_media import search_youtube
 from holosim.envpath_internet import (InternetSearch, InternetSearchError,
                                      make_brave_search, make_searxng_search, strict_json_object)
 from holosim.envpath_internet_open import InternetOpen, InternetOpenError
+from holosim.envpath_source_claim import SourceClaimError, examine_source_claim, source_binding
 from holosim.envpath_projects import ProjectConflict, ProjectError, ProjectStore
 from holosim.envpath_ui import PAGE
 from holosim.envpath_hardware import hardware_request
@@ -546,6 +547,7 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
     ollama_endpoint(endpoint)
     projects = ProjectStore(projects_file or Path.home() / "EnvPath Projects" / "projects.sqlite3")
     token = secrets.token_urlsafe(32)
+    examination_key = secrets.token_bytes(32)  # Never sent to browser or model.
     turns: dict[str, threading.Event] = {}
     lock = threading.Lock()
 
@@ -622,6 +624,18 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                         result = fact_check(raw)
                     except (ValueError, TypeError, RecursionError, OverflowError):
                         raise EnvPathError("Check the arithmetic rules, input pairs or search range.")
+                    self.send_data(200, result)
+                    return
+                if self.path == "/api/source-claim-examination":
+                    try:
+                        if len(raw) != length:
+                            raise SourceClaimError("Incomplete examination request.")
+                        result = examine_source_claim(raw, examination_key)
+                    except SourceClaimError as exc:
+                        raise EnvPathError(str(exc)) from None
+                    except (ValueError, TypeError, RecursionError, OverflowError, KeyError) as exc:
+                        raise EnvPathError("Invalid source claim examination; check exact excerpts, "
+                                           "interpretation and current-session binding.") from exc
                     self.send_data(200, result)
                     return
                 if self.path == "/api/examination-reconstruction":
@@ -734,7 +748,17 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
 
+            observed_source = None
+
             def emit(value: dict[str, Any]) -> None:
+                nonlocal observed_source
+                if (value.get("event") == "tool" and value.get("name") == "internet_open"
+                        and value["result"].get("type") == "internet_source_observation"
+                        and "error" not in value["result"]):
+                    observed_source = value["result"]
+                if value.get("event") == "done" and observed_source is not None and not cancel.is_set():
+                    value = {**value, "source_claim_binding":
+                             source_binding(examination_key, value["answer"], observed_source)}
                 try:
                     self.wfile.write((_json(value) + "\n").encode("utf-8"))
                     self.wfile.flush()

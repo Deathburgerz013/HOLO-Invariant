@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH SOURCE CLAIM EXAMINATION                             |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_source_claim.py               |
+| | INTERFACE: holosim/envpath_ui.py                              |
+| | FOCUSED_TEST: tests/test_envpath_source_claim.py               |
+| | SCOPE: Exact reply and source excerpt membership              |
+| | BOUNDARY: Completed turn, process-local receipt binding       |
+| | LIMIT: Operator interpretation; no truth or body replay       |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH BOUNDED INTERNET SOURCE RETRIEVAL                   |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_internet_open.py              |

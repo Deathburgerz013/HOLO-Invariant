@@ -718,7 +718,7 @@ $('examination-file').onchange=async()=>{
   }catch(error){if(epoch===examinationEpoch)status.textContent=error.message}
   finally{$('restore-examination').disabled=false}
 };
-function finishAnswer(output,prompt,lookups,attribution,origin,internetLookups=[],sourceOpens=[]){
+function finishAnswer(output,prompt,lookups,attribution,origin,internetLookups=[],sourceOpens=[],sourceClaimBinding=null){
   const number=++answerNumber, answer=output.textContent, box=output.parentElement;
   box.querySelector('.who').textContent='Model reply '+number+' · Unverified';
   const label=el('div','Included in chat history','small context-label');
@@ -751,7 +751,11 @@ function finishAnswer(output,prompt,lookups,attribution,origin,internetLookups=[
   if(sourceOpens.length){
     const web=el('details');web.append(el('summary','Internet sources · '+sourceOpens.length),
       el('p','Retrieved lexical text, unverified and separate from retained records and search previews.'),
-      ...sourceOpens.map(sourceOpenReceipt));bar.append(web);
+      ...sourceOpens.map(r=>{
+        const receipt=sourceOpenReceipt(r);
+        if(!r.error&&sourceClaimBinding)receipt.append(sourceClaimPanel(number,answer,r,sourceClaimBinding));
+        return receipt;
+      }));bar.append(web);
   }
   const review=el('details'), heading=el('summary','Review reply'), notes=el('div');
   const kind=el('select'), input=el('textarea'), add=el('button','Add note');
@@ -816,6 +820,58 @@ $('internet-form').onsubmit=async e=>{
   catch(error){results.textContent=error.message}
   finally{button.disabled=false}
 };
+function sourceClaimPanel(number,answer,source,binding){
+  const panel=el('details',undefined,'fact-panel source-claim-panel');
+  panel.append(el('summary','Examine source claim'),el('p',
+    'Copy exact excerpts from reply '+number+' and this lexical projection. Matching is literal, not a truth check. Your interpretation is separate.'));
+  function field(name){
+    const label=el('label',name),input=el('textarea');input.rows=2;input.maxLength=1200;
+    label.append(input);panel.append(label);return input;
+  }
+  const claim=field('Exact claim from reply'),quote=field('Source wording to check');
+  const relationLabel=el('label','Operator interpretation'),relation=el('select');
+  for(const [value,name] of [['UNRESOLVED','Unresolved'],['SUPPORTS','Supports'],['CONTRADICTS','Contradicts'],['INSUFFICIENT','Insufficient']]){
+    const option=el('option',name);option.value=value;relation.append(option);
+  }
+  relationLabel.append(relation);panel.append(relationLabel);
+  const note=field('Interpretation note (required except unresolved)');
+  const run=el('button','Examine excerpts'),feedback=el('div',undefined,'small'),cards=el('div');
+  run.type='button';feedback.setAttribute('role','status');
+  panel.append(run,feedback,cards,el('p','Checks stay on this page until New chat or reload. Download is explicit; no retained evidence or model history is changed.'));
+  let count=0;
+  run.onclick=async()=>{
+    if(count>=20)return;
+    const request={answer,source,binding,claim:claim.value,source_quote:quote.value,relation:relation.value,note:note.value};
+    run.disabled=true;feedback.textContent='Checking exact membership…';
+    try{
+      const result=await api('source-claim-examination',request);
+      if(!panel.isConnected)return;
+      const card=el('div',undefined,'review-note');
+      card.append(el('strong','Examination '+(++count)+' · '+result.operator_interpretation+' (operator interpretation)'));
+      for(const [name,match] of [['Reply claim',result.claim],['Source wording',result.source_quote]]){
+        card.append(el('strong',name+' · '+match.status+' · '+match.occurrences+' occurrence(s)'),
+          el('pre',match.quote,'preview'));
+        if(match.first_start!==null)card.append(el('div','First span · '+match.first_start+'–'+match.first_end+' (Unicode code points, end exclusive)','small'));
+      }
+      card.append(el('p',result.operator_note),el('div','Reply SHA-256 · '+result.reply_sha256,'hash'),
+        el('div','Projection SHA-256 · '+result.projection_sha256,'hash'),
+        el('p','Session binding matched. Meaning not evaluated. Missing wording does not establish absence from the page.'+
+          (result.text_truncated?' Projection truncated.':'')));
+      const save=el('button','Download examination JSON');save.type='button';
+      save.onclick=()=>{
+        const blob=new Blob([JSON.stringify({type:'source_claim_examination_report',version:1,reply:number,
+          answer,source,result},null,2)],{type:'application/json'});
+        const url=URL.createObjectURL(blob),link=el('a');link.href=url;
+        link.download='source-claim-'+number+'-'+card.dataset.check+'.json';
+        link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      };
+      card.dataset.check=String(count);card.append(save);cards.prepend(card);
+      feedback.textContent='Examination '+count+' added. Earlier interpretations remain visible.';
+    }catch(error){if(panel.isConnected)feedback.textContent=error.message}
+    finally{run.disabled=count>=20;if(count>=20)feedback.textContent='20 examinations reached for this source.'}
+  };
+  return panel;
+}
 function sourceOpenReceipt(r){
   const box=el('div');
   if(r.error){box.append(el('p',r.error));return box}
@@ -852,11 +908,11 @@ const origin=correctionDraft&&correctionDraft.text===$('message').value?correcti
 correctionDraft=null;
 const allowInternet=internetEnabled&&$('internet-turn').checked, allowOpen=allowInternet&&sourceOpenEnabled&&$('source-open-turn').checked;$('internet-turn').checked=false;syncSourceOpen();
 if(prompt===csvChatCommand){$('message').value='';await convertCsvInChat();return}
-let attribution=null;
+let attribution=null,sourceClaimBinding=null;
 const output=message('assistant',''), lookups=[],internetLookups=[],sourceOpens=[];
 output.parentElement.querySelector('.who').textContent='Model reply · Incomplete';
 turn=crypto.randomUUID();stopped=false;busy(true);let completed=false,cancelled=false;
-try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:JSON.stringify({message:prompt,history,turn_id:turn,...(allowInternet?{allow_internet:true}:{}),...(allowOpen?{allow_open:true}:{})})});if(!response.ok){const failure=await response.json();throw Error(failure.error||'Chat unavailable')}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let at;while((at=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,at);buffer=buffer.slice(at+1);if(!line)continue;const event=JSON.parse(line);if(event.event==='delta'){output.textContent+=event.text;$('transcript').scrollTop=$('transcript').scrollHeight}if(event.event==='tool'){output.textContent='';toolEvent(event);retainedLookup(event,lookups);if(event.name==='internet_search')internetLookups.push(event.result);if(event.name==='internet_open')sourceOpens.push(event.result)}if(event.event==='error')throw Error(event.message);if(event.event==='cancelled'){cancelled=true;$('turn-status').textContent='Stopped · partial answer excluded from history'}if(event.event==='done'){attribution=event.attribution;completed=true;output.textContent=event.answer}}if(chunk.done)break}if(completed&&!stopped&&!cancelled){finishAnswer(output,prompt,lookups,attribution,origin,internetLookups,sourceOpens);if($('message').value.trim()===prompt)$('message').value=''}else if(cancelled||stopped){message('error','Stopped. Any partial text above is incomplete and was not added to chat history.')}else throw Error('Stream ended without a completed answer');
+try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:JSON.stringify({message:prompt,history,turn_id:turn,...(allowInternet?{allow_internet:true}:{}),...(allowOpen?{allow_open:true}:{})})});if(!response.ok){const failure=await response.json();throw Error(failure.error||'Chat unavailable')}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let at;while((at=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,at);buffer=buffer.slice(at+1);if(!line)continue;const event=JSON.parse(line);if(event.event==='delta'){output.textContent+=event.text;$('transcript').scrollTop=$('transcript').scrollHeight}if(event.event==='tool'){output.textContent='';toolEvent(event);retainedLookup(event,lookups);if(event.name==='internet_search')internetLookups.push(event.result);if(event.name==='internet_open')sourceOpens.push(event.result)}if(event.event==='error')throw Error(event.message);if(event.event==='cancelled'){cancelled=true;$('turn-status').textContent='Stopped · partial answer excluded from history'}if(event.event==='done'){attribution=event.attribution;sourceClaimBinding=event.source_claim_binding||null;completed=true;output.textContent=event.answer}}if(chunk.done)break}if(completed&&!stopped&&!cancelled){finishAnswer(output,prompt,lookups,attribution,origin,internetLookups,sourceOpens,sourceClaimBinding);if($('message').value.trim()===prompt)$('message').value=''}else if(cancelled||stopped){message('error','Stopped. Any partial text above is incomplete and was not added to chat history.')}else throw Error('Stream ended without a completed answer');
 }catch(err){invalidateDraft();message('error',err.message);notice(err.message)}finally{turn=null;busy(false);if(!completed||stopped)$('turn-status').textContent=stopped?'Stopped':'Turn incomplete'}};
 
 // Appearance preferences are local UI state, not HOLO evidence or authority.

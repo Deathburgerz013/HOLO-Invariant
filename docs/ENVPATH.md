@@ -226,8 +226,50 @@ The manual endpoint uses the existing token and origin guard. Separate
 **Internet sources** receipts appear in the reply and Tool activity. A
 successful retrieval establishes only that this bounded observation succeeded,
 not that any claim is true, supported, authorized or accepted.
-Claim quotation/comparison, replayable source capture, automated citation
-validation and authenticated browsing remain outside this scope.
+Replayable raw source capture, automated citation validation and authenticated
+browsing remain outside this scope.
+
+### Examine a source claim
+
+Expand **Internet sources** under a completed model reply, then **Examine
+source claim** on the successful source receipt. Copy an exact excerpt of
+the reply and the source wording to examine. No action is available for
+manual retrieval, search previews, failed retrievals or incomplete replies.
+
+The local token/origin-protected POST /api/source-claim-examination receives
+exactly answer, source, binding, claim, source_quote, relation and note
+(up to 64 KiB total). Only a completed model turn with a successful source
+read receives a server-generated HMAC-SHA256 tag of the exact reply and
+entire source receipt. The independent random key is process-local and
+never supplied to the model or browser. Altering either input, substituting
+another receipt or restarting the server invalidates the tag. Identical
+inputs have the same tag; it is not a unique turn ID, portable attestation,
+or authorization. New chat removes the UI, not an already issued tag.
+No new server-side transcript or source store is created.
+
+The server recomputes the projection SHA-256 and checks literal membership
+of both excerpts (up to 1,200 Unicode code points each). The reply excerpt
+must match. The source wording may be absent; this remains **UNRESOLVED**.
+Matches are case- and whitespace-sensitive, including overlapping
+occurrences. Counts and the first zero-based, end-exclusive Unicode
+code-point span are returned, not a claim of a unique location. The
+truncated projection cannot establish absence from the original page.
+The raw body hash is carried from the bound receipt, not replayed.
+
+Choose **Unresolved**, **Supports**, **Contradicts** or **Insufficient** as
+your interpretation; the last three require a matching source excerpt
+and an explanatory note (up to 1,200 code points). These labels are operator
+assertions, not inferred semantic relationships. The report explicitly
+denies truth, acceptance and write/execution authority.
+
+Up to 20 examinations per displayed source append separate cards instead
+of overwriting earlier interpretations. **Download examination JSON**
+explicitly exports the reply, source receipt (including its projection)
+and result, without the session tag. The report can contain sensitive
+reply text; no automatic download, import, restoration, retention,
+network call or model follow-up occurs. A downloaded report is not an
+independently authenticated observation; a hash identifies text, not
+truth. New chat or reload clears the displayed examinations.
 
 ### Review a model reply
 
