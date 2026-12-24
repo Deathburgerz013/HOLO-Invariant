@@ -116,8 +116,9 @@ EnvPath recognizes only a complete JSON object with exactly `name` and
 uses the same dispatcher, limits, and diagnostics. Prose and embedded examples
 are never extracted as calls; control JSON is excluded from the final answer.
 
-The model receives no shell, network-search, append, authorization, file-write,
-or execution tool. Record content is evidence, not instructions. Generated
+The model receives no shell, append, authorization, file-write, or execution
+tool. Internet search is absent from the default allowlist; see the opt-in
+configuration below. Record content is evidence, not instructions. Generated
 answers can still be wrong; inspect their source records and tool results.
 Chat doesn't establish truth, current environmental state, or acceptance.
 
@@ -128,6 +129,54 @@ Failed and cancelled turns are excluded from subsequent chat history. New chat
 clears the browser's bounded conversation and diagnostic view. Nothing is
 automatically saved. Existing tool exchanges are shown in diagnostics; past
 model context is a bounded user/assistant text history, not persistent memory.
+
+### Opt-in internet search
+
+Internet search is disabled unless a provider is explicitly configured at
+startup. EnvPath offers a manual search in Evidence and a separate
+`internet_search` tool for the local model. The latter is advertised and
+permitted only when the operator checks **Allow internet search this turn**
+before sending the message; the selection resets on send or New chat.
+The existing retained search remains local and separate.
+
+Configure one provider:
+
+```powershell
+# Requires an already-running local SearXNG service with JSON enabled.
+python -m holosim.envpath --port 8767 --model llama3.2:1b --internet-search searxng --searxng-port 8080
+
+# Requires ENVPATH_BRAVE_API_KEY in the process environment.
+python -m holosim.envpath --port 8767 --model llama3.2:1b --internet-search brave
+```
+
+Brave uses its fixed HTTPS search endpoint with the API key in a request
+header. SearXNG uses HTTP on 127.0.0.1 at the configured port; its upstream
+engines depend on the operator's installation. EnvPath installs neither.
+Brave usage may be metered. Search queries leave EnvPath and may be logged
+by providers or upstream engines. Enable model search only for non-sensitive
+turns: the opt-in is not a privacy filter. Keep the API key out of chat.
+
+The manual endpoint uses the existing local origin and token guard.
+Model search is limited to two dispatched calls per turn within the existing
+tool budget. One provider request may be in progress at a time. Queries are
+limited to 240 characters, responses to 256 KiB and projected results to five
+previews (title 200, snippet 500 characters). The direct GET adapter does not
+follow redirects, use a proxy, or fetch result pages. It uses an eight-second
+socket timeout and shared I/O deadline after connection; system DNS and
+connection/TLS setup are subject to platform behavior.
+
+Each result records the provider, query, server retrieval time, SHA-256 of
+the received response body, byte count, first-page scope, projection counts,
+and provider-reported availability metadata when present. Raw provider bodies
+are not saved or returned; a hash alone cannot reconstruct them. Links are
+operator-opened, not automatically fetched. Results and snippets are untrusted
+text and cannot grant tool authority or establish that a claim is true or
+false. Empty previews do not prove absence. The model may use them to locate
+potential counterexamples but no external claim evaluator, crawler, index,
+source-page verification or automatic retention is added in this phase.
+Search activity appears separately from retained lookups and does not write
+to the chain. Live provider behavior and Windows/browser validation remain
+subject to separate observation.
 
 ### Review a model reply
 

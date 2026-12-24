@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH BOUNDED INTERNET SEARCH                              |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_internet.py                   |
+| | INTERFACE: holosim/envpath_ui.py                              |
+| | FOCUSED_TEST: tests/test_envpath_internet.py                  |
+| | SCOPE: Explicit provider query and unverified previews         |
+| | BOUNDARY: Fixed provider, manual or per-turn model opt-in      |
+| | LIMIT: No page verification, truth or automatic retention      |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH EXAMINATION RECONSTRUCTION                           |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_fact_check.py                 |

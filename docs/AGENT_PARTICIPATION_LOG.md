@@ -1191,3 +1191,41 @@ MODEL_ID: GPT-6.2
 ROLE: Browser assertion correction.
 ARTIFACT_REF: tests/test_envpath.py
 EVIDENCE_REF: test_examination_restart_in_browser
+
+
+### ENTRY-065
+
+ENTRY_ID: ENTRY-065
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: c69a273
+INFORMATION_CLASS: CLAIM
+CONTENT: Add opt-in bounded internet search using a configured fixed provider. Expose manual search and per-turn authorized model search without treating previews as retained evidence or verified truth.
+SOURCE: Operator-provided archive with commit comment c69a27309f3f382fe8897ded242d4d4f2c72b276. Inspected AGENTS.md, EnvPath server, tool dispatcher, UI, bounded observer, documentation and tests.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Live provider, live model, Windows/browser, full suite and independent review pending. Provider completeness, source truth, remote query retention and unrelated coverage UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath internet search implementation assistant.
+ARTIFACT_REF: holosim/envpath_internet.py; holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: tests/test_envpath_internet.py covers bounded projection, provider transport, per-turn authorization, local guards, separate preview rendering and non-mutation.
+
+
+### ENTRY-066
+
+ENTRY_ID: ENTRY-066
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: c69a273
+INFORMATION_CLASS: CLAIM
+CONTENT: Assign a short pytest parameter ID to the oversized provider response case. Payload and production implementation unchanged.
+SOURCE: Windows pytest environment variable length error. Corrected isolated test: 9 passed. Corrected focused suite: 219 passed.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Full suite, live provider, live model and independent correction review pending.
+CORRECTS_ENTRY: ENTRY-065
+MODEL_ID: GPT-6.2
+ROLE: Windows test portability correction.
+ARTIFACT_REF: tests/test_envpath_internet.py
+EVIDENCE_REF: test_invalid_provider_response_is_not_empty_success

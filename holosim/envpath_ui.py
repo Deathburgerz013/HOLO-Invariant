@@ -41,6 +41,11 @@ button:hover:not(:disabled) {background:var(--surface-hover)}
 .appearance-toggle {margin-left:auto}
 .appearance-panel {position:fixed;z-index:20;right:16px;top:72px;width:min(340px,calc(100vw - 32px));padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 12px 42px #0008}
 .appearance-panel[hidden] {display:none}
+#internet-form[hidden],#internet-turn-label[hidden]{display:none!important}
+#internet-panel{padding:12px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#internet-panel .search{padding:8px 0}
+#internet-turn-label{display:block;margin-top:8px;font-weight:400}
+#internet-turn{width:auto;margin-right:5px}
 .appearance-panel h2 {margin:0 0 12px;font-size:18px}
 .appearance-panel label {display:block;margin:12px 0}
 .appearance-panel select,.appearance-panel input[type="color"] {display:block;width:100%;margin-top:6px}
@@ -345,10 +350,12 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <div class="layout" id="workspace-layout">
 <section class="panel evidence" id="workspace-evidence"><div class="panel-head"><div><div class="eyebrow">Retained evidence</div><h2>Find a record</h2></div><button id="refresh" aria-label="Refresh chain status">↻</button></div>
 <form class="search" id="search-form"><input id="query" placeholder="Search retained words…" maxlength="200" aria-label="Search retained evidence" required><button type="submit">Find</button></form>
-<div id="results"><p class="small">Search the selected Holo/Sim chain. Original records and correction links stay visible.</p></div><div id="record" hidden></div></section>
+<div id="results"><p class="small">Search the selected Holo/Sim chain. Original records and correction links stay visible.</p></div><div id="record" hidden></div>
+<details id="internet-panel" data-internet-provider="off"><summary>Internet search</summary><p class="small" id="internet-notice">Internet search is disabled. Configure a provider when starting EnvPath.</p>
+<form id="internet-form" class="search" hidden><input id="internet-query" maxlength="240" placeholder="Search the internet…" aria-label="Internet query" required><button id="internet-run" type="submit">Search internet</button></form><div id="internet-results" role="status"></div></details></section>
 <section class="panel chat" id="workspace-chat"><div class="panel-head chat-head"><div><div class="eyebrow">Local conversation</div><h2>Workspace chat</h2></div><div><button id="restore-examination" type="button">Restore examination JSON</button><input id="examination-file" type="file" accept=".json,application/json" hidden> <button id="new-chat">New chat</button></div></div><div id="examination-status" class="small" role="status"></div>
 <div id="transcript" role="log" aria-label="Chat transcript"><div id="welcome" class="welcome"><div class="compass" aria-hidden="true">↗</div><h3>Start with a question.</h3><p class="sub">Ask about retained evidence, explore an idea, or prepare a note for review.</p><div class="suggestions"><button data-prompt="Find retained records about continuity and show their correction links.">Find continuity evidence</button><button data-prompt="Help me prepare a short note about an idea I want to explore.">Explore an idea</button></div><p class="small">Review replies to flag uncertainty or propose a correction.<br>Chat uses your local Ollama model.<br>Search and draft export work independently.</p></div></div>
-<form id="chat-form" class="composer"><textarea id="message" maxlength="4000" placeholder="What would you like to work on?" aria-label="Your message" required></textarea><div class="compose-actions"><span id="turn-status" class="small" role="status">Ready</span><div><button id="stop" type="button" disabled>Stop</button> <button id="send" type="submit" class="primary">Send ↗</button></div></div></form></section>
+<form id="chat-form" class="composer"><textarea id="message" maxlength="4000" placeholder="What would you like to work on?" aria-label="Your message" required></textarea><label id="internet-turn-label" hidden><input id="internet-turn" type="checkbox"> Allow internet search this turn · queries leave this computer; avoid private data</label><div class="compose-actions"><span id="turn-status" class="small" role="status">Ready</span><div><button id="stop" type="button" disabled>Stop</button> <button id="send" type="submit" class="primary">Send ↗</button></div></div></form></section>
 <section class="panel draft-panel" id="workspace-draft"><div class="panel-head"><div><div class="eyebrow">Before persistence</div><h2>Draft for review</h2></div></div><div class="draft-body">
 <label>Draft type<select id="draft-kind"><option value="note">New note</option><option value="correction">Correction proposal</option></select></label>
 <label>Content<textarea id="draft-content" maxlength="4000" placeholder="Write a note, or propose a correction…"></textarea></label>
@@ -359,6 +366,10 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 ''' + hardware_ui.HTML + r'''<script nonce="__TOKEN__">
 'use strict';
 const $=id=>document.getElementById(id),token='__TOKEN__';let history=[],turn=null,target=null,draft=null,stopped=false;
+const internetProvider=$('internet-panel').dataset.internetProvider;
+const internetEnabled=internetProvider!=='off';
+$('internet-form').hidden=!internetEnabled;$('internet-turn-label').hidden=!internetEnabled;
+if(internetEnabled)$('internet-notice').textContent='Provider: '+internetProvider+' · queries leave the local workspace. Only unverified previews are returned.';
 function notice(text=''){$('notice').textContent=text}
 async function api(route, data) {
   const response = await fetch('/api/' + route, {
@@ -375,7 +386,7 @@ async function api(route, data) {
   return result;
 }
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
-function busy(on){$('send').disabled=on;$('stop').disabled=!on;$('new-chat').disabled=on;$('turn-status').textContent=on?'Working locally…':'Ready'}
+function busy(on){$('internet-turn').disabled=on;$('send').disabled=on;$('stop').disabled=!on;$('new-chat').disabled=on;$('turn-status').textContent=on?'Working locally…':'Ready'}
 async function status(){try{const s=await api('status',{});$('status').replaceChildren(el('div',s.entries?s.entries+' retained records · chain intact':'No retained records yet'),el('div','Model: '+s.model,'small'));$('status').title=s.chain_file+'\nHead: '+(s.head_hash||'empty');notice()}catch(e){$('status').textContent='Evidence unavailable';notice(e.message)}}
 async function search(query){const r=await api('search',{query});$('results').replaceChildren(el('p',r.total_matches+' matches'+(r.results_truncated?' · showing first 12':''),'small'));for(const n of r.matches){const b=el('button',undefined,'source');b.append(el('strong','#'+n.idx+' · '+n.kind),el('span',n.preview+(n.preview_truncated?' … [preview only]':''),'preview'));b.onclick=()=>read(n.idx,n.hash).catch(e=>notice(e.message));$('results').append(b)}if(!r.matches.length)$('results').append(el('p','No match. Try another word.','small'));return r}
 async function read(idx,record_hash){const r=await api('read',{idx,record_hash});showRecord(r);return r}
@@ -699,7 +710,7 @@ $('examination-file').onchange=async()=>{
   }catch(error){if(epoch===examinationEpoch)status.textContent=error.message}
   finally{$('restore-examination').disabled=false}
 };
-function finishAnswer(output,prompt,lookups,attribution,origin){
+function finishAnswer(output,prompt,lookups,attribution,origin,internetLookups=[]){
   const number=++answerNumber, answer=output.textContent, box=output.parentElement;
   box.querySelector('.who').textContent='Model reply '+number+' · Unverified';
   const label=el('div','Included in chat history','small context-label');
@@ -724,6 +735,11 @@ function finishAnswer(output,prompt,lookups,attribution,origin){
       el('p','Historical results from this turn. A lookup does not verify the reply.'),...lookups.map(item=>item.entry));
     bar.append(sources);
   }else bar.append(el('div','No retained lookup this turn','small'));
+  if(internetLookups.length){
+    const web=el('details');web.append(el('summary','Internet searches · '+internetLookups.length),
+      el('p','Unverified provider previews, separate from retained-record attribution. No result pages read.'),
+      ...internetLookups.map(internetReceipt));bar.append(web);
+  }
   const review=el('details'), heading=el('summary','Review reply'), notes=el('div');
   const kind=el('select'), input=el('textarea'), add=el('button','Add note');
   kind.setAttribute('aria-label','Review type');
@@ -761,25 +777,52 @@ function finishAnswer(output,prompt,lookups,attribution,origin){
   bar.append(review,factPanel(number,answer));box.append(bar);
   $('transcript').scrollTop=$('transcript').scrollHeight;
 }
-function toolEvent(event){const d=el('details');d.open=appearance.expandToolErrors&&Boolean(event.result.error);d.append(el('summary',event.name+(event.result.error?' · failed':' · returned')),el('pre',JSON.stringify(event.result,null,2)));$('chat-tool-activity').append(d);if(event.name==='prepare_draft'&&!event.result.error)showDraft(event.result)}
+function internetReceipt(r){
+  const box=el('div');
+  if(r.error){box.append(el('p',r.error));return box}
+  box.append(el('strong',r.provider+' · '+r.returned+' previews · unverified'),
+    el('p','Query · '+r.query),el('div','Retrieved · '+r.retrieved_at,'small'),
+    el('div','Response SHA-256 · '+r.response_sha256,'hash'),
+    el('p','First provider page only · '+r.provider_rows+' rows · '+r.invalid_rows+' invalid · '+r.omitted_valid_rows+' omitted. Source pages were not read.','small'));
+  if(r.provider_reported_more_results!==null)box.append(el('p','Provider reports more results: '+r.provider_reported_more_results,'small'));
+  if(r.provider_reported_unresponsive_engines!==null)box.append(el('p','Provider reports unresponsive engines: '+r.provider_reported_unresponsive_engines,'small'));
+  for(const item of r.results){
+    const row=el('div',undefined,'source'), link=el('a',item.url,'hash');
+    link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';
+    row.append(el('strong',item.rank+'. '+item.title),link,
+      el('p',item.snippet+(item.text_truncated?' [text truncated]':''),'preview'));
+    box.append(row);
+  }
+  return box;
+}
+$('internet-form').onsubmit=async e=>{
+  e.preventDefault();if(!internetEnabled)return;
+  const input=$('internet-query'), button=$('internet-run'),results=$('internet-results');
+  button.disabled=true;results.textContent='Searching provider…';
+  try{results.replaceChildren(internetReceipt(await api('internet-search',{query:input.value})))}
+  catch(error){results.textContent=error.message}
+  finally{button.disabled=false}
+};
+function toolEvent(event){const d=el('details');d.open=appearance.expandToolErrors&&Boolean(event.result.error);d.append(el('summary',event.name+(event.result.error?' · failed':' · returned')),event.name==='internet_search'?internetReceipt(event.result):el('pre',JSON.stringify(event.result,null,2)));$('chat-tool-activity').append(d);if(event.name==='prepare_draft'&&!event.result.error)showDraft(event.result)}
 $('search-form').onsubmit=async e=>{e.preventDefault();try{notice();await search($('query').value)}catch(err){notice(err.message)}};
 $('refresh').onclick=status;$('draft-kind').onchange=()=>{syncTarget();invalidateDraft()};$('draft-content').oninput=invalidateDraft;
 $('prepare').onclick=async()=>{try{notice();const data={kind:$('draft-kind').value,content:$('draft-content').value};if(data.kind==='correction'){if(!target)throw Error('Open an original record and choose a correction target first.');data.target_idx=target.idx;data.target_hash=target.hash}showDraft(await api('draft',data))}catch(e){invalidateDraft();notice(e.message)}};
 $('download').onclick=()=>{if(!draft)return;const blob=new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='envpath-'+draft.kind+'-proposal.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('stop').onclick=async()=>{if(!turn)return;stopped=true;$('turn-status').textContent='Stopping…';try{await api('cancel',{turn_id:turn})}catch(e){notice(e.message)}};
-$('new-chat').onclick=()=>{examinationEpoch++;$('examination-status').textContent='';history=[];contextLabels.clear();answerNumber=0;previousFailures=[];correctionDraft=null;$('message').value='';$('transcript').replaceChildren();$('chat-tool-activity').replaceChildren(el('p','Chat tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
+$('new-chat').onclick=()=>{$('internet-turn').checked=false;examinationEpoch++;$('examination-status').textContent='';history=[];contextLabels.clear();answerNumber=0;previousFailures=[];correctionDraft=null;$('message').value='';$('transcript').replaceChildren();$('chat-tool-activity').replaceChildren(el('p','Chat tool results appear here.','small'));invalidateDraft();$('turn-status').textContent='New chat · history cleared'};
 document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{correctionDraft=null;$('message').value=b.dataset.prompt;$('message').focus()});
 $('message').addEventListener('input',()=>{correctionDraft=null});
 $('message').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(!turn)$('chat-form').requestSubmit()}};
 $('chat-form').onsubmit=async e=>{e.preventDefault();if(turn||csvChatPending)return;const prompt=$('message').value.trim();if(!prompt)return;notice();message('user',prompt);
 const origin=correctionDraft&&correctionDraft.text===$('message').value?correctionDraft:null;
 correctionDraft=null;
+const allowInternet=internetEnabled&&$('internet-turn').checked;$('internet-turn').checked=false;
 if(prompt===csvChatCommand){$('message').value='';await convertCsvInChat();return}
 let attribution=null;
-const output=message('assistant',''), lookups=[];
+const output=message('assistant',''), lookups=[],internetLookups=[];
 output.parentElement.querySelector('.who').textContent='Model reply · Incomplete';
 turn=crypto.randomUUID();stopped=false;busy(true);let completed=false,cancelled=false;
-try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:JSON.stringify({message:prompt,history,turn_id:turn})});if(!response.ok){const failure=await response.json();throw Error(failure.error||'Chat unavailable')}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let at;while((at=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,at);buffer=buffer.slice(at+1);if(!line)continue;const event=JSON.parse(line);if(event.event==='delta'){output.textContent+=event.text;$('transcript').scrollTop=$('transcript').scrollHeight}if(event.event==='tool'){output.textContent='';toolEvent(event);retainedLookup(event,lookups)}if(event.event==='error')throw Error(event.message);if(event.event==='cancelled'){cancelled=true;$('turn-status').textContent='Stopped · partial answer excluded from history'}if(event.event==='done'){attribution=event.attribution;completed=true;output.textContent=event.answer}}if(chunk.done)break}if(completed&&!stopped&&!cancelled){finishAnswer(output,prompt,lookups,attribution,origin);if($('message').value.trim()===prompt)$('message').value=''}else if(cancelled||stopped){message('error','Stopped. Any partial text above is incomplete and was not added to chat history.')}else throw Error('Stream ended without a completed answer');
+try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-EnvPath-Token':token},body:JSON.stringify({message:prompt,history,turn_id:turn,...(allowInternet?{allow_internet:true}:{})})});if(!response.ok){const failure=await response.json();throw Error(failure.error||'Chat unavailable')}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let at;while((at=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,at);buffer=buffer.slice(at+1);if(!line)continue;const event=JSON.parse(line);if(event.event==='delta'){output.textContent+=event.text;$('transcript').scrollTop=$('transcript').scrollHeight}if(event.event==='tool'){output.textContent='';toolEvent(event);retainedLookup(event,lookups);if(event.name==='internet_search')internetLookups.push(event.result)}if(event.event==='error')throw Error(event.message);if(event.event==='cancelled'){cancelled=true;$('turn-status').textContent='Stopped · partial answer excluded from history'}if(event.event==='done'){attribution=event.attribution;completed=true;output.textContent=event.answer}}if(chunk.done)break}if(completed&&!stopped&&!cancelled){finishAnswer(output,prompt,lookups,attribution,origin,internetLookups);if($('message').value.trim()===prompt)$('message').value=''}else if(cancelled||stopped){message('error','Stopped. Any partial text above is incomplete and was not added to chat history.')}else throw Error('Stream ended without a completed answer');
 }catch(err){invalidateDraft();message('error',err.message);notice(err.message)}finally{turn=null;busy(false);if(!completed||stopped)$('turn-status').textContent=stopped?'Stopped':'Turn incomplete'}};
 
 // Appearance preferences are local UI state, not HOLO evidence or authority.
