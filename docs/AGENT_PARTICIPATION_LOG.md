@@ -1267,3 +1267,22 @@ MODEL_ID: GPT-6.2
 ROLE: EnvPath source claim examination implementation assistant.
 ARTIFACT_REF: holosim/envpath_source_claim.py; holosim/envpath.py; holosim/envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: tests/test_envpath_source_claim.py covers literal membership, Unicode offsets, tampered receipt rejection, completed-turn binding, local guards, browser separation and chain non-mutation.
+
+
+### ENTRY-069
+
+ENTRY_ID: ENTRY-069
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: cbb9205
+INFORMATION_CLASS: CLAIM
+CONTENT: Observe committed endpoint tree deltas and isolated pytest collection identity changes, with separate supplied current-run JUnit rows. Extend existing main-push and PR CI reporting, preserve PR collection loss gate, and publish explicit observation artifacts without a progress score or promotion.
+SOURCE: Operator-provided archive with commit comment cbb92056e93c7740942d8dbf7d4b71c08f18de96. Inspected AGENTS.md, tracked inventory (1129 paths), workflows, pyproject, relevant implementation map, README status, collection comparator and CI gate, pytest diagnostics and tests. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Full pytest, Windows and live GitHub workflow validation plus independent review pending. Historical outcome deltas, test equivalence, capability progress, and long-term artifact availability UNKNOWN.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: Repository progress observer implementation assistant.
+ARTIFACT_REF: holosim/repository_progress.py; .github/workflows/test.yml; docs/REPOSITORY_PROGRESS.md
+EVIDENCE_REF: tests/test_repository_progress.py exercises real Git endpoint deltas, collection delegation, missing baselines, runtime rows, exclusive report output, gate outcomes and non-mutation of tracked workspace.

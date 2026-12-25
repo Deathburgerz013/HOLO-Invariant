@@ -1,0 +1,165 @@
+"""Real Git fixtures for bounded repository comparison and report output."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from holosim import repository_progress as progress
+from holosim.pytest_collection_continuity import (
+    compare_pytest_collections, observe_pytest_collection,
+)
+
+
+class RepositoryProgressTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.git("init")
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.invalid")
+        self.put("holosim/a.py", "x = 1\n")
+        self.put("tests/test_a.py", "def test_a(): pass\n")
+        self.base = self.commit("first")
+        self.put("holosim/a.py", "x = 2\n")
+        (self.repo / "tests/test_a.py").unlink()
+        self.put("tests/test_b.py", "def test_b(): pass\n")
+        self.put("docs/note.md", "note\n")
+        self.head = self.commit("next")
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.repo), *args],
+                                       stderr=subprocess.DEVNULL).decode().strip()
+
+    def put(self, path, text):
+        target = self.repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def test_committed_tree_ignores_dirty_checkout(self):
+        self.put("holosim/a.py", "dirty")
+        self.put("untracked.txt", "untracked")
+        before = self.git("status", "--porcelain")
+        result = progress.observe(self.repo)
+        self.assertEqual(result["base_commit"], self.base)
+        self.assertEqual(result["head_commit"], self.head)
+        self.assertEqual(result["tree"]["counts"]["tests"], {"ADDED": 1, "REMOVED": 1, "MODIFIED": 0})
+        self.assertEqual(result["tree"]["counts"]["implementation"]["MODIFIED"], 1)
+        self.assertEqual(result["tree"]["counts"]["documentation"]["ADDED"], 1)
+        self.assertEqual(result["collection"]["status"], "NOT_REQUESTED")
+        self.assertEqual(result["runtime"]["baseline_outcomes"], "UNKNOWN")
+        self.assertEqual(result["semantic_progress"], "NOT_EVALUATED")
+        self.assertEqual(result, progress.observe(self.repo / "holosim"))
+        self.assertEqual(self.git("status", "--porcelain"), before)
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["write_authority"], "NONE")
+        digest = result.pop("receipt_sha256")
+        self.assertEqual(digest, hashlib.sha256(json.dumps(result, sort_keys=True,
+                         separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()).hexdigest())
+
+    def test_explicit_range_and_identical(self):
+        self.put("docs/another.md", "next")
+        third = self.commit("third")
+        result = progress.observe(self.repo, base_sha=self.base, head_sha=third)
+        self.assertEqual(result["comparison_scope"], "ENDPOINTS_ONLY")
+        self.assertEqual(result["tree"]["counts"]["documentation"]["ADDED"], 2)
+        same = progress.observe(self.repo, base_sha=self.head, head_sha=self.head)
+        self.assertEqual(same["tree"]["changes"], [])
+
+    def test_root_missing_and_nonancestor(self):
+        root = progress.observe(self.repo, head_sha=self.base, collect=True)
+        self.assertEqual(root["tree"]["status"], "UNKNOWN")
+        self.assertEqual(root["collection"]["status"], "UNAVAILABLE")
+        bad = progress.observe(self.repo, base_sha="0"*40)
+        self.assertEqual(bad["tree"]["status"], "UNKNOWN")
+        unrelated = progress.observe(self.repo, base_sha=self.head, head_sha=self.base)
+        self.assertEqual(unrelated["ancestry"], "UNKNOWN_OR_NON_ANCESTOR")
+        self.assertEqual(unrelated["tree"]["status"], "UNKNOWN")
+
+    def test_invalid_head_rejected(self):
+        for invalid in ("--help", ""):
+            with self.assertRaises(progress.ProgressError):
+                progress.observe(self.repo, head_sha=invalid)
+
+    def test_collection_uses_committed_detached_worktree(self):
+        self.put("holosim/a.py", "dirty")
+        worktrees = self.git("worktree", "list")
+        baseline = observe_pytest_collection(node_ids=["literal:old"])
+        current = observe_pytest_collection(node_ids=["literal:new"])
+        def compare(checkout, base):
+            self.assertEqual(base, self.base)
+            self.assertEqual((checkout / "holosim/a.py").read_text().strip(), "x = 2")
+            self.assertNotEqual(checkout, self.repo)
+            return compare_pytest_collections(previous=baseline, current=current)
+        with patch.object(progress, "compare_revisions", side_effect=compare):
+            r = progress.observe(self.repo, collect=True)
+        self.assertEqual(r["collection"]["status"], "LOSS_DETECTED")
+        self.assertEqual(r["collection"]["previous_count"], r["collection"]["current_count"])
+        self.assertEqual(r["collection"]["missing"], ["literal:old"])
+        self.assertEqual(r["collection"]["added"], ["literal:new"])
+        self.assertEqual(self.git("worktree", "list"), worktrees)
+        self.assertEqual((self.repo / "holosim/a.py").read_text(), "dirty")
+
+    def test_failed_collection_not_zero(self):
+        worktrees = self.git("worktree", "list")
+        with patch.object(progress, "compare_revisions", side_effect=progress.CollectionGateError("failure")):
+            r = progress.observe(self.repo, collect=True)
+        self.assertEqual(r["collection"]["status"], "UNAVAILABLE")
+        self.assertNotIn("current_count", r["collection"])
+        self.assertEqual(self.git("worktree", "list"), worktrees)
+
+    def test_junit_rows_not_claimed_pass_count(self):
+        report = self.root / "test.xml"
+        raw = b'<testsuite><testcase classname="x" name="a"/><testcase classname="x" name="b"><failure/></testcase><testcase classname="x" name="b"><error/></testcase><testcase classname="x" name="c"><skipped/></testcase><testcase classname="x" name="d"><skipped type="pytest.xfail"/></testcase></testsuite>'
+        report.write_bytes(raw)
+        r = progress.observe(self.repo, junit=report, run_outcome="failure")["runtime"]
+        self.assertEqual(r["counts"], {"no_failure_error_or_skip": 1, "failure": 1, "error": 1,
+                                       "skipped": 1, "xfail_marker": 1})
+        self.assertEqual(r["junit_sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(r["row_count"], 5)
+        self.assertEqual(r["association"], "CALLER_SUPPLIED_NOT_AUTHENTICATED")
+        self.assertEqual(report.read_bytes(), raw)
+
+    def test_bad_junit_is_unavailable(self):
+        report = self.root / "test.xml"
+        for raw in (b"<invalid", b"<testsuite/>", b'<!DOCTYPE x><testsuite/>',
+                    b'<testsuite><testcase name="x"/></testsuite>'):
+            report.write_bytes(raw)
+            r = progress.observe(self.repo, junit=report)["runtime"]
+            self.assertEqual(r["status"], "UNAVAILABLE")
+            self.assertNotIn("counts", r)
+        self.assertEqual(progress.observe(self.repo, junit=self.root/"missing")["runtime"]["status"], "UNAVAILABLE")
+
+    def test_export_exclusive_and_gate_status(self):
+        out = self.root / "progress.json"
+        args = ["--repository", str(self.repo), "--collect", "--require-preserved", "--output", str(out)]
+        for status, code in (("LOSS_DETECTED", 1), ("UNAVAILABLE", 2), ("PRESERVED", 0)):
+            with patch.object(progress, "_collection", return_value={"status": status}):
+                self.assertEqual(progress.main(args), code)
+                self.assertEqual(json.loads(out.read_text())["collection"]["status"], status)
+                original = out.read_bytes()
+                self.assertEqual(progress.main(args), 2)
+                self.assertEqual(out.read_bytes(), original)
+                out.unlink()
+
+    def test_tree_limits(self):
+        with patch.object(progress, "MAX_PATHS", 1):
+            r = progress.observe(self.repo)
+        self.assertEqual(r["tree"]["status"], "UNKNOWN")
+        with patch.object(progress, "MAX_TREE_BYTES", 1):
+            r = progress.observe(self.repo)
+        self.assertEqual(r["tree"]["status"], "UNKNOWN")
+
+
+if __name__ == "__main__":
+    unittest.main()

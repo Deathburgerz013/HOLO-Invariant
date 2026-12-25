@@ -5576,6 +5576,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | REPOSITORY PROGRESS OBSERVER                                  |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/repository_progress.py                |
+| | INTERFACE: .github/workflows/test.yml                         |
+| | FOCUSED_TEST: tests/test_repository_progress.py               |
+| | SCOPE: Commit tree deltas and collected test identities       |
+| | BOUNDARY: Endpoint comparison, supplied runtime rows          |
+| | LIMIT: No semantic progress, historical run comparison       |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH SOURCE CLAIM EXAMINATION                             |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_source_claim.py               |
