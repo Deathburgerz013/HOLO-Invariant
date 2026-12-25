@@ -1305,3 +1305,22 @@ MODEL_ID: GPT-6.2
 ROLE: Repository progress runtime diagnostics correction assistant.
 ARTIFACT_REF: holosim/repository_progress.py; holosim/pytest_correction_snapshot.py; docs/REPOSITORY_PROGRESS.md
 EVIDENCE_REF: tests/test_repository_progress.py exercises bounded size and row limits, missing/unreadable files, invalid XML and identities, summary and receipt reason binding, denied authority and non-mutation.
+
+
+### ENTRY-071
+
+ENTRY_ID: ENTRY-071
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 96eb442
+INFORMATION_CLASS: CLAIM
+CONTENT: Count only the observed explicit empty-classname collection-skip XML marker separately from ordinary testcase rows. Preserve other identity rejection, independent collection continuity, bounds, and denied authority. Do not infer identities or authenticate collection from supplied XML.
+SOURCE: GitHub Tests run 51711773727 job 159857375066 reported MISSING_TESTCASE_IDENTITY. Operator-reported isolated Linux run at 96eb442 matched CI counts and exposed one collection skipped row (tests.test_envpath_ui; missing playwright.sync_api). Operator-reported original XML SHA-256 13eef9269751e14c0938e378fd286401420d0cc2e62ea2fea5e97b01b3c55c2a, 762964 bytes; raw XML not inspected by this assistant. Committed test source confirms optional Playwright import. Inspected AGENTS.md, scratch tracked inventory, workflows, dependencies, implementation map, reader and consumers; changed-file blob identities matched 96eb4424cf9b28b0e3da003fa3292fabae5b0b9d. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Exact Linux reproduction XML replay, Windows, full suite, independent review and live CI correction pending. Original CI raw XML was not preserved; equivalence to reproduced row, marker provenance, and individual uncollected identities UNKNOWN.
+CORRECTS_ENTRY: ENTRY-070
+MODEL_ID: GPT-6.2
+ROLE: Repository progress collection skip representation correction assistant.
+ARTIFACT_REF: holosim/repository_progress.py; docs/REPOSITORY_PROGRESS.md
+EVIDENCE_REF: tests/test_repository_progress.py tests synthetic observed marker shape, separate row counts, exact input hash, no mutation, denied authority, and continued rejection of malformed or ambiguous missing identities.

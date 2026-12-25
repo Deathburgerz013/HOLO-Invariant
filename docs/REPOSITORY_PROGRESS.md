@@ -43,7 +43,17 @@ exit 1 on identity loss, 2 if no preserved observation is available.
 Optional --junit points to a supplied UTF-8 JUnit file (existing 4 MiB reader,
 maximum 20,000 testcase rows); --run-outcome separately records a caller's
 run status. The report hashes the exact XML bytes and records row counts for
-error, failure, skip, pytest.xfail marker and rows without those elements.
+error, failure, skip, pytest.xfail marker, collection skip marker and rows
+without those elements. A narrow exception to the nonempty testcase identity
+requirement records the observed pytest collection-skip shape separately:
+explicit empty classname, nonblank name, exactly one child element (skipped)
+with attributes exactly message="collection skipped" and no nested elements.
+Its text, timing and reported name are not used to establish provenance or
+individual testcase identity. All other missing identities remain rejected.
+The collection_skip_marker count is separate from skipped and does not
+establish the number of uncollected tests; it is a caller-supplied XML row
+marker, not independently authenticated collection evidence. The category
+counts sum to row_count. Older successful receipts omit this new category.
 Rows may repeat; non-strict XPASS may be indistinguishable from pass in XML.
 These are **not** pytest terminal pass counts or a proof of complete execution.
 The association is CALLER_SUPPLIED_NOT_AUTHENTICATED. No historical execution

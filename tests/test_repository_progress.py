@@ -126,11 +126,72 @@ class RepositoryProgressTest(unittest.TestCase):
         report.write_bytes(raw)
         r = progress.observe(self.repo, junit=report, run_outcome="failure")["runtime"]
         self.assertEqual(r["counts"], {"no_failure_error_or_skip": 1, "failure": 1, "error": 1,
-                                       "skipped": 1, "xfail_marker": 1})
+                                       "skipped": 1, "xfail_marker": 1, "collection_skip_marker": 0})
         self.assertEqual(r["junit_sha256"], hashlib.sha256(raw).hexdigest())
         self.assertEqual(r["row_count"], 5)
         self.assertEqual(r["association"], "CALLER_SUPPLIED_NOT_AUTHENTICATED")
         self.assertEqual(report.read_bytes(), raw)
+
+    def test_collection_skip_marker_is_a_separate_runtime_row(self):
+        report = self.root / "test.xml"
+        # Synthetic fixture of the observed pytest marker shape. The text
+        # is deliberately arbitrary; neither its truth nor identity is used.
+        marker = (b'<testcase classname="" name="tests.test_envpath_ui" time="0.000">'
+                  b'<skipped message="collection skipped">unverified detail</skipped></testcase>')
+        for additional, passed, skipped in (
+            (b"", 0, 0),
+            (b'<testcase classname="x" name="ok"/><testcase classname="x" name="ordinary">'
+             b'<skipped message="collection skipped"/></testcase>', 1, 1),
+        ):
+            raw = b"<testsuites><testsuite>" + marker + additional + b"</testsuite></testsuites>"
+            report.write_bytes(raw)
+            receipt = progress.observe(self.repo, junit=report, run_outcome="success")
+            runtime = receipt["runtime"]
+            self.assertEqual(runtime["status"], "RECORDED_ROWS")
+            self.assertEqual(runtime["counts"], {"no_failure_error_or_skip": passed,
+                             "failure": 0, "error": 0, "skipped": skipped, "xfail_marker": 0,
+                             "collection_skip_marker": 1})
+            self.assertEqual(runtime["row_count"], sum(runtime["counts"].values()))
+            self.assertEqual(runtime["junit_sha256"], hashlib.sha256(raw).hexdigest())
+            self.assertEqual(report.read_bytes(), raw)
+            self.assertEqual(receipt["collection"]["status"], "NOT_REQUESTED")
+            self.assertFalse(receipt["accepted"])
+            self.assertEqual(receipt["write_authority"], "NONE")
+            self.assertNotIn("unverified detail", json.dumps(receipt))
+            digest = receipt.pop("receipt_sha256")
+            self.assertEqual(digest, hashlib.sha256(json.dumps(receipt, sort_keys=True,
+                             separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()).hexdigest())
+
+    def test_collection_skip_exception_rejects_ambiguous_rows(self):
+        report = self.root / "test.xml"
+        marker = b'<skipped message="collection skipped"/>'
+        for attrs, body in (
+            (b'name="module"', marker),
+            (b'classname=""', marker),
+            (b'classname="" name=""', marker),
+            (b'classname="" name=" "', marker),
+            (b'classname="" name="module"', b""),
+            (b'classname="" name="module"', b"<failure/>"),
+            (b'classname="" name="module"', b"<error/>"),
+            (b'classname="" name="module"', b"<skipped/>"),
+            (b'classname="" name="module"', b'<skipped message="Collection skipped"/>'),
+            (b'classname="" name="module"', b'<skipped message="collection skipped" type="pytest.xfail"/>'),
+            (b'classname="" name="module"', marker + b"<failure/>"),
+            (b'classname="" name="module"', marker + b"<error/>"),
+            (b'classname="" name="module"', marker + marker),
+            (b'classname="" name="module"', marker + b"<system-out/>"),
+            (b'classname="" name="module"', b'<skipped message="collection skipped"><failure/></skipped>'),
+        ):
+            with self.subTest(attrs=attrs, body=body):
+                raw = (b'<testsuite><testcase classname="x" name="ok"/>'
+                       b"<testcase " + attrs + b">" + body + b"</testcase></testsuite>")
+                report.write_bytes(raw)
+                runtime = progress._runtime(report, "success")
+                self.assertEqual(runtime["status"], "UNAVAILABLE")
+                self.assertEqual(runtime["reason"], "MISSING_TESTCASE_IDENTITY")
+                for field in ("counts", "row_count", "junit_sha256"):
+                    self.assertNotIn(field, runtime)
+                self.assertEqual(report.read_bytes(), raw)
 
     def test_bad_junit_is_unavailable(self):
         report = self.root / "test.xml"

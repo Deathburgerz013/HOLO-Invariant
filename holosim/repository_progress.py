@@ -103,6 +103,16 @@ def _collection(repo, base, head):
             _git(repo, "worktree", "remove", "--force", str(checkout))
 
 
+def _is_collection_skip_marker(case):
+    """Recognize the reported marker, not a collected testcase identity."""
+    return (case.get("classname") == ""
+            and bool(case.get("name", "").strip())
+            and len(case) == 1
+            and case[0].tag == "skipped"
+            and case[0].attrib == {"message": "collection skipped"}
+            and len(case[0]) == 0)
+
+
 def _runtime(junit, run_outcome):
     result = {"status": "NOT_SUPPLIED", "run_outcome": run_outcome,
               "association": "CALLER_SUPPLIED_NOT_AUTHENTICATED",
@@ -136,8 +146,13 @@ def _runtime(junit, run_outcome):
         return unavailable("TESTCASE_ROW_LIMIT")
 
     counts = dict.fromkeys(("no_failure_error_or_skip", "failure", "error",
-                            "skipped", "xfail_marker"), 0)
+                            "skipped", "xfail_marker", "collection_skip_marker"), 0)
     for case in cases:
+        if _is_collection_skip_marker(case):
+            # This row is not a fully identified testcase. Do not infer
+            # collection provenance, identity, or the number of skipped tests.
+            counts["collection_skip_marker"] += 1
+            continue
         if not case.get("classname") or not case.get("name"):
             return unavailable("MISSING_TESTCASE_IDENTITY")
         # Counts are XML testcase rows, not unique pytest identities.
