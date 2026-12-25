@@ -1,5 +1,7 @@
 """Real Git fixtures for bounded repository comparison and report output."""
+from contextlib import redirect_stdout
 import hashlib
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -132,13 +134,69 @@ class RepositoryProgressTest(unittest.TestCase):
 
     def test_bad_junit_is_unavailable(self):
         report = self.root / "test.xml"
-        for raw in (b"<invalid", b"<testsuite/>", b'<!DOCTYPE x><testsuite/>',
-                    b'<testsuite><testcase name="x"/></testsuite>'):
-            report.write_bytes(raw)
-            r = progress.observe(self.repo, junit=report)["runtime"]
-            self.assertEqual(r["status"], "UNAVAILABLE")
-            self.assertNotIn("counts", r)
-        self.assertEqual(progress.observe(self.repo, junit=self.root/"missing")["runtime"]["status"], "UNAVAILABLE")
+        examples = (
+            (b"", "EMPTY_ARTIFACT"),
+            (b"\xff", "INVALID_UTF8"),
+            (b"<invalid", "INVALID_XML"),
+            (b"<testsuite/>", "NO_TESTCASE_ROWS"),
+            (b"<other/>", "NO_TESTCASE_ROWS"),
+            (b"<!DOCTYPE x><testsuite/>", "UNSUPPORTED_XML"),
+            (b'<testsuite><testcase name="x"/></testsuite>', "MISSING_TESTCASE_IDENTITY"),
+            (b'<testsuite><testcase classname="x"/></testsuite>', "MISSING_TESTCASE_IDENTITY"),
+            (b'<testsuite><testcase classname="x" name="ok"/><testcase name="bad"/></testsuite>',
+             "MISSING_TESTCASE_IDENTITY"),
+        )
+        for raw, reason in examples:
+            with self.subTest(reason=reason, raw=raw):
+                report.write_bytes(raw)
+                r = progress.observe(self.repo, junit=report)["runtime"]
+                self.assertEqual(r["status"], "UNAVAILABLE")
+                self.assertEqual(r["reason"], reason)
+                for field in ("counts", "row_count", "junit_sha256"):
+                    self.assertNotIn(field, r)
+                self.assertEqual(report.read_bytes(), raw)
+        missing = progress.observe(self.repo, junit=self.root/"missing")["runtime"]
+        self.assertEqual(missing["status"], "UNAVAILABLE")
+        self.assertEqual(missing["reason"], "ARTIFACT_NOT_FOUND")
+        with patch.object(progress, "_read_artifact", side_effect=PermissionError("private path")):
+            denied = progress.observe(self.repo, junit=report)["runtime"]
+        self.assertEqual(denied["reason"], "ARTIFACT_READ_FAILED")
+        self.assertNotIn("private path", json.dumps(denied))
+
+    def test_runtime_limits_remain_bounded(self):
+        report = self.root / "test.xml"
+        raw = b'<testsuite><testcase classname="x" name="a"/></testsuite>'
+        report.write_bytes(raw)
+        with patch("holosim.pytest_correction_snapshot.MAX_ARTIFACT_BYTES", len(raw)):
+            self.assertEqual(progress._runtime(report, "success")["status"], "RECORDED_ROWS")
+        with patch("holosim.pytest_correction_snapshot.MAX_ARTIFACT_BYTES", len(raw)-1):
+            r = progress._runtime(report, "success")
+        self.assertEqual(r["status"], "UNAVAILABLE")
+        self.assertEqual(r["reason"], "ARTIFACT_TOO_LARGE")
+        self.assertNotIn("counts", r)
+        report.write_bytes(b'<testsuite>' + b'<testcase classname="x" name="a"/>' * 3 + b'</testsuite>')
+        with patch.object(progress, "MAX_PATHS", 1):
+            r = progress._runtime(report, "success")
+        self.assertEqual(r["reason"], "TESTCASE_ROW_LIMIT")
+        self.assertNotIn("row_count", r)
+
+    def test_runtime_reason_reaches_summary_and_receipt(self):
+        out = self.root / "progress.json"
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = progress.main(["--repository", str(self.repo), "--junit",
+                                  str(self.root / "missing"), "--run-outcome", "success",
+                                  "--output", str(out)])
+        self.assertEqual(code, 0)
+        self.assertIn("Runtime: UNAVAILABLE | run outcome: success", output.getvalue())
+        self.assertIn("Runtime reason: ARTIFACT_NOT_FOUND", output.getvalue())
+        receipt = json.loads(out.read_text())
+        self.assertEqual(receipt["runtime"]["reason"], "ARTIFACT_NOT_FOUND")
+        self.assertFalse(receipt["accepted"])
+        self.assertEqual(receipt["write_authority"], "NONE")
+        digest = receipt.pop("receipt_sha256")
+        self.assertEqual(digest, hashlib.sha256(json.dumps(receipt, sort_keys=True,
+                         separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()).hexdigest())
 
     def test_export_exclusive_and_gate_status(self):
         out = self.root / "progress.json"

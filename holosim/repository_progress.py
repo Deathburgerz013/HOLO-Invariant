@@ -13,7 +13,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from holosim.pytest_collection_ci_gate import CollectionGateError, compare_revisions
-from holosim.pytest_correction_snapshot import _cases, _read_artifact
+from holosim.pytest_correction_snapshot import ArtifactSizeError, _cases, _read_artifact
 
 MAX_PATHS = 10000
 MAX_TREE_BYTES = 8 * 1024 * 1024
@@ -109,30 +109,49 @@ def _runtime(junit, run_outcome):
               "baseline_outcomes": "UNKNOWN"}
     if junit is None:
         return result
+    def unavailable(reason):
+        # Fixed diagnostic codes, never paths, XML contents or exception text.
+        return {**result, "status": "UNAVAILABLE", "reason": reason}
+
     try:
         raw = _read_artifact(Path(junit))
+    except ArtifactSizeError as exc:
+        return unavailable(exc.reason)
+    except FileNotFoundError:
+        return unavailable("ARTIFACT_NOT_FOUND")
+    except (OSError, ValueError):
+        return unavailable("ARTIFACT_READ_FAILED")
+
+    try:
         cases = _cases(raw, "progress")
-        if not cases or len(cases) > MAX_PATHS * 2:
-            raise ValueError("Invalid JUnit row count.")
-        counts = dict.fromkeys(("no_failure_error_or_skip", "failure", "error",
-                                "skipped", "xfail_marker"), 0)
-        for case in cases:
-            if not case.get("classname") or not case.get("name"):
-                raise ValueError("JUnit row has no identity.")
-            # Counts are XML testcase rows, not unique pytest identities.
-            # Prefer errors, then failures, then skipped/xfail.
-            if case.find("error") is not None:
-                counts["error"] += 1
-            elif case.find("failure") is not None:
-                counts["failure"] += 1
-            elif (skip := case.find("skipped")) is not None:
-                counts["xfail_marker" if skip.get("type") == "pytest.xfail" else "skipped"] += 1
-            else:
-                counts["no_failure_error_or_skip"] += 1
-        return {**result, "status": "RECORDED_ROWS", "junit_sha256": hashlib.sha256(raw).hexdigest(),
-                "junit_bytes": len(raw), "row_count": len(cases), "counts": counts}
-    except (OSError, ValueError, UnicodeError, ET.ParseError):
-        return {**result, "status": "UNAVAILABLE"}
+    except UnicodeError:
+        return unavailable("INVALID_UTF8")
+    except ET.ParseError:
+        return unavailable("INVALID_XML")
+    except ValueError:
+        return unavailable("UNSUPPORTED_XML")
+    if not cases:
+        return unavailable("NO_TESTCASE_ROWS")
+    if len(cases) > MAX_PATHS * 2:
+        return unavailable("TESTCASE_ROW_LIMIT")
+
+    counts = dict.fromkeys(("no_failure_error_or_skip", "failure", "error",
+                            "skipped", "xfail_marker"), 0)
+    for case in cases:
+        if not case.get("classname") or not case.get("name"):
+            return unavailable("MISSING_TESTCASE_IDENTITY")
+        # Counts are XML testcase rows, not unique pytest identities.
+        # Prefer errors, then failures, then skipped/xfail.
+        if case.find("error") is not None:
+            counts["error"] += 1
+        elif case.find("failure") is not None:
+            counts["failure"] += 1
+        elif (skip := case.find("skipped")) is not None:
+            counts["xfail_marker" if skip.get("type") == "pytest.xfail" else "skipped"] += 1
+        else:
+            counts["no_failure_error_or_skip"] += 1
+    return {**result, "status": "RECORDED_ROWS", "junit_sha256": hashlib.sha256(raw).hexdigest(),
+            "junit_bytes": len(raw), "row_count": len(cases), "counts": counts}
 
 
 def observe(repo, *, base_sha=None, head_sha=None, collect=False, junit=None,
@@ -211,6 +230,8 @@ def main(argv=None):
                 print("- Collected tests:", report["collection"]["previous_count"], "→",
                       report["collection"]["current_count"])
             print("- Runtime:", report["runtime"]["status"], "| run outcome:", report["runtime"]["run_outcome"])
+            if "reason" in report["runtime"]:
+                print("  - Runtime reason:", report["runtime"]["reason"])
             for name, count in report["runtime"].get("counts", {}).items():
                 print(f"  - JUnit {name}: {count}")
             print("- Semantic progress: NOT_EVALUATED; baseline run outcomes: UNKNOWN")

@@ -5583,6 +5583,7 @@
 | | FOCUSED_TEST: tests/test_repository_progress.py               |
 | | SCOPE: Commit tree deltas and collected test identities       |
 | | BOUNDARY: Endpoint comparison, supplied runtime rows          |
+| | Runtime rejection reason recorded; CI cause not inferred.    |
 | | LIMIT: No semantic progress, historical run comparison       |
 | | ACCEPTED: false                                               |
 | | WRITE_AUTHORITY: NONE                                         |

@@ -14,11 +14,21 @@ MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024
 MAX_ARTIFACT_BYTES = 4 * 1024 * 1024
 
 
+class ArtifactSizeError(ValueError):
+    """Distinguish size rejection without changing the shared reader's limit."""
+
+    def __init__(self, path: Path, reason: str):
+        super().__init__(f"{path}: expected a nonempty artifact up to 4 MiB")
+        self.reason = reason
+
+
 def _read_artifact(path: Path) -> bytes:
     with path.open("rb") as artifact:
         data = artifact.read(MAX_ARTIFACT_BYTES + 1)
-    if not data or len(data) > MAX_ARTIFACT_BYTES:
-        raise ValueError(f"{path}: expected a nonempty artifact up to 4 MiB")
+    if not data:
+        raise ArtifactSizeError(path, "EMPTY_ARTIFACT")
+    if len(data) > MAX_ARTIFACT_BYTES:
+        raise ArtifactSizeError(path, "ARTIFACT_TOO_LARGE")
     return data
 
 

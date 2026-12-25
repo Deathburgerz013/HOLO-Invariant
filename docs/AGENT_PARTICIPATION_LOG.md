@@ -1286,3 +1286,22 @@ MODEL_ID: GPT-6.2
 ROLE: Repository progress observer implementation assistant.
 ARTIFACT_REF: holosim/repository_progress.py; .github/workflows/test.yml; docs/REPOSITORY_PROGRESS.md
 EVIDENCE_REF: tests/test_repository_progress.py exercises real Git endpoint deltas, collection delegation, missing baselines, runtime rows, exclusive report output, gate outcomes and non-mutation of tracked workspace.
+
+
+### ENTRY-070
+
+ENTRY_ID: ENTRY-070
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: df05958
+INFORMATION_CLASS: CLAIM
+CONTENT: GitHub Tests run 51706541053 reported preserved collection, successful suite and artifact upload, but runtime UNAVAILABLE. Operator Windows receipt recorded 5635 JUnit rows. Preserve bounded reader and row validation; expose fixed rejection reason in the receipt and existing CI summary.
+SOURCE: GitHub workflow job 159840189144 logs, artifact metadata 17817655758, operator-supplied Windows console output. Scratch archive plus matching committed blob identities for affected files and workflow at df0595844b375255e7b8fe64502da3939bf2b027. Inspected AGENTS.md, tracked inventory, workflows, dependency declarations, relevant implementation map, runtime reader and consumers; unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: CI runtime rejection cause UNKNOWN. Windows, full suite, independent review and live CI validation of correction pending. Historical outcomes, semantic progress and receipt authenticity UNKNOWN.
+CORRECTS_ENTRY: ENTRY-069
+MODEL_ID: GPT-6.2
+ROLE: Repository progress runtime diagnostics correction assistant.
+ARTIFACT_REF: holosim/repository_progress.py; holosim/pytest_correction_snapshot.py; docs/REPOSITORY_PROGRESS.md
+EVIDENCE_REF: tests/test_repository_progress.py exercises bounded size and row limits, missing/unreadable files, invalid XML and identities, summary and receipt reason binding, denied authority and non-mutation.

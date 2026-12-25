@@ -48,7 +48,15 @@ Rows may repeat; non-strict XPASS may be indistinguishable from pass in XML.
 These are **not** pytest terminal pass counts or a proof of complete execution.
 The association is CALLER_SUPPLIED_NOT_AUTHENTICATED. No historical execution
 outcomes are inferred, even when the current run succeeds. The raw XML is
-not embedded in the JSON. No live-model results or capability changes are
+not embedded in the JSON. When supplied runtime rows cannot be recorded,
+UNAVAILABLE includes a fixed diagnostic reason: ARTIFACT_NOT_FOUND,
+ARTIFACT_READ_FAILED, EMPTY_ARTIFACT, ARTIFACT_TOO_LARGE, INVALID_UTF8,
+INVALID_XML, UNSUPPORTED_XML, NO_TESTCASE_ROWS, TESTCASE_ROW_LIMIT, or
+MISSING_TESTCASE_IDENTITY. These codes describe the observed rejection, not
+its root cause. No raw exception text, input path or partial row counts are
+included in the diagnostic. The CLI and CI summary display the same code;
+the receipt hash binds it. The 4 MiB and 20,000-row limits and runtime
+non-gating behavior are unchanged. No live-model results or capability changes are
 automatically inferred from changed files.
 
 ## GitHub Actions
