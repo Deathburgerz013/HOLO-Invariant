@@ -93,7 +93,59 @@ names. Missing runs, deleted artifacts, unpushed commits and intermediate
 commits inside multi-commit pushes are not individually measured by CI.
 Run the local command at those commits if needed.
 
-This is the first bounded observer, not a complete longitudinal benchmark.
-A durable append-only archive and comparable historical runtime outcomes,
-invariant satisfaction and functional/correction observations remain open.
-All outputs deny acceptance, truth and write/execution authority.
+## Operator-managed receipt history
+
+Keep downloaded artifacts before retention expires. Extract each JSON receipt
+without rewriting or normalizing it. Use a dedicated, existing directory
+outside the Git checkout, for example:
+
+```powershell
+New-Item -ItemType Directory -Path D:\holo-progress-history
+python -m holosim.repository_progress_history import --archive D:\holo-progress-history --receipt D:\downloaded\holo-progress.json
+python -m holosim.repository_progress_history inspect --archive D:\holo-progress-history --base-sha cbb9205 --head-sha d77e6ab
+```
+
+Import explicitly copies the supplied bytes under their raw SHA-256 filename.
+It verifies the version-1 canonical receipt hash, rejects duplicate JSON
+fields and checks the projected status, identity and authority boundaries.
+It does not validate every field, replay Git tree or execution results,
+authenticate GitHub, or recover raw JUnit XML that was not preserved.
+Existing bytes are never replaced. Exact duplicate bytes are idempotent;
+distinct byte representations and distinct receipts for the same endpoints
+remain separate. The original downloaded ZIP can be preserved separately.
+
+The archive directory must be operator-controlled, dedicated to these JSON
+files, and support atomic hard links (for example, NTFS). The importer
+flushes a temporary file and exclusively links it into place; it does not
+fall back to an overwrite. Interrupted imports can leave temporary files.
+Unexpected entries, corrupt or renamed receipts, and limit violations make
+inspection/import fail closed; no automatic cleanup or repair occurs.
+The bounds are 16 MiB per receipt, 1,024 receipts and 256 MiB aggregate
+receipt bytes. These are bounded-read/acceptance limits, not a sandbox or
+filesystem quota. Operate on a quiescent local directory; this is not a
+concurrent, adversary-resistant or physically immutable store. Links and
+reparse points at the inspected archive/file entries are rejected, but
+hostile ancestor paths and concurrent replacement are not secured.
+Back up the archive externally; deleting it or replacing valid receipts
+with other valid receipts cannot be detected without an independent inventory.
+
+Inspection is read-only and compares at most 1,024 adjacent first-parent
+edges in the named local Git history. Both endpoints must resolve, with the
+base on the bounded first-parent walk from the head. Exact endpoint receipts
+appear on each edge, including unavailable or unsuccessful observations.
+NO_ARCHIVED_RECEIPT means no exact edge receipt in this archive, not that
+the commit failed, never ran, or had no changes. Multi-commit ranges, unknown
+baselines and observations outside the walk remain in other_receipts; they
+do not fill intermediate edges. Multiple reports on an edge are not merged,
+ranked, or treated as independent executions. The output binds its own
+canonical JSON with history_sha256 and preserves reported statuses separately
+from collection and runtime claims. Older version-1 receipts without runtime
+reason or collection-skip count remain readable; missing categories are not
+invented. No new CI write, automatic download, or automatic archive import
+is added.
+
+This remains a bounded observer and local history, not a complete
+longitudinal benchmark. Comparable historical runtime conditions,
+invariant satisfaction, semantic progress and independent provenance
+remain open. All outputs deny acceptance, truth and write/execution authority;
+the explicit import operation authorizes only that operator-requested copy.

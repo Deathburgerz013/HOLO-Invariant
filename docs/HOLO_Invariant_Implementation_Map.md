@@ -5590,6 +5590,17 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | REPOSITORY PROGRESS HISTORY                                   |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/repository_progress_history.py        |
+| | FOCUSED_TEST: tests/test_repository_progress_history.py       |
+| | Explicit exact-byte receipt archive with integrity checks.    |
+| | Reports missing adjacent first-parent edge receipts.          |
+| | Multiple observations remain separate; no replay or scoring. |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH SOURCE CLAIM EXAMINATION                             |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_source_claim.py               |

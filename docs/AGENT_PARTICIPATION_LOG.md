@@ -1324,3 +1324,22 @@ MODEL_ID: GPT-6.2
 ROLE: Repository progress collection skip representation correction assistant.
 ARTIFACT_REF: holosim/repository_progress.py; docs/REPOSITORY_PROGRESS.md
 EVIDENCE_REF: tests/test_repository_progress.py tests synthetic observed marker shape, separate row counts, exact input hash, no mutation, denied authority, and continued rejection of malformed or ambiguous missing identities.
+
+
+### ENTRY-072
+
+ENTRY_ID: ENTRY-072
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: d77e6ab
+INFORMATION_CLASS: CLAIM
+CONTENT: Add explicit operator-managed content-addressed local receipt preservation and bounded first-parent coverage inspection. Preserve original receipt bytes, multiple reports and missing exact-edge observations. No automatic CI write, promotion, semantic scoring, or independent authentication.
+SOURCE: GitHub Tests run 51719914647 artifact 17822637276 and prior progress artifacts 17817655758 and 17818898501; retention metadata observed. Scratch tracked inventory (1132 paths), AGENTS.md, workflows, dependencies, progress and correction snapshot consumers, implementation map and focused tests inspected; affected existing blobs matched d77e6ab87ddb935a91993152ca6897d004b69119. Other coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows hard-link support, full suite, independent review, operator import of original CI files, and archive recovery after interruption pending. Hashes do not authenticate origin, total history completeness, or semantic progress.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: Repository progress history implementation assistant.
+ARTIFACT_REF: holosim/repository_progress_history.py; docs/REPOSITORY_PROGRESS.md
+EVIDENCE_REF: tests/test_repository_progress_history.py covers real Git endpoints, byte preservation, duplicate and conflicting reports, legacy receipts, missing edges, corruption, limits, exclusive publication failure, and CLI isolation.
