@@ -5601,6 +5601,19 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | WINDOWS EXECUTABLE — ENVPATH                                 |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/windows_launcher.py                   |
+| | BUILD: tools/build_windows_executable.py                      |
+| | FOCUSED_TEST: tests/test_windows_launcher.py                   |
+| | Explicit local config, external chain and project paths.      |
+| | Windows onedir build observed; corrected rebuild pending.     |
+| | Windows workspace binding requires exclusive address use.     |
+| | Not a native compiler, installer or portability proof.        |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH SOURCE CLAIM EXAMINATION                             |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath_source_claim.py               |

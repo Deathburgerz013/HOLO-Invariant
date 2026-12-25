@@ -1343,3 +1343,41 @@ MODEL_ID: GPT-6.2
 ROLE: Repository progress history implementation assistant.
 ARTIFACT_REF: holosim/repository_progress_history.py; docs/REPOSITORY_PROGRESS.md
 EVIDENCE_REF: tests/test_repository_progress_history.py covers real Git endpoints, byte preservation, duplicate and conflicting reports, legacy receipts, missing edges, corruption, limits, exclusive publication failure, and CLI isolation.
+
+
+### ENTRY-073
+
+ENTRY_ID: ENTRY-073
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: b364a66
+INFORMATION_CLASS: CLAIM
+CONTENT: Add a configured Windows onedir build recipe for EnvPath. Select external storage explicitly, reuse the existing server and shutdown path, and retain the distinction between packaging source and observed frozen execution.
+SOURCE: Operator request for a proper executable and reported main b364a66b4411af6b47d39d8f34c98cd1d14ca889. Scratch inventory (1134 tracked paths), AGENTS.md, workflow/dependency declarations, implementation map, EnvPath entry point, configuration, storage and relevant imports inspected. Changed existing source and documentation blob identities matched that commit. Other coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows build, frozen HTTP/browser and Ollama checks, no-development-Python launch, full suite and independent review pending. Installer, signing, other capabilities and binary distribution are not established.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: Windows executable packaging implementation assistant.
+ARTIFACT_REF: holosim/windows_launcher.py; holosim/envpath.py; tools/build_windows_executable.py; docs/WINDOWS_EXECUTABLE.md
+EVIDENCE_REF: tests/test_windows_launcher.py exercises explicit paths, frozen config lookup, input rejection, server delegation, shutdown and synthetic build recipe. Source HTTP startup is distinct from a Windows executable smoke.
+
+
+### ENTRY-074
+
+ENTRY_ID: ENTRY-074
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: b364a66 + reviewed uncommitted patch SHA-256 57722c40bc105422616ebcc6fa2c8e7ef604865fac4f5d55d73b45ca15d688b0
+INFORMATION_CLASS: CLAIM
+CONTENT: First Windows onedir build launched EnvPath and local Ollama, preserved the test project across restart and left the absent chain absent. Duplicate launch reported startup on the same port, with two processes but one CLOSED and one LISTENING socket. Correct the workspace server on Windows by disabling reuse and setting SO_EXCLUSIVEADDRUSE before bind; no non-Windows or other server binding change.
+SOURCE: Operator Windows console and browser screenshots, build da660052 (PyInstaller 6.22.3, Python 3.13.5), full suite 5648 passed / 7 skipped / 2 xfailed / 37 subtests, netstat and HTTP 200 on 18767. Operator Python reproduction: two ThreadingHTTPServer binds to 127.0.0.1:51758 succeeded with address reuse; exclusive socket reproduction rejected second bind at 54256 with WinError 10048. Scratch reviewed patch identity matched. Microsoft Winsock socket option documentation: https://learn.microsoft.com/en-us/windows/win32/winsock/using-so-reuseaddr-and-so-exclusiveaddruse
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Corrected Windows build and duplicate-instance behavior, full suite and independent review pending. Prior socket ownership chronology and no-development-Python portability remain unverified. Exclusive binding can delay port reuse after connection closure; separate emulator and book server behavior is outside this correction.
+CORRECTS_ENTRY: ENTRY-073
+MODEL_ID: GPT-6.2
+ROLE: Windows workspace listener correction assistant.
+ARTIFACT_REF: holosim/envpath.py; tests/test_windows_launcher.py; docs/WINDOWS_EXECUTABLE.md
+EVIDENCE_REF: Real socket regression attempts a conflicting launcher and checks original HTTP response and unchanged storage; Windows additionally checks exclusive option and rejection of a legacy reuse-enabled listener.

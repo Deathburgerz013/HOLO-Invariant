@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import socket
 import sqlite3
 import threading
 from typing import Any, Callable
@@ -532,6 +533,19 @@ def run_turn(workspace: EnvPathWorkspace, message: str, history: Any,
     raise EnvPathError("tool round budget exhausted; no completed answer")
 
 
+class _EnvPathHTTPServer(ThreadingHTTPServer):
+    """Keep Windows workspace listeners exclusive before binding."""
+
+    if os.name == "nt":
+        allow_reuse_address = False
+        allow_reuse_port = False
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: int = 8766,
                 model: str = "qwen2.5:7b", endpoint: str = "http://127.0.0.1:11434/api/chat",
                 transport: Callable[..., Any] = stream_ollama,
@@ -787,12 +801,12 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                 with lock:
                     turns.pop(turn_id, None)
 
-    server = ThreadingHTTPServer((host, port), Handler)
+    server = _EnvPathHTTPServer((host, port), Handler)
     server.daemon_threads = True
     return server
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="EnvPath — local evidence workspace")
     parser.add_argument("--chain-file", type=Path, default=DEFAULT_CHAIN_FILE)
     parser.add_argument("--port", type=int, default=8766)
@@ -812,7 +826,7 @@ def main() -> None:
                         help="Local SearXNG JSON search port (default: 8080)")
     parser.add_argument("--internet-open", action="store_true",
                         help="Enable direct public HTTPS source retrieval (default: disabled)")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     internet = None
     try:
         if args.internet_search == "brave":
