@@ -1381,3 +1381,22 @@ MODEL_ID: GPT-6.2
 ROLE: Windows workspace listener correction assistant.
 ARTIFACT_REF: holosim/envpath.py; tests/test_windows_launcher.py; docs/WINDOWS_EXECUTABLE.md
 EVIDENCE_REF: Real socket regression attempts a conflicting launcher and checks original HTTP response and unchanged storage; Windows additionally checks exclusive option and rejection of a legacy reuse-enabled listener.
+
+
+### ENTRY-075
+
+ENTRY_ID: ENTRY-075
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 799f942
+INFORMATION_CLASS: CLAIM
+CONTENT: Add an explicit Windows setup build recipe based on the existing onedir builder. Keep operator-selected configuration and storage outside the installation, use distinct release directories, remember selection paths and update shortcuts without recursive application or data deletion.
+SOURCE: Operator-reported Windows post-merge suite 5649 passed / 7 skipped / 2 xfailed / 37 subtests; corrected executable startup, exclusive bind and project continuity observations. GitHub Tests run 51864061351 artifact 17878433012 recorded nine additional test identities, zero missing, successful runtime rows. Scratch tracked inventory (1138 paths), AGENTS.md, map, dependencies, existing launcher, build recipe and relevant tests inspected; affected existing blob identities matched 799f9421eb2343596d764ce9a8551c7992f280d4. Inno Setup documentation https://jrsoftware.org/ishelp/; unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Actual Windows compiler, wizard, installed shortcut, upgrade, uninstall, full suite, independent review and clean-machine portability pending. No rollback, signing, automatic cleanup or authenticated source identity claim.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: Windows installer implementation assistant.
+ARTIFACT_REF: tools/build_windows_installer.py; tools/HoloSim.iss; docs/WINDOWS_INSTALLER.md
+EVIDENCE_REF: tests/test_windows_installer.py covers source-level recipe isolation, fresh generated payload, argument and data-file rejection, x64 header check, compiler output and manifest boundaries; not Windows installation evidence.

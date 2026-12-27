@@ -5601,6 +5601,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | WINDOWS INSTALLER — ENVPATH                                  |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: tools/build_windows_installer.py              |
+| | INTERFACE: tools/HoloSim.iss                                  |
+| | FOCUSED_TEST: tests/test_windows_installer.py                  |
+| | Fresh onedir inputs; external operator configuration path.    |
+| | Separate release directories; desktop and menu shortcuts.     |
+| | Actual install, upgrade and uninstall observation pending.    |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | WINDOWS EXECUTABLE — ENVPATH                                 |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/windows_launcher.py                   |
