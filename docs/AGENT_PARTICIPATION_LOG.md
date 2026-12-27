@@ -1400,3 +1400,22 @@ MODEL_ID: GPT-6.2
 ROLE: Windows installer implementation assistant.
 ARTIFACT_REF: tools/build_windows_installer.py; tools/HoloSim.iss; docs/WINDOWS_INSTALLER.md
 EVIDENCE_REF: tests/test_windows_installer.py covers source-level recipe isolation, fresh generated payload, argument and data-file rejection, x64 header check, compiler output and manifest boundaries; not Windows installation evidence.
+
+
+### ENTRY-076
+
+ENTRY_ID: ENTRY-076
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: c5aed361bd610d47610c21b58a35769dce652c1e
+INFORMATION_CLASS: CLAIM
+CONTENT: Introduce H-Stack v1 (Hologram Stack), a bounded deterministic instruction representation for existing INV source. Compile and reconstruct canonical source without executing programs or granting authority; compare reconstructed behavior using the existing INV runtime in tests.
+SOURCE: Operator-reported installer lifecycle and confirmation suite (5656 passed / 7 skipped / 2 xfailed / 44 subtests); initial post-merge two failures did not reproduce, cause UNKNOWN. GitHub Tests run 52045523098 archived artifact 17950127053. Scratch inventory (1142 tracked paths), AGENTS.md, map, INV research, parser, runtime, existing CPython decompiler, dependencies and relevant tests inspected. Map/log exact blobs and inspected existing source normalized LF blob identities matched the named commit. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows focused/full suite and independent review pending. No general language support, machine code, native compiler, original source recovery, execution authorization, or M/G/S-stack integration claim.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: H-Stack bounded representation implementation assistant.
+ARTIFACT_REF: holosim/h_stack.py; tests/test_h_stack.py; docs/H_STACK.md
+EVIDENCE_REF: Eight focused unittest cases cover canonical representation, normalization, existing runtime decision equality, no execution, source and operand bounds, malformed artifacts, instruction schema and subprocess CLI. Scratch Python 3.12; full pytest unavailable.

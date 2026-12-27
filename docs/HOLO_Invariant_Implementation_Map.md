@@ -5601,6 +5601,17 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | H-STACK V1 — BOUNDED INV REPRESENTATION                       |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/h_stack.py                            |
+| | FOCUSED_TEST: tests/test_h_stack.py                            |
+| | Canonical instruction bytes and source reconstruction.       |
+| | Reuses INV parser; no new execution or authority path.        |
+| | Original source spelling and general equivalence not proven. |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | WINDOWS INSTALLER — ENVPATH                                  |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: tools/build_windows_installer.py              |
