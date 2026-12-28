@@ -1476,3 +1476,22 @@ MODEL_ID: GPT-6.2
 ROLE: H-Stack direct binary evaluation implementation assistant.
 ARTIFACT_REF: holosim/h_stack.py; tests/test_h_stack_binary_execution.py; docs/H_STACK.md
 EVIDENCE_REF: Eight new unittest cases check direct source/JSON receipt equality, absence of artifact reconstruction, malformed inputs before any transition, invalid initial state, maximum-count exact arithmetic, rejection continuity, deterministic binary-bound report and fail-closed CLI. Combined H-Stack tests 32 passed on scratch Python 3.12; full pytest unavailable.
+
+
+### ENTRY-080
+
+ENTRY_ID: ENTRY-080
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 11f83e049a6e380a9d5d6b2ab258f46d9c2cee11
+INFORMATION_CLASS: CLAIM
+CONTENT: Expose existing bounded H-Stack compilation, reconstruction, binary conversion and explicit evaluation through an operator-selected Create workbench and protected EnvPath route. Preserve exact textual results and artifact byte hashes, including decoded binary bytes; no new model tool, retained evidence or project mutation.
+SOURCE: Operator Windows post-merge suite 5688 passed / 7 skipped / 2 xfailed / 208 subtests; direct binary report for c71e1472b3ecad28168fcf92026f7ab960d343c16cb30d8ae93effd5a85ee403 matched original JSON receipts. GitHub 34 successful workflows, Tests run 52207136087 (5628 passed / 17 skipped / 2 xfailed / 208 subtests), artifact 18013798542; archive receipt f9fa61ed80e6b1859ccee95efa3a48604cb21bd33894868d854f8e0555ffadf8. Scratch inventory (1148 tracked paths), AGENTS.md, map, H-Stack module/docs, EnvPath HTTP/dispatch/Create UI, relevant tests and workflow/dependency declarations inspected; relevant existing blob identities matched 11f83e0 using normalized LF where necessary. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows focused/full suite, browser workflow and independent review pending. Scratch Chromium executable absent; no scratch browser pass claimed. No authentication, general-purpose language, native code, execution authority, automatic persistence or packaged executable rebuild established.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath H-Stack workbench implementation assistant.
+ARTIFACT_REF: holosim/envpath.py; holosim/envpath_ui.py; tests/test_envpath_h_stack.py; tests/test_envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: Six new unittest cases cover exact six-operation outputs and byte bindings, large integers as text, conversion isolation, malformed inputs, real loopback HTTP guards/storage non-mutation and model-tool exclusion; 6 passed; existing H-Stack 32 passed. Node syntax check passed. Added browser workflow regression pending actual browser. Scratch Python 3.12; full pytest unavailable.

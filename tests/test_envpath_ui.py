@@ -781,3 +781,81 @@ def test_pixel_eclipse_rgb_changes_the_scene(page):
         timeout=5000,
     )
     assert canvas.evaluate('canvas => canvas.toDataURL()') != first
+
+
+def test_create_h_stack_round_trip_evaluation_and_rejected_input(page, tmp_path):
+    from holosim.envpath import EnvPathWorkspace, make_server
+    from holosim.h_stack import compile_source, pack_program
+
+    chain = tmp_path / 'missing' / 'memory.jsonl'
+    def denied(*args, **kwargs):
+        raise AssertionError('model must not be called')
+    server = make_server(EnvPathWorkspace(chain), port=0, transport=denied,
+                         projects_file=tmp_path / 'projects.sqlite3')
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        page.goto(f'http://127.0.0.1:{server.server_port}/')
+        page.get_by_role('button', name='Create', exact=True).click()
+        panel = page.locator('#h-stack-panel')
+        panel.locator('summary').click()
+        field = panel.get_by_label('Input', exact=True)
+        output = panel.get_by_label('Output', exact=True)
+        operation = panel.get_by_label('Operation')
+        run = panel.get_by_role('button', name='Run operation')
+        reuse = panel.get_by_role('button', name='Use output as input')
+        status = panel.locator('#h-stack-status')
+
+        def invoke():
+            with page.expect_response(lambda r: r.url.endswith('/api/h-stack')) as received:
+                run.click()
+            page.wait_for_function("!document.getElementById('h-stack-run').disabled")
+            return received.value
+
+        artifact = compile_source(field.input_value())
+        assert invoke().ok
+        assert output.input_value() == artifact.decode()
+        reuse.click()
+        assert operation.input_value() == 'pack'
+        assert field.input_value() == artifact.decode()
+        assert invoke().ok
+        binary = pack_program(artifact)
+        assert output.input_value() == binary.hex()
+        assert 'Output: 51 bytes' in panel.locator('#h-stack-metadata').text_content()
+        reuse.click()
+        assert operation.input_value() == 'execute-binary'
+        assert invoke().ok
+        observed = json.loads(output.input_value())
+        assert observed['final_state'] == 7
+        assert [r['accepted'] for r in observed['receipts']] == [True, False, True]
+        assert observed['accepted'] is False
+        assert reuse.is_disabled()
+
+        operation.select_option('unpack')
+        assert output.input_value() == ''
+        assert invoke().ok
+        assert output.input_value() == artifact.decode()
+        reuse.click()
+        operation.select_option('decompile')
+        assert invoke().ok
+        assert compile_source(output.input_value()) == artifact
+
+        operation.select_option('compile')
+        field.fill('state 9223372036854775807\ninvariant state >= 0\ntransition subtract -1\n')
+        assert invoke().ok
+        reuse.click()
+        operation.select_option('execute')
+        assert invoke().ok
+        assert '"final_state":9223372036854775808' in output.input_value()
+
+        field.fill('{}')
+        assert output.input_value() == ''
+        assert invoke().status == 400
+        assert output.input_value() == ''
+        assert reuse.is_disabled()
+        assert 'Result ready' not in status.text_content()
+        assert not chain.parent.exists()
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join(timeout=5)

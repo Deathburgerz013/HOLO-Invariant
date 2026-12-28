@@ -47,6 +47,40 @@ open new error entries as they arrive. You can still close or reopen each
 entry manually. The preference is off by default, is saved in the browser,
 and is cleared by the Options reset.
 
+### H-Stack workbench
+
+Open **Create → H-Stack · INV programs**. The form starts with a small
+INV example and offers six explicit operations: compile INV to canonical
+JSON, decompile JSON to INV, pack JSON to binary hex, unpack hex to JSON,
+evaluate JSON, and evaluate binary hex. Select the operation and run it.
+The output text can be selected and copied. **Use output as input** transfers
+a conversion result into the input field and selects a compatible next
+operation; it does not run that operation. Evaluation observations cannot
+be reused as instructions. Changing the input or operation clears the prior
+output and metadata; a failure leaves no result.
+
+The same local token/host/origin-protected JSON POST boundary as the other
+EnvPath tools serves `/api/h-stack`. Only the two exact fields `operation`
+and `input` are accepted. Source is bounded by H-Stack's 16 KiB UTF-8 limit;
+JSON must retain its canonical ASCII spelling, including its final LF.
+Binary is entered as hexadecimal (up to 1,200 characters; no spaces or
+prefix), decoded to the original 33–600-byte artifact and checked by H-Stack.
+The existing 64 KiB HTTP request limit also applies. Browser text input
+normalizes line breaks; exact external JSON bytes or source spelling that
+cannot be pasted losslessly should use the H-Stack byte-oriented CLI/API.
+
+The server delegates to the existing compiler, codec and explicit evaluator.
+Byte counts and SHA-256 values identify inputs and outputs (decoded bytes,
+not hex spelling, for binary). The server returns artifact and observation
+contents as exact text so browser JavaScript does not round large integer
+operands or results. The observation retains denied authority; numerical
+transition acceptance is not approval or external execution permission.
+Results are disposable, not retained records, authenticated attestations,
+or new project files. The workbench makes no model calls, adds no model
+tool, and offers no automatic persistence or external execution.
+
+See [H-Stack](H_STACK.md) for the artifact formats and bounds.
+
 ### Microphone recorder
 
 Open Create and choose **Record**, then grant browser microphone permission.

@@ -179,6 +179,10 @@ body.background-view {overflow:hidden}
 #csv-form button {justify-self:start}
 #csv-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #csv-preview {max-height:55vh;overflow:auto}
+#h-stack-form {display:grid;gap:8px;margin-top:8px}
+#h-stack-input,#h-stack-output {width:100%;font:13px/1.5 ui-monospace,monospace;resize:vertical}
+#h-stack-actions {display:flex;gap:8px;flex-wrap:wrap}
+#h-stack-metadata {overflow-wrap:anywhere}
 #calendar-panel {max-width:860px;margin:0 24px 24px;padding:16px 20px}
 #calendar-toolbar {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 14px}
 #calendar-toolbar div {display:flex;gap:6px;flex-wrap:wrap}
@@ -256,6 +260,34 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 </form>
 <p id="csv-status" role="status"></p>
 <pre id="csv-preview" tabindex="0" aria-label="JSON preview" hidden></pre>
+<details id="h-stack-panel">
+<summary>H-Stack · INV programs</summary>
+<p class="small">Compile, inspect or explicitly evaluate bounded INV instructions. Results stay on this page, outside retained memory and chat.</p>
+<form id="h-stack-form">
+<label for="h-stack-operation">Operation</label>
+<select id="h-stack-operation">
+<option value="compile">Compile INV → JSON</option>
+<option value="decompile">Decompile JSON → INV</option>
+<option value="pack">Pack JSON → binary hex</option>
+<option value="unpack">Unpack binary hex → JSON</option>
+<option value="execute">Evaluate JSON</option>
+<option value="execute-binary">Evaluate binary hex</option>
+</select>
+<label for="h-stack-input">Input</label>
+<p class="small" id="h-stack-help">INV source, at most 16 KiB UTF-8.</p>
+<textarea id="h-stack-input" rows="7" maxlength="16384" spellcheck="false" aria-describedby="h-stack-help" required>state 5
+invariant state &gt;= 0
+transition subtract 2
+transition subtract 10
+transition 7
+</textarea>
+<div id="h-stack-actions"><button class="primary" id="h-stack-run" type="submit">Run operation</button><button id="h-stack-reuse" type="button" disabled>Use output as input</button></div>
+<p id="h-stack-status" role="status"></p>
+<label for="h-stack-output">Output</label>
+<textarea id="h-stack-output" rows="7" spellcheck="false" readonly></textarea>
+<p id="h-stack-metadata" class="small"></p>
+</form>
+</details>
 <h3>Microphone recorder</h3>
 <div id="microphone-actions">
 <button id="microphone-record" type="button">Record</button>
@@ -2281,6 +2313,69 @@ $('csv-form').onsubmit = async event => {
   } finally {
     button.disabled = csvFile.disabled = false;
     if (!createPanel.hidden) button.focus();
+  }
+};
+
+const hsOperation = $('h-stack-operation');
+const hsInput = $('h-stack-input');
+const hsOutput = $('h-stack-output');
+const hsRun = $('h-stack-run');
+const hsReuse = $('h-stack-reuse');
+const hsStatus = $('h-stack-status');
+const hsMetadata = $('h-stack-metadata');
+let hsNext = null;
+const hsNextOperation = {source:'compile',json:'pack',hex:'execute-binary'};
+function clearHStackResult() {
+  hsOutput.value = '';
+  hsMetadata.textContent = '';
+  hsStatus.textContent = '';
+  hsReuse.disabled = true;
+  hsNext = null;
+}
+function updateHStackHelp() {
+  const binary = ['unpack','execute-binary'].includes(hsOperation.value);
+  $('h-stack-help').textContent = binary ? 'Hex bytes only, no spaces or prefix, up to 1,200 characters.' :
+    hsOperation.value === 'compile' ? 'INV source, at most 16 KiB UTF-8.' :
+    'Exact canonical JSON including its final newline, at most 16 KiB ASCII.';
+  hsInput.maxLength = binary ? 1200 : 16384;
+}
+hsOperation.onchange = () => {clearHStackResult(); updateHStackHelp();};
+hsInput.oninput = clearHStackResult;
+hsReuse.onclick = () => {
+  if (!hsNext || hsRun.disabled) return;
+  hsInput.value = hsOutput.value;
+  hsOperation.value = hsNext;
+  updateHStackHelp();
+  clearHStackResult();
+  hsInput.focus();
+};
+$('h-stack-form').onsubmit = async event => {
+  event.preventDefault();
+  if (hsRun.disabled) return;
+  clearHStackResult();
+  const operation = hsOperation.value;
+  const input = hsInput.value;
+  hsRun.disabled = hsOperation.disabled = hsInput.disabled = true;
+  hsStatus.textContent = 'Working locally…';
+  try {
+    const result = await api('h-stack', {operation,input});
+    if (result.operation !== operation || typeof result.output !== 'string' ||
+        !['source','json','hex','observation'].includes(result.output_format) ||
+        result.accepted !== false || result.truth_claimed !== false ||
+        result.write_authority !== 'NONE' || result.execution_authority !== 'NONE') {
+      throw Error('Invalid H-Stack response.');
+    }
+    hsOutput.value = result.output;
+    hsMetadata.textContent = 'Input: ' + result.input_bytes + ' bytes · SHA-256 ' + result.input_sha256 +
+      ' | Output: ' + result.output_bytes + ' bytes · SHA-256 ' + result.output_sha256;
+    hsStatus.textContent = 'Result ready · unverified / no authority.';
+    hsNext = hsNextOperation[result.output_format] || null;
+    hsReuse.disabled = !hsNext;
+  } catch (error) {
+    clearHStackResult();
+    hsStatus.textContent = error.message;
+  } finally {
+    hsRun.disabled = hsOperation.disabled = hsInput.disabled = false;
   }
 };
 

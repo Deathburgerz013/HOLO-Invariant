@@ -25,6 +25,8 @@ from urllib.parse import urlsplit
 from urllib.request import Request
 import webbrowser
 
+from holosim import h_stack
+from holosim.inv_runtime import InvariantViolation
 from holosim.config import DEFAULT_CHAIN_FILE
 from holosim.continuity_topology import build_continuity_topology
 from holosim.csv_converter import CsvConversionError, csv_to_json
@@ -98,6 +100,55 @@ def _chain_bytes(path: Path) -> bytes:
     if len(raw) > MAX_CHAIN_BYTES:
         raise EnvPathError("selected chain exceeds the 8 MiB workspace limit")
     return raw
+
+
+def _h_stack_request(raw: bytes) -> dict[str, Any]:
+    """Explicit operator-only conversion/evaluation; no workspace or model tools."""
+    try:
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=strict_json_object)
+    except (ValueError, RecursionError) as exc:
+        raise EnvPathError("Invalid H-Stack request JSON.") from exc
+    if (type(data) is not dict or set(data) != {"operation", "input"}
+            or type(data["operation"]) is not str or type(data["input"]) is not str):
+        raise EnvPathError("H-Stack requires only an operation and input text.")
+    operation, value = data["operation"], data["input"]
+    try:
+        if operation == "compile":
+            original = value.encode("utf-8")
+            output, output_format = h_stack.compile_source(value), "json"
+        elif operation in ("decompile", "pack", "execute"):
+            original = value.encode("ascii")
+            if operation == "decompile":
+                output, output_format = h_stack.decompile_program(original).encode("ascii"), "source"
+            elif operation == "pack":
+                output, output_format = h_stack.pack_program(original), "hex"
+            else:
+                output, output_format = h_stack._execution_output(original), "observation"
+        elif operation in ("unpack", "execute-binary"):
+            if (not 0 < len(value) <= 2 * h_stack.MAX_BINARY_BYTES
+                    or re.fullmatch(r"(?:[0-9a-fA-F]{2})+", value) is None):
+                raise EnvPathError("Provide bounded hexadecimal bytes without spaces or prefixes.")
+            original = bytes.fromhex(value)
+            if operation == "unpack":
+                output, output_format = h_stack.unpack_program(original), "json"
+            else:
+                output, output_format = h_stack._execution_output(original, binary=True), "observation"
+        else:
+            raise EnvPathError("Unsupported H-Stack operation.")
+    except UnicodeError as exc:
+        raise EnvPathError("Invalid H-Stack input encoding.") from exc
+    except (h_stack.HStackError, InvariantViolation) as exc:
+        raise EnvPathError(str(exc)) from exc
+    # Preserve arbitrary-size integers inside the exact textual observation.
+    # Only byte counts, not instruction operands or result values, are JSON numbers
+    # in this outer transport. Hex hashes identify decoded binary, not its spelling.
+    return {
+        "operation": operation, "output_format": output_format,
+        "output": output.hex() if output_format == "hex" else output.decode("ascii"),
+        "input_bytes": len(original), "input_sha256": _digest(original),
+        "output_bytes": len(output), "output_sha256": _digest(output),
+        **AUTHORITY,
+    }
 
 
 class EnvPathWorkspace:
@@ -633,6 +684,11 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                     raise EnvPathError("request body exceeds the workspace limit")
                 self.connection.settimeout(15)
                 raw = self.rfile.read(length)
+                if self.path == "/api/h-stack":
+                    if len(raw) != length:
+                        raise EnvPathError("Incomplete H-Stack request.")
+                    self.send_data(200, _h_stack_request(raw))
+                    return
                 if self.path == "/api/fact-check":
                     try:
                         result = fact_check(raw)

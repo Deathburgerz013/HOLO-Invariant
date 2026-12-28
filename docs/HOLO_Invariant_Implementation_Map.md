@@ -5601,6 +5601,17 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH H-STACK WORKBENCH                                     |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath.py                            |
+| | INTERFACE: holosim/envpath_ui.py                               |
+| | FOCUSED_TEST: tests/test_envpath_h_stack.py                    |
+| | Explicit bounded codec/evaluation form and protected route.   |
+| | Exact output text and byte hashes; no model or retained data. |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | H-STACK V1 — DIRECT BINARY EVALUATION                         |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/h_stack.py                            |
