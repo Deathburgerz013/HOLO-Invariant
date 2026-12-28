@@ -809,7 +809,7 @@ def test_create_h_stack_round_trip_evaluation_and_rejected_input(page, tmp_path)
         def invoke():
             with page.expect_response(lambda r: r.url.endswith('/api/h-stack')) as received:
                 run.click()
-            page.wait_for_function("!document.getElementById('h-stack-run').disabled")
+            panel.locator('#h-stack-run:enabled').wait_for(state='visible')
             return received.value
 
         artifact = compile_source(field.input_value())

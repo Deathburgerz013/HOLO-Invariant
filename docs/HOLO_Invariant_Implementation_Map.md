@@ -5601,6 +5601,17 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | ENVPATH EARLY HTTP REJECTION CLEANUP                           |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath.py                            |
+| | FOCUSED_TEST: tests/test_envpath_http_rejection.py             |
+| | Existing 400/403 response, half-close and bounded raw drain. |
+| | Request limits unchanged; no rejected input dispatch.         |
+| | Windows response delivery and other socket causes unproven.  |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | ENVPATH H-STACK WORKBENCH                                     |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/envpath.py                            |
@@ -5608,6 +5619,7 @@
 | | FOCUSED_TEST: tests/test_envpath_h_stack.py                    |
 | | Explicit bounded codec/evaluation form and protected route.   |
 | | Exact output text and byte hashes; no model or retained data. |
+| | Browser regression waits for enabled run control by locator.  |
 | | ACCEPTED: false                                               |
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |

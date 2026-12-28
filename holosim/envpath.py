@@ -20,6 +20,7 @@ import secrets
 import socket
 import sqlite3
 import threading
+import time
 from typing import Any, Callable
 from urllib.parse import urlsplit
 from urllib.request import Request
@@ -45,6 +46,7 @@ from holosim.hardware_recovery import MAX_BODY as RECOVERY_LIMIT, recovery_reque
 MAX_CHAIN_BYTES = 8 * 1024 * 1024
 MAX_RECORD_BYTES = 24 * 1024
 MAX_REQUEST_BYTES = 64 * 1024
+_REJECT_DRAIN_SECONDS = 1.0
 MAX_HISTORY_BYTES = 24 * 1024
 MAX_MESSAGE_CHARS = 4000
 MAX_OUTPUT_CHARS = 16000
@@ -584,6 +586,31 @@ def run_turn(workspace: EnvPathWorkspace, message: str, history: Any,
     raise EnvPathError("tool round budget exhausted; no completed answer")
 
 
+def _finish_rejected_post(connection: socket.socket, stream: Any, budget: int) -> None:
+    """Best-effort response delivery; discard only bounded, uninterpreted bytes.
+
+    Closing with pending inbound bytes can abort the HTTP response on Windows.
+    Half-close writes first, then allow a strictly bounded input drain. Never
+    wait for an arbitrary declared body or dispatch rejected input.
+    """
+    remaining = min(max(0, budget), max(MAX_REQUEST_BYTES, RECOVERY_LIMIT) + 1)
+    deadline = time.monotonic() + _REJECT_DRAIN_SECONDS
+    try:
+        connection.shutdown(socket.SHUT_WR)
+        while remaining:
+            timeout = deadline - time.monotonic()
+            if timeout <= 0:
+                break
+            connection.settimeout(timeout)
+            chunk = stream.read1(min(remaining, 8192))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+    except OSError:
+        # The response was already attempted; a departing peer is not success.
+        pass
+
+
 class _EnvPathHTTPServer(ThreadingHTTPServer):
     """Keep Windows workspace listeners exclusive before binding."""
 
@@ -667,21 +694,42 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                 )
             self.send_data(200, page, "text/html")
 
+        def reject_post(self, status: int, error: str) -> None:
+            self.close_connection = True
+            try:
+                self.send_data(status, {"error": error})
+            except OSError:
+                return
+            # Framing is used only to cap discarded bytes, never to accept input.
+            limit = RECOVERY_LIMIT if self.path == "/api/hardware-recovery" else MAX_REQUEST_BYTES
+            try:
+                budget = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                budget = limit + 1
+            if self.headers.get("Transfer-Encoding"):
+                budget = limit + 1
+            _finish_rejected_post(self.connection, self.rfile, min(budget, limit + 1))
+
         def do_POST(self) -> None:
             origin = self.headers.get("Origin")
             allowed_origin = "http://" + self.headers.get("Host", "")
             if (not self.valid_host() or self.headers.get("X-EnvPath-Token") != token
                     or (origin is not None and origin != allowed_origin)):
-                self.send_data(403, {"error": "request origin/token refused"})
+                self.reject_post(403, "request origin/token refused")
                 return
             if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type") != "application/json":
-                self.send_data(400, {"error": "JSON with Content-Length required"})
+                self.reject_post(400, "JSON with Content-Length required")
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                recovery = self.path == "/api/hardware-recovery"
-                if not 0 < length <= (RECOVERY_LIMIT if recovery else MAX_REQUEST_BYTES):
-                    raise EnvPathError("request body exceeds the workspace limit")
+            except ValueError:
+                self.reject_post(400, "request failed; check selected source and input")
+                return
+            recovery = self.path == "/api/hardware-recovery"
+            if not 0 < length <= (RECOVERY_LIMIT if recovery else MAX_REQUEST_BYTES):
+                self.reject_post(400, "request body exceeds the workspace limit")
+                return
+            try:
                 self.connection.settimeout(15)
                 raw = self.rfile.read(length)
                 if self.path == "/api/h-stack":

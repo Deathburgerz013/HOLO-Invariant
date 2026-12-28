@@ -593,6 +593,18 @@ script/style nonce protect the browser interface. Evidence/model text is
 rendered with `textContent`, never as executable HTML. This is a local personal
 workspace, not a multi-user authenticated service.
 
+Early POST guard rejections send the existing 400 or 403 response, close the
+write side, and discard remaining raw input only within a bounded cleanup:
+at most the applicable request limit plus one byte (64 KiB normally, 256 KiB
+for hardware recovery), in chunks of at most 8192 bytes, with an absolute
+one-second drain deadline. Declared length can reduce the discard budget;
+untrusted, malformed or oversized input is never parsed or dispatched by
+this cleanup. The request limits and token, host, origin and content-type
+checks are unchanged. This best-effort connection handling addresses the
+observed Windows aborted-response case, but cannot guarantee delivery to
+every peer, drain arbitrarily large bodies, or establish the OS-level cause
+of every connection failure.
+
 ## Scope and inspiration
 
 Classification: **PARTIAL** — a usable first workspace over retained HOLO

@@ -1495,3 +1495,41 @@ MODEL_ID: GPT-6.2
 ROLE: EnvPath H-Stack workbench implementation assistant.
 ARTIFACT_REF: holosim/envpath.py; holosim/envpath_ui.py; tests/test_envpath_h_stack.py; tests/test_envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: Six new unittest cases cover exact six-operation outputs and byte bindings, large integers as text, conversion isolation, malformed inputs, real loopback HTTP guards/storage non-mutation and model-tool exclusion; 6 passed; existing H-Stack 32 passed. Node syntax check passed. Added browser workflow regression pending actual browser. Scratch Python 3.12; full pytest unavailable.
+
+
+### ENTRY-081
+
+ENTRY_ID: ENTRY-081
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: d75daf9660f642cf11dbe5fa26932a1a0b3455fd
+INFORMATION_CLASS: CLAIM
+CONTENT: Windows post-merge HTTP guard failures reopened ENTRY-080. Preserve existing response codes and rejection decisions; send response, half-close writes, then discard only bounded raw input with a one-second absolute drain deadline. No rejected data is dispatched and request limits are unchanged.
+SOURCE: Operator reports pre-merge 5695 passed / 7 skipped / 2 xfailed / 244 subtests and successful browser round trip. Post-merge output SHA-256 99dd5956b65e05a548a08bd7f944df0b9626bfd3f0b654fbb822bf8658dd4b4c records 1 failure / 5694 passed / 7 skipped / 2 xfailed / 244 subtests (internet-open guard, WinError 10053); confirmation output SHA-256 ca01dd41e6672ce2b6cd2fde5352b56dbc59b429cfb6afa0e9cd4b283f02134e records 1 failure / 5695 passed / 7 skipped / 2 xfailed / 243 subtests (H-Stack guard, same error). Operator-reported repeated two-test run failed on iteration 8; diagnostic run 12 logged /api/h-stack with 65537 request bytes. Independent GitHub 34 successful workflows, Tests run 52217723305 (5634 passed / 17 skipped / 2 xfailed / 244 subtests); archived receipt 521a85a5d9538f475c45c8bf9480f4a10639886989cd6e0ad4980f8ccd380aa7 represents Linux separately. Scratch inventory (1149 tracked paths before baseline staging), AGENTS.md, map, EnvPath transport and callers, H-Stack and internet-open guards, dependency/workflow declarations inspected; six related blob identities matched source commit. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows repeat reproduction confirms the oversized request case, not definitive OS-level cause. Windows repeat regression, full suite and independent review pending. Cleanup is best effort; delivery to arbitrary clients and other server implementations are outside this correction.
+CORRECTS_ENTRY: ENTRY-080
+MODEL_ID: GPT-6.2
+ROLE: EnvPath HTTP rejection handling correction assistant.
+ARTIFACT_REF: holosim/envpath.py; tests/test_envpath_http_rejection.py; docs/ENVPATH.md
+EVIDENCE_REF: Four focused unittest cases check half-close order, byte and chunk caps, absolute deadline, EOF/timeout/disconnection and real loopback delayed-body rejection with unchanged storage and no dispatch; existing H-Stack guard tests retained. Scratch Python 3.12 focused validation only; full pytest unavailable.
+
+
+### ENTRY-082
+
+ENTRY_ID: ENTRY-082
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: d75daf9660f642cf11dbe5fa26932a1a0b3455fd + reviewed uncommitted patch SHA-256 ca2e3c5f86c13a2ee14fcdfa2621634548bf5680ea93e973884daf7ece7dfe9e
+INFORMATION_CLASS: CLAIM
+CONTENT: Replace the H-Stack browser regression's string-expression wait with a visible enabled-button locator wait. Preserve every original operation, response assertion and storage check. No product UI, server, CSP or request guard change beyond ENTRY-081.
+SOURCE: Operator 30 successive runs of the two previously failing HTTP guard tests and four new correction tests reported 6 passed / 18 subtests each. Subsequent full Windows output SHA-256 e111fd45004083f139a2998473639ae5735405169751c02e501bd1680feb6836 reported 1 failure / 5698 passed / 7 skipped / 2 xfailed / 255 subtests; H-Stack browser test string-expression wait raised Playwright EvalError under the nonce-only CSP after the invalid-input response. Operator isolated original test rerun passed in 3.69 seconds. Inspected browser test, H-Stack form submit/finally behavior and prior scratch review; existing test blob identity matched d75daf9. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Intermittent browser waiting mechanism failure observed; corrected Windows browser repeats, full suite and independent review pending. Scratch browser executable unavailable. No claim that all other Playwright waits or OS-level causes are resolved.
+CORRECTS_ENTRY: ENTRY-080
+MODEL_ID: GPT-6.2
+ROLE: H-Stack browser regression test correction assistant.
+ARTIFACT_REF: tests/test_envpath_ui.py
+EVIDENCE_REF: The original assertion sequence is unchanged; the revised wait uses the visible enabled run-button locator instead of string evaluation. Scratch Python syntax validation and patch checks only for this browser correction.
