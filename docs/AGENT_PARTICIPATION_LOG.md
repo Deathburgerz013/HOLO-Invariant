@@ -1457,3 +1457,22 @@ MODEL_ID: GPT-6.2
 ROLE: H-Stack binary representation implementation assistant.
 ARTIFACT_REF: holosim/h_stack.py; tests/test_h_stack_binary.py; docs/H_STACK.md
 EVIDENCE_REF: Eight new unittest cases cover exact binary bytes, bidirectional round trips, signed operands/count edges, no parsing/evaluation, execution receipt equality after unpack, malformed byte rejection and CLI format separation. Combined H-Stack tests 24 passed on scratch Python 3.12; full pytest unavailable.
+
+
+### ENTRY-079
+
+ENTRY_ID: ENTRY-079
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: e2b70053a80d191e3caf6cb6c25531c53a4fb84c
+INFORMATION_CLASS: CLAIM
+CONTENT: Add explicit direct H-Stack binary evaluation, sharing complete instruction schema/order validation and the existing INV evaluation function with JSON. Preserve prior artifact formats and JSON execution observations; bind the new observation to exact binary input bytes without source or JSON artifact reconstruction.
+SOURCE: Operator Windows post-merge suite 5680 passed / 7 skipped / 2 xfailed / 186 subtests; live binary artifact c71e1472b3ecad28168fcf92026f7ab960d343c16cb30d8ae93effd5a85ee403 (51 bytes), reconstructed JSON and both round trips identical, execution observation identical after unpack. GitHub 34 successful workflows, Tests run 52203053663 (5620 passed / 17 skipped / 2 xfailed / 186 subtests), artifact 18013362117; operator archive receipt f6f08f7b969d2c771a9cee9b2097af7f544f4c033521f46a201daa1b267ba982. Scratch inventory (1147 tracked paths), AGENTS.md, implementation map, H-Stack docs/module/tests, INV runtime/parser/receipt bindings, dependency and workflow declarations inspected. Relevant existing normalized LF blob identities matched the stated source commit. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows focused/full suite, live direct binary evaluation and independent review pending. Shared-runtime comparisons do not establish independent correctness, universal equivalence, authenticated execution, native machine code, external effects or M/G/S-stack integration.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: H-Stack direct binary evaluation implementation assistant.
+ARTIFACT_REF: holosim/h_stack.py; tests/test_h_stack_binary_execution.py; docs/H_STACK.md
+EVIDENCE_REF: Eight new unittest cases check direct source/JSON receipt equality, absence of artifact reconstruction, malformed inputs before any transition, invalid initial state, maximum-count exact arithmetic, rejection continuity, deterministic binary-bound report and fail-closed CLI. Combined H-Stack tests 32 passed on scratch Python 3.12; full pytest unavailable.

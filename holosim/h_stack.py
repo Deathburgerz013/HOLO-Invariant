@@ -85,6 +85,27 @@ def compile_source(source: str) -> bytes:
     return _encode(instructions)
 
 
+def _validate_instructions(instructions: object) -> tuple[tuple[str, int], ...]:
+    """Shared instruction schema, operand bounds and order for both formats."""
+    if type(instructions) is not list or not 3 <= len(instructions) <= MAX_TRANSITIONS + 2:
+        raise HStackError("instruction count outside bounds")
+    decoded: list[tuple[str, int]] = []
+    for index, instruction in enumerate(instructions):
+        if type(instruction) is not list or len(instruction) != 2:
+            raise HStackError("invalid instruction shape")
+        opcode, operand = instruction
+        if type(opcode) is not str:
+            raise HStackError("invalid opcode")
+        operand = _operand(operand)
+        allowed = ("STATE",) if index == 0 else (
+            ("REQUIRE_GTE",) if index == 1 else ("REPLACE", "SUBTRACT")
+        )
+        if opcode not in allowed:
+            raise HStackError("unsupported opcode or instruction order")
+        decoded.append((opcode, operand))
+    return tuple(decoded)
+
+
 def _decode_instructions(artifact: bytes) -> tuple[tuple[str, int], ...]:
     """Validate the entire canonical artifact before exposing instructions."""
     if type(artifact) is not bytes or not 1 <= len(artifact) <= MAX_ARTIFACT_BYTES:
@@ -102,28 +123,13 @@ def _decode_instructions(artifact: bytes) -> tuple[tuple[str, int], ...]:
     ):
         raise HStackError("unsupported artifact format")
     instructions = record["instructions"]
-    if type(instructions) is not list or not 3 <= len(instructions) <= MAX_TRANSITIONS + 2:
-        raise HStackError("instruction count outside bounds")
-    decoded: list[tuple[str, int]] = []
-    for index, instruction in enumerate(instructions):
-        if type(instruction) is not list or len(instruction) != 2:
-            raise HStackError("invalid instruction shape")
-        opcode, operand = instruction
-        if type(opcode) is not str:
-            raise HStackError("invalid opcode")
-        operand = _operand(operand)
-        allowed = ("STATE",) if index == 0 else (
-            ("REQUIRE_GTE",) if index == 1 else ("REPLACE", "SUBTRACT")
-        )
-        if opcode not in allowed:
-            raise HStackError("unsupported opcode or instruction order")
-        decoded.append((opcode, operand))
+    decoded = _validate_instructions(instructions)
     # Require exact canonical bytes, including key order and the final newline.
     # This also rejects duplicate fields, alternate numeric encodings and
     # trailing content that a permissive JSON decoder could otherwise accept.
     if _encode(instructions) != artifact:
         raise HStackError("noncanonical artifact")
-    return tuple(decoded)
+    return decoded
 
 
 def pack_program(artifact: bytes) -> bytes:
@@ -135,8 +141,8 @@ def pack_program(artifact: bytes) -> bytes:
     )
 
 
-def unpack_program(binary: bytes) -> bytes:
-    """Validate binary v1 and reconstruct exact canonical JSON, without execution."""
+def _decode_binary_instructions(binary: bytes) -> tuple[tuple[str, int], ...]:
+    """Validate the entire binary artifact without reconstructing JSON."""
     if type(binary) is not bytes or not _BINARY_HEADER.size <= len(binary) <= MAX_BINARY_BYTES:
         raise HStackError("binary artifact outside byte bounds")
     magic, version, count = _BINARY_HEADER.unpack_from(binary)
@@ -151,11 +157,14 @@ def unpack_program(binary: bytes) -> bytes:
         if code >= len(_BINARY_OPCODES):
             raise HStackError("unsupported binary opcode")
         instructions.append([_BINARY_OPCODES[code], operand])
-    artifact = _encode(instructions)
-    # The existing canonical validator owns instruction shape, order and bounds.
     # Fixed-width records and exact length give one representation per sequence.
-    _decode_instructions(artifact)
-    return artifact
+    return _validate_instructions(instructions)
+
+
+def unpack_program(binary: bytes) -> bytes:
+    """Validate binary v1 and reconstruct exact canonical JSON, without execution."""
+    instructions = _decode_binary_instructions(binary)
+    return _encode([[opcode, operand] for opcode, operand in instructions])
 
 
 def decompile_program(artifact: bytes) -> str:
@@ -183,7 +192,16 @@ def execute_program(artifact: bytes) -> INVSequenceResult:
     or authority is involved. Initial invariant violations retain the
     existing runtime exception. Arithmetic retains INV's integer semantics.
     """
-    instructions = _decode_instructions(artifact)
+    return _execute_instructions(_decode_instructions(artifact))
+
+
+def execute_binary_program(binary: bytes) -> INVSequenceResult:
+    """Evaluate complete validated binary instructions without source or JSON reconstruction."""
+    return _execute_instructions(_decode_binary_instructions(binary))
+
+
+def _execute_instructions(instructions: tuple[tuple[str, int], ...]) -> INVSequenceResult:
+    """Single INV evaluation path; callers must first validate the entire artifact."""
     state = instructions[0][1]
     invariant = GreaterThanOrEqualInvariant(minimum=instructions[1][1])
     receipts = []
@@ -198,11 +216,11 @@ def execute_program(artifact: bytes) -> INVSequenceResult:
     return INVSequenceResult(final_state=state, receipts=tuple(receipts))
 
 
-def _execution_output(artifact: bytes) -> bytes:
+def _execution_output(artifact: bytes, *, binary: bool = False) -> bytes:
     """Report the in-memory evaluation, not an authenticated execution receipt."""
-    result = execute_program(artifact)
+    result = execute_binary_program(artifact) if binary else execute_program(artifact)
     report = {
-        "type": "h_stack_execution_observation",
+        "type": "h_stack_binary_execution_observation" if binary else "h_stack_execution_observation",
         "version": 1,
         "artifact_sha256": hashlib.sha256(artifact).hexdigest(),
         "final_state": result.final_state,
@@ -218,7 +236,7 @@ def _execution_output(artifact: bytes) -> bytes:
 def main(argv: list[str] | None = None) -> int:
     """Explicit stdin/stdout operations; no file writes or implicit execution."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("compile", "decompile", "execute", "pack", "unpack"))
+    parser.add_argument("operation", choices=("compile", "decompile", "execute", "pack", "unpack", "execute-binary"))
     args = parser.parse_args(argv)
     try:
         if args.operation == "compile":
@@ -226,9 +244,12 @@ def main(argv: list[str] | None = None) -> int:
             if len(raw) > MAX_SOURCE_BYTES:
                 raise HStackError("source outside byte bounds")
             result = compile_source(raw.decode("utf-8"))
-        elif args.operation == "unpack":
+        elif args.operation in ("unpack", "execute-binary"):
             raw = sys.stdin.buffer.read(MAX_BINARY_BYTES + 1)
-            result = unpack_program(raw)
+            if args.operation == "unpack":
+                result = unpack_program(raw)
+            else:
+                result = _execution_output(raw, binary=True)
         else:
             raw = sys.stdin.buffer.read(MAX_ARTIFACT_BYTES + 1)
             if args.operation == "decompile":

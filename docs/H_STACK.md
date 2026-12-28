@@ -2,7 +2,7 @@
 
 **PARTIAL / ACCEPTED: false.** H-Stack is an experimental bounded
 compiler/decompiler and direct evaluation representation for existing INV source,
-with an explicit binary codec.
+with an explicit binary codec and direct binary evaluation.
 It does not replace the INV parser, semantics, transition receipts, or
 CPython-specific `verified_decompiler.py`. S-Stack and other stack identities
 and integration remain outside this scope.
@@ -40,7 +40,8 @@ is rejected rather than silently repaired.
 - Exactly one STATE, one REQUIRE_GTE, then one through 64 REPLACE/SUBTRACT instructions.
 - Each operand is an exact integer in the signed 64-bit range. Booleans,
   floats, unknown operations, invalid instruction order and shapes are rejected.
-- Input source and artifact each have a 16 KiB bound.
+- Input source and JSON artifact each have a 16 KiB bound; binary artifacts
+  have a separate 600-byte bound.
 - Source follows the existing INV parser's lexical behavior within the new
   bounds. Whitespace, blank lines and alternate integer spellings may be lost.
 - Canonical reconstructed source ends with LF. Original source byte identity
@@ -98,10 +99,9 @@ independent correctness of that runtime or universal equivalence.
 
 `pack_program(artifact)` converts complete canonical JSON into a deterministic
 binary artifact. `unpack_program(binary)` reconstructs the identical canonical
-JSON bytes, including the terminal LF. JSON v1 and its validator are unchanged.
-Neither operation parses source, evaluates instructions or admits an initial
-state. Direct binary evaluation is not provided; unpack first, then separately
-invoke the existing JSON evaluation API if desired.
+JSON bytes, including the terminal LF. Both artifact formats are unchanged.
+Neither conversion parses source, evaluates instructions or admits an initial
+state. Direct binary evaluation is a separate explicit operation.
 
 The binary layout is fixed, with no alignment padding or optional fields:
 
@@ -122,8 +122,9 @@ The binary layout is fixed, with no alignment padding or optional fields:
 Total size is exactly 6 + 9 times the instruction count (33–600 bytes).
 Unknown magic/version/opcodes, invalid count/order, truncated records, trailing
 bytes, oversized inputs and noncanonical JSON supplied to pack are rejected.
-The existing JSON validator checks the reconstructed instruction sequence
-before any result is returned. Fixed-width records encode every allowed operand
+Both decoders use the same instruction schema, order and operand validator.
+Each also checks its own byte-format constraints before any result is returned.
+Fixed-width records encode every allowed operand
 without truncation or alternative numeric spellings; the runtime's integer
 arithmetic is still not restricted to signed 64 bits.
 
@@ -150,23 +151,54 @@ assert pack_program(unpack_program(binary)) == binary
 assert execute_program(unpack_program(binary)) == execute_program(artifact)
 ```
 
-JSON and binary are distinct byte artifacts with separate hashes. The existing
-execution observation binds the exact JSON supplied to execute, not the binary
-artifact's hash. This is a compact representation, not a checksum, signature,
-authenticated container, native executable, or proof of original source identity.
-A modified binary can still describe another valid sequence.
+JSON and binary are distinct byte artifacts with separate hashes. This is a
+compact representation, not a checksum, signature, authenticated container,
+native executable, or proof of original source identity. A modified binary can
+still describe another valid sequence.
+
+## Direct binary evaluation
+
+`execute_binary_program(binary)` validates the whole binary artifact, including
+its header, exact length, all opcode records, operand bounds and instruction
+order, before evaluating any transition. There is no source or JSON artifact
+reconstruction, unpack call or JSON parse in the binary evaluation API.
+Both direct evaluation APIs consume validated instruction tuples in the same
+INV evaluation function, preserving exact arithmetic, invalid-initial-state
+exceptions, numerical acceptance decisions and receipts.
+
+```python
+from holosim.h_stack import execute_binary_program
+
+assert execute_binary_program(binary) == execute_program(artifact)
+assert execute_binary_program(binary) == execute_sequence(source)
+```
+
+The comparison observes equality for the supplied program using shared INV
+semantics; it is not independent validation of INV or a proof for every
+possible program. No interpretation of unknown instructions or external
+effects is added.
+
+The explicit binary CLI emits a JSON observation of type
+`h_stack_binary_execution_observation`, version 1, using the same receipt fields
+and denied-authority flags as the existing JSON execution observation. Its
+`artifact_sha256` binds the exact binary input bytes. The JSON execution CLI
+retains type `h_stack_execution_observation` and its existing JSON hash binding.
+Matching receipts do not imply matching input hashes. Neither observation
+authenticates an artifact or grants execution authority.
 
 ## Command line
 
 The CLI reads bounded stdin and writes result bytes to stdout:
 `python -m holosim.h_stack compile`,
-`python -m holosim.h_stack decompile`, or
-`python -m holosim.h_stack execute`,
-`python -m holosim.h_stack pack` (JSON to binary), or
-`python -m holosim.h_stack unpack` (binary to JSON). Pack reads at most
-16 KiB plus one byte; unpack reads at most 600 bytes plus one byte. Neither
-compile, decompile nor execute auto-detect binary artifacts. Only the explicit execute operation
-evaluates transitions. Its JSON observation includes the exact artifact SHA-256,
+`python -m holosim.h_stack decompile`,
+`python -m holosim.h_stack execute` (JSON),
+`python -m holosim.h_stack pack` (JSON to binary),
+`python -m holosim.h_stack unpack` (binary to JSON), or
+`python -m holosim.h_stack execute-binary` (binary).
+Pack reads at most 16 KiB plus one byte; unpack and execute-binary read at most
+600 bytes plus one byte. No operation auto-detects artifact formats.
+Only execute and execute-binary evaluate transitions.
+Each JSON observation includes the exact input artifact SHA-256,
 final state and existing INV receipt data, not an authenticated execution
 attestation. It includes an outer `accepted: false`, `truth_claimed: false`,
 `write_authority: NONE` and `execution_authority: NONE`. Per-transition
@@ -189,6 +221,10 @@ exact arithmetic and unchanged rejection semantics.
 Binary codec tests cover exact bytes, both round trips, signed operand and
 count edges, explicit evaluation after unpacking, no parse or execution during
 conversion, malformed headers, lengths, opcodes and CLI format separation.
+Direct binary evaluation tests cover source/JSON receipt equality, absence of
+artifact reconstruction, complete validation before transitions, exact integer
+arithmetic, rejection continuity, invalid initial states, deterministic
+binary-bound observations and fail-closed CLI format separation.
 No claim of complete language coverage, native code generation, arbitrary
 artifact identification, authentication or execution authority is made.
 

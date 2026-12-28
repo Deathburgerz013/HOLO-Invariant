@@ -5601,6 +5601,17 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | H-STACK V1 — DIRECT BINARY EVALUATION                         |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/h_stack.py                            |
+| | FOCUSED_TEST: tests/test_h_stack_binary_execution.py           |
+| | Complete binary validation; shared INV instruction evaluator.|
+| | No JSON/source reconstruction; binary-specific hash binding. |
+| | Existing JSON format and receipts retained; no authority.     |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | H-STACK V1 — BINARY REPRESENTATION                           |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/h_stack.py                            |
