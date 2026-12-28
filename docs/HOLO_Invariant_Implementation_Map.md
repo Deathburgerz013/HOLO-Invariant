@@ -5601,6 +5601,17 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | H-STACK V1 — BINARY REPRESENTATION                           |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/h_stack.py                            |
+| | FOCUSED_TEST: tests/test_h_stack_binary.py                     |
+| | Versioned fixed-width binary and exact canonical JSON codec.  |
+| | Bounded records, signed operands; no implicit evaluation.     |
+| | Separate artifact identities; no authentication claim.        |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | H-STACK V1 — DIRECT INSTRUCTION EVALUATION                    |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/h_stack.py                            |

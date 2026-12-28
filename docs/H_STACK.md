@@ -1,7 +1,8 @@
 # H-Stack — Hologram Stack (v1 experiment)
 
 **PARTIAL / ACCEPTED: false.** H-Stack is an experimental bounded
-compiler/decompiler and direct evaluation representation for existing INV source.
+compiler/decompiler and direct evaluation representation for existing INV source,
+with an explicit binary codec.
 It does not replace the INV parser, semantics, transition receipts, or
 CPython-specific `verified_decompiler.py`. S-Stack and other stack identities
 and integration remain outside this scope.
@@ -93,12 +94,78 @@ in the instruction format, function calls or machine instructions are added.
 The equivalence tests share the existing INV runtime and do not establish
 independent correctness of that runtime or universal equivalence.
 
+## Binary representation (v1)
+
+`pack_program(artifact)` converts complete canonical JSON into a deterministic
+binary artifact. `unpack_program(binary)` reconstructs the identical canonical
+JSON bytes, including the terminal LF. JSON v1 and its validator are unchanged.
+Neither operation parses source, evaluates instructions or admits an initial
+state. Direct binary evaluation is not provided; unpack first, then separately
+invoke the existing JSON evaluation API if desired.
+
+The binary layout is fixed, with no alignment padding or optional fields:
+
+| Offset | Bytes | Meaning |
+| --- | --- | --- |
+| 0 | 4 | ASCII magic `HSTK` (hex `48 53 54 4b`) |
+| 4 | 1 | Binary codec version, `01` |
+| 5 | 1 | Total instruction count, 3–66 inclusive |
+| 6 onward | 9 each | One unsigned opcode byte, then one signed 64-bit operand in big-endian two's complement |
+
+| Opcode (hex) | Instruction |
+| --- | --- |
+| 00 | STATE |
+| 01 | REQUIRE_GTE |
+| 02 | REPLACE |
+| 03 | SUBTRACT |
+
+Total size is exactly 6 + 9 times the instruction count (33–600 bytes).
+Unknown magic/version/opcodes, invalid count/order, truncated records, trailing
+bytes, oversized inputs and noncanonical JSON supplied to pack are rejected.
+The existing JSON validator checks the reconstructed instruction sequence
+before any result is returned. Fixed-width records encode every allowed operand
+without truncation or alternative numeric spellings; the runtime's integer
+arithmetic is still not restricted to signed 64 bits.
+
+The example above occupies 51 binary bytes:
+
+```text
+4853544b0105
+000000000000000005
+010000000000000000
+030000000000000002
+03000000000000000a
+020000000000000007
+```
+
+The line breaks in this hex illustration are not part of the binary artifact.
+
+```python
+from holosim.h_stack import pack_program, unpack_program
+
+binary = pack_program(artifact)
+assert unpack_program(binary) == artifact
+assert pack_program(unpack_program(binary)) == binary
+# Optional, separate evaluation of reconstructed JSON:
+assert execute_program(unpack_program(binary)) == execute_program(artifact)
+```
+
+JSON and binary are distinct byte artifacts with separate hashes. The existing
+execution observation binds the exact JSON supplied to execute, not the binary
+artifact's hash. This is a compact representation, not a checksum, signature,
+authenticated container, native executable, or proof of original source identity.
+A modified binary can still describe another valid sequence.
+
 ## Command line
 
 The CLI reads bounded stdin and writes result bytes to stdout:
 `python -m holosim.h_stack compile`,
 `python -m holosim.h_stack decompile`, or
-`python -m holosim.h_stack execute`. Only the explicit execute operation
+`python -m holosim.h_stack execute`,
+`python -m holosim.h_stack pack` (JSON to binary), or
+`python -m holosim.h_stack unpack` (binary to JSON). Pack reads at most
+16 KiB plus one byte; unpack reads at most 600 bytes plus one byte. Neither
+compile, decompile nor execute auto-detect binary artifacts. Only the explicit execute operation
 evaluates transitions. Its JSON observation includes the exact artifact SHA-256,
 final state and existing INV receipt data, not an authenticated execution
 attestation. It includes an outer `accepted: false`, `truth_claimed: false`,
@@ -119,6 +186,9 @@ non-execution of the codec, bounds, malformed instructions and fresh-process
 CLI behavior. Direct evaluation tests cover receipt equality, no source
 round trip, full validation before any transition, invalid initial state,
 exact arithmetic and unchanged rejection semantics.
+Binary codec tests cover exact bytes, both round trips, signed operand and
+count edges, explicit evaluation after unpacking, no parse or execution during
+conversion, malformed headers, lengths, opcodes and CLI format separation.
 No claim of complete language coverage, native code generation, arbitrary
 artifact identification, authentication or execution authority is made.
 

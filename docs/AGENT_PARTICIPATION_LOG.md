@@ -1438,3 +1438,22 @@ MODEL_ID: GPT-6.2
 ROLE: H-Stack direct instruction evaluation implementation assistant.
 ARTIFACT_REF: holosim/h_stack.py; tests/test_h_stack_execution.py; docs/H_STACK.md
 EVIDENCE_REF: Eight new focused unittest cases check receipt equality, source-free evaluation, malformed tail rejection before any transition, invalid initial state, exact bounded-length arithmetic, rejection preservation and deterministic fail-closed CLI output. Combined H-Stack tests: 16 passed on scratch Python 3.12; full pytest unavailable.
+
+
+### ENTRY-078
+
+ENTRY_ID: ENTRY-078
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 018bbc9c6e08082d26e3e6d8b87c54da0fcc3efe
+INFORMATION_CLASS: CLAIM
+CONTENT: Add explicit H-Stack binary v1 conversion of canonical JSON instructions. Use a fixed header and signed big-endian operands, retain exact canonical JSON bytes and the existing validator. Conversions do not evaluate, authorize, persist or parse source.
+SOURCE: Operator Windows post-merge suite 5672 passed / 7 skipped / 2 xfailed / 94 subtests; direct execution matched retained artifact and original INV receipts. GitHub 34 successful workflows, Tests run 52192903581 (5612 passed / 17 skipped / 2 xfailed / 94 subtests), artifact 18008609465; operator archive receipt fb6aec48dbc5189d6fc48851a4bafe67b671d3837d7097a01fd027983e02f4bf. Scratch inventory (1146 tracked paths), AGENTS.md, implementation map, H-Stack and INV research, parser/runtime/receipt serialization, workflow/dependency declarations and related tests inspected. Inspected existing normalized LF blob identities matched source commit. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows focused/full suite, live binary round trip and independent review pending. No direct binary execution, authentication, compression guarantee for arbitrary data, machine code or M/G/S-stack integration established.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: H-Stack binary representation implementation assistant.
+ARTIFACT_REF: holosim/h_stack.py; tests/test_h_stack_binary.py; docs/H_STACK.md
+EVIDENCE_REF: Eight new unittest cases cover exact binary bytes, bidirectional round trips, signed operands/count edges, no parsing/evaluation, execution receipt equality after unpack, malformed byte rejection and CLI format separation. Combined H-Stack tests 24 passed on scratch Python 3.12; full pytest unavailable.

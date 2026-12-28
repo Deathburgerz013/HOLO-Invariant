@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import struct
 import sys
 
 from holosim.inv_receipt_serialization import receipt_to_data
@@ -29,6 +30,14 @@ MAX_ARTIFACT_BYTES = 16 * 1024
 MAX_TRANSITIONS = 64
 MIN_OPERAND = -(2**63)
 MAX_OPERAND = 2**63 - 1
+
+# Binary v1 is a distinct encoding of the same canonical instruction sequence.
+BINARY_MAGIC = b"HSTK"
+BINARY_VERSION = 1
+_BINARY_HEADER = struct.Struct(">4sBB")
+_BINARY_INSTRUCTION = struct.Struct(">Bq")
+_BINARY_OPCODES = ("STATE", "REQUIRE_GTE", "REPLACE", "SUBTRACT")
+MAX_BINARY_BYTES = _BINARY_HEADER.size + (MAX_TRANSITIONS + 2) * _BINARY_INSTRUCTION.size
 
 
 class HStackError(ValueError):
@@ -117,6 +126,38 @@ def _decode_instructions(artifact: bytes) -> tuple[tuple[str, int], ...]:
     return tuple(decoded)
 
 
+def pack_program(artifact: bytes) -> bytes:
+    """Encode a complete canonical JSON artifact as binary v1; do not execute."""
+    instructions = _decode_instructions(artifact)
+    return _BINARY_HEADER.pack(BINARY_MAGIC, BINARY_VERSION, len(instructions)) + b"".join(
+        _BINARY_INSTRUCTION.pack(_BINARY_OPCODES.index(opcode), operand)
+        for opcode, operand in instructions
+    )
+
+
+def unpack_program(binary: bytes) -> bytes:
+    """Validate binary v1 and reconstruct exact canonical JSON, without execution."""
+    if type(binary) is not bytes or not _BINARY_HEADER.size <= len(binary) <= MAX_BINARY_BYTES:
+        raise HStackError("binary artifact outside byte bounds")
+    magic, version, count = _BINARY_HEADER.unpack_from(binary)
+    if magic != BINARY_MAGIC or version != BINARY_VERSION:
+        raise HStackError("unsupported binary format")
+    if not 3 <= count <= MAX_TRANSITIONS + 2:
+        raise HStackError("binary instruction count outside bounds")
+    if len(binary) != _BINARY_HEADER.size + count * _BINARY_INSTRUCTION.size:
+        raise HStackError("binary artifact length mismatch")
+    instructions = []
+    for code, operand in _BINARY_INSTRUCTION.iter_unpack(binary[_BINARY_HEADER.size:]):
+        if code >= len(_BINARY_OPCODES):
+            raise HStackError("unsupported binary opcode")
+        instructions.append([_BINARY_OPCODES[code], operand])
+    artifact = _encode(instructions)
+    # The existing canonical validator owns instruction shape, order and bounds.
+    # Fixed-width records and exact length give one representation per sequence.
+    _decode_instructions(artifact)
+    return artifact
+
+
 def decompile_program(artifact: bytes) -> str:
     """Reconstruct canonical INV source without evaluating any instruction."""
     instructions = _decode_instructions(artifact)
@@ -177,7 +218,7 @@ def _execution_output(artifact: bytes) -> bytes:
 def main(argv: list[str] | None = None) -> int:
     """Explicit stdin/stdout operations; no file writes or implicit execution."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("compile", "decompile", "execute"))
+    parser.add_argument("operation", choices=("compile", "decompile", "execute", "pack", "unpack"))
     args = parser.parse_args(argv)
     try:
         if args.operation == "compile":
@@ -185,10 +226,15 @@ def main(argv: list[str] | None = None) -> int:
             if len(raw) > MAX_SOURCE_BYTES:
                 raise HStackError("source outside byte bounds")
             result = compile_source(raw.decode("utf-8"))
+        elif args.operation == "unpack":
+            raw = sys.stdin.buffer.read(MAX_BINARY_BYTES + 1)
+            result = unpack_program(raw)
         else:
             raw = sys.stdin.buffer.read(MAX_ARTIFACT_BYTES + 1)
             if args.operation == "decompile":
                 result = decompile_program(raw).encode("ascii")
+            elif args.operation == "pack":
+                result = pack_program(raw)
             else:
                 result = _execution_output(raw)
     except UnicodeError:
