@@ -5601,6 +5601,17 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| | H-STACK V1 — DIRECT INSTRUCTION EVALUATION                    |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/h_stack.py                            |
+| | FOCUSED_TEST: tests/test_h_stack_execution.py                  |
+| | Full canonical validation before direct INV evaluation.      |
+| | Reuses existing transition receipts; no source round trip.   |
+| | Exact integers; no general equivalence or authority claim.   |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
 | | H-STACK V1 — BOUNDED INV REPRESENTATION                       |
 | | STATUS: PARTIAL                                               |
 | | IMPLEMENTATION: holosim/h_stack.py                            |

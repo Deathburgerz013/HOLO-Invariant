@@ -1419,3 +1419,22 @@ MODEL_ID: GPT-6.2
 ROLE: H-Stack bounded representation implementation assistant.
 ARTIFACT_REF: holosim/h_stack.py; tests/test_h_stack.py; docs/H_STACK.md
 EVIDENCE_REF: Eight focused unittest cases cover canonical representation, normalization, existing runtime decision equality, no execution, source and operand bounds, malformed artifacts, instruction schema and subprocess CLI. Scratch Python 3.12; full pytest unavailable.
+
+
+### ENTRY-077
+
+ENTRY_ID: ENTRY-077
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: ca404539a9776a9785b96a214b41fd7a78ed12e3
+INFORMATION_CLASS: CLAIM
+CONTENT: Extend H-Stack v1 with explicit direct instruction evaluation. Share canonical artifact validation, require complete validation before evaluation, and reuse INV transition semantics and receipts without reconstructing source. Report an in-memory execution observation with denied authority; retain the existing artifact format and exact integer behavior.
+SOURCE: Operator-reported Windows post-merge suite 5664 passed / 7 skipped / 2 xfailed / 83 subtests, and live compile/decompile artifact c26d83b8319dbf9dc83ecad3c3cd1f17ea046d6140638a0ac4c9e56355cb5c88; GitHub Tests run 52067669610 archived artifact 17958869442. Scratch inventory (1145 paths), AGENTS.md, map, H-Stack, INV parser/runtime/receipt serialization, dependencies and relevant tests inspected. Inspected existing normalized LF blob identities matched ca40453; unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Windows focused/full suite, live direct execution and independent review pending. Shared runtime tests are not independent proof of its correctness; no general equivalence, native code, external effects or M/G/S-stack integration established.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: H-Stack direct instruction evaluation implementation assistant.
+ARTIFACT_REF: holosim/h_stack.py; tests/test_h_stack_execution.py; docs/H_STACK.md
+EVIDENCE_REF: Eight new focused unittest cases check receipt equality, source-free evaluation, malformed tail rejection before any transition, invalid initial state, exact bounded-length arithmetic, rejection preservation and deterministic fail-closed CLI output. Combined H-Stack tests: 16 passed on scratch Python 3.12; full pytest unavailable.

@@ -2,16 +2,25 @@
 
 Compilation and reconstruction are structural operations, not execution,
 authorization, proof of successful execution or exact source recovery.
+Explicit execution evaluates validated instructions through INV semantics.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 
-from holosim.inv_runtime import ReplaceTransition, SubtractTransition
-from holosim.inv_source import INVSourceError, parse_sequence
+from holosim.inv_receipt_serialization import receipt_to_data
+from holosim.inv_runtime import (
+    GreaterThanOrEqualInvariant,
+    InvariantViolation,
+    ReplaceTransition,
+    SubtractTransition,
+    execute_inv_transition_with_receipt,
+)
+from holosim.inv_source import INVSequenceResult, INVSourceError, parse_sequence
 
 FORMAT = "h-stack"
 VERSION = 1
@@ -67,8 +76,8 @@ def compile_source(source: str) -> bytes:
     return _encode(instructions)
 
 
-def decompile_program(artifact: bytes) -> str:
-    """Reconstruct canonical INV source without evaluating any instruction."""
+def _decode_instructions(artifact: bytes) -> tuple[tuple[str, int], ...]:
+    """Validate the entire canonical artifact before exposing instructions."""
     if type(artifact) is not bytes or not 1 <= len(artifact) <= MAX_ARTIFACT_BYTES:
         raise HStackError("artifact outside byte bounds")
     try:
@@ -86,7 +95,7 @@ def decompile_program(artifact: bytes) -> str:
     instructions = record["instructions"]
     if type(instructions) is not list or not 3 <= len(instructions) <= MAX_TRANSITIONS + 2:
         raise HStackError("instruction count outside bounds")
-    lines: list[str] = []
+    decoded: list[tuple[str, int]] = []
     for index, instruction in enumerate(instructions):
         if type(instruction) is not list or len(instruction) != 2:
             raise HStackError("invalid instruction shape")
@@ -94,31 +103,81 @@ def decompile_program(artifact: bytes) -> str:
         if type(opcode) is not str:
             raise HStackError("invalid opcode")
         operand = _operand(operand)
-        if index == 0 and opcode == "STATE":
-            lines.append(f"state {operand}")
-        elif index == 1 and opcode == "REQUIRE_GTE":
-            lines.append(f"invariant state >= {operand}")
-        elif index >= 2 and opcode == "REPLACE":
-            lines.append(f"transition {operand}")
-        elif index >= 2 and opcode == "SUBTRACT":
-            lines.append(f"transition subtract {operand}")
-        else:
+        allowed = ("STATE",) if index == 0 else (
+            ("REQUIRE_GTE",) if index == 1 else ("REPLACE", "SUBTRACT")
+        )
+        if opcode not in allowed:
             raise HStackError("unsupported opcode or instruction order")
+        decoded.append((opcode, operand))
     # Require exact canonical bytes, including key order and the final newline.
     # This also rejects duplicate fields, alternate numeric encodings and
     # trailing content that a permissive JSON decoder could otherwise accept.
     if _encode(instructions) != artifact:
         raise HStackError("noncanonical artifact")
+    return tuple(decoded)
+
+
+def decompile_program(artifact: bytes) -> str:
+    """Reconstruct canonical INV source without evaluating any instruction."""
+    instructions = _decode_instructions(artifact)
+    lines = [
+        f"state {instructions[0][1]}",
+        f"invariant state >= {instructions[1][1]}",
+    ]
+    for opcode, operand in instructions[2:]:
+        if opcode == "REPLACE":
+            lines.append(f"transition {operand}")
+        else:
+            lines.append(f"transition subtract {operand}")
     source = "\n".join(lines) + "\n"
     if compile_source(source) != artifact:
         raise HStackError("reconstruction round-trip mismatch")
     return source
 
 
+def execute_program(artifact: bytes) -> INVSequenceResult:
+    """Explicitly evaluate the complete validated artifact with INV receipts.
+
+    No source reconstruction, host-language evaluation, external effects,
+    or authority is involved. Initial invariant violations retain the
+    existing runtime exception. Arithmetic retains INV's integer semantics.
+    """
+    instructions = _decode_instructions(artifact)
+    state = instructions[0][1]
+    invariant = GreaterThanOrEqualInvariant(minimum=instructions[1][1])
+    receipts = []
+    for opcode, operand in instructions[2:]:
+        operation = (
+            ReplaceTransition(value=operand) if opcode == "REPLACE"
+            else SubtractTransition(amount=operand)
+        )
+        receipt = execute_inv_transition_with_receipt(state, operation, invariant)
+        receipts.append(receipt)
+        state = receipt.resulting_state
+    return INVSequenceResult(final_state=state, receipts=tuple(receipts))
+
+
+def _execution_output(artifact: bytes) -> bytes:
+    """Report the in-memory evaluation, not an authenticated execution receipt."""
+    result = execute_program(artifact)
+    report = {
+        "type": "h_stack_execution_observation",
+        "version": 1,
+        "artifact_sha256": hashlib.sha256(artifact).hexdigest(),
+        "final_state": result.final_state,
+        "receipts": [receipt_to_data(receipt) for receipt in result.receipts],
+        "accepted": False,
+        "truth_claimed": False,
+        "write_authority": "NONE",
+        "execution_authority": "NONE",
+    }
+    return (json.dumps(report, sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Explicit stdin/stdout codec; no execution or file writes."""
+    """Explicit stdin/stdout operations; no file writes or implicit execution."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("compile", "decompile"))
+    parser.add_argument("operation", choices=("compile", "decompile", "execute"))
     args = parser.parse_args(argv)
     try:
         if args.operation == "compile":
@@ -128,11 +187,14 @@ def main(argv: list[str] | None = None) -> int:
             result = compile_source(raw.decode("utf-8"))
         else:
             raw = sys.stdin.buffer.read(MAX_ARTIFACT_BYTES + 1)
-            result = decompile_program(raw).encode("ascii")
+            if args.operation == "decompile":
+                result = decompile_program(raw).encode("ascii")
+            else:
+                result = _execution_output(raw)
     except UnicodeError:
         print("H-Stack rejected input: invalid UTF-8 source", file=sys.stderr)
         return 1
-    except HStackError as exc:
+    except (HStackError, InvariantViolation) as exc:
         print(f"H-Stack rejected input: {exc}", file=sys.stderr)
         return 1
     sys.stdout.buffer.write(result)

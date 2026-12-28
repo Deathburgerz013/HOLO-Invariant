@@ -1,7 +1,7 @@
 # H-Stack — Hologram Stack (v1 experiment)
 
 **PARTIAL / ACCEPTED: false.** H-Stack is an experimental bounded
-compiler/decompiler representation for the existing INV source language.
+compiler/decompiler and direct evaluation representation for existing INV source.
 It does not replace the INV parser, semantics, transition receipts, or
 CPython-specific `verified_decompiler.py`. S-Stack and other stack identities
 and integration remain outside this scope.
@@ -47,13 +47,14 @@ is rejected rather than silently repaired.
 - These are operand bounds, not bounds on eventual runtime arithmetic.
   No instruction is evaluated by compilation or decompilation. An invalid
   initial state may compile; existing INV execution determines whether it is
-  admissible. No host-language code evaluation, loops, external effects,
-  runtime promotion, automatic persistence or authority is introduced.
+  admissible. No host-language code evaluation, instruction-level loops,
+  external effects, runtime promotion, automatic persistence or authority
+  is introduced.
 
 ## API
 
 ```python
-from holosim.h_stack import compile_source, decompile_program
+from holosim.h_stack import compile_source, decompile_program, execute_program
 from holosim.inv_source import execute_sequence
 
 source = "state 5\ninvariant state >= 0\ntransition subtract 2\ntransition subtract 10\ntransition 7\n"
@@ -62,6 +63,7 @@ reconstructed = decompile_program(artifact)
 assert compile_source(reconstructed) == artifact
 # Separate, explicit evaluation through the existing runtime:
 assert execute_sequence(source) == execute_sequence(reconstructed)
+assert execute_program(artifact) == execute_sequence(source)
 ```
 
 The last comparison is a bounded observation for that supplied program, not
@@ -69,12 +71,43 @@ proof of arbitrary semantic equivalence. Its transition decisions preserve
 the valid state on rejection (3, 3, 7). It does not grant permission to
 perform external effects.
 
+## Direct instruction evaluation
+
+`execute_program(artifact)` explicitly evaluates the canonical artifact without
+decompiling it or parsing INV source. The complete artifact passes the same
+structural validator as decompilation before any transition is evaluated.
+The fixed STATE and REQUIRE_GTE instructions establish the initial integer and
+invariant. Each REPLACE or SUBTRACT maps directly to its existing INV semantic
+object; `inv_runtime.execute_inv_transition_with_receipt` performs the
+decision. Every decision's resulting state becomes the next current state,
+including preserved state after rejection. The return type is the existing
+`INVSequenceResult`; an invalid initial state raises the existing
+`InvariantViolation`. No result is returned for malformed artifacts.
+
+The signed 64-bit input-operand bounds and at most 64 transitions remain
+unchanged. The runtime uses existing exact integer arithmetic, not fixed-width
+arithmetic: candidate and resulting state values can exceed the operand range.
+At this bound even the maximum repeated addition induced by subtracting the
+minimum operand remains finite (at most 71 signed bits). No branches, loops
+in the instruction format, function calls or machine instructions are added.
+The equivalence tests share the existing INV runtime and do not establish
+independent correctness of that runtime or universal equivalence.
+
 ## Command line
 
-The explicit codec reads bounded stdin and writes result bytes to stdout:
-`python -m holosim.h_stack compile` or
-`python -m holosim.h_stack decompile`. Invalid input exits 1 and writes no
-result bytes. No files are created by the codec. For byte-exact output on
+The CLI reads bounded stdin and writes result bytes to stdout:
+`python -m holosim.h_stack compile`,
+`python -m holosim.h_stack decompile`, or
+`python -m holosim.h_stack execute`. Only the explicit execute operation
+evaluates transitions. Its JSON observation includes the exact artifact SHA-256,
+final state and existing INV receipt data, not an authenticated execution
+attestation. It includes an outer `accepted: false`, `truth_claimed: false`,
+`write_authority: NONE` and `execution_authority: NONE`. Per-transition
+`accepted` means the numerical invariant accepted that candidate, not
+permission or admission. Readers must preserve exact JSON integers (not
+coerce them to floating-point). Invalid input or an invalid initial state
+exits 1 and writes no result bytes. No application data files are created.
+For byte-exact output on
 Windows, use the Python API with explicitly chosen file paths if persistence
 is desired; text pipelines may change encoding or line endings.
 
@@ -82,7 +115,10 @@ is desired; text pipelines may change encoding or line endings.
 
 Tests check known exact artifact bytes, canonical source reconstruction,
 parser semantics, existing runtime receipt equality and rejection,
-non-execution, bounds, malformed instructions and fresh-process CLI behavior.
+non-execution of the codec, bounds, malformed instructions and fresh-process
+CLI behavior. Direct evaluation tests cover receipt equality, no source
+round trip, full validation before any transition, invalid initial state,
+exact arithmetic and unchanged rejection semantics.
 No claim of complete language coverage, native code generation, arbitrary
 artifact identification, authentication or execution authority is made.
 
