@@ -1571,3 +1571,22 @@ MODEL_ID: GPT-6.2
 ROLE: Test artifact encoding correction assistant.
 ARTIFACT_REF: tests/test_observation_only_discovery.py
 EVIDENCE_REF: Corrected Windows focused validation reported 212 passed / 36 subtests in 25.66 seconds.
+
+
+### ENTRY-085
+
+ENTRY_ID: ENTRY-085
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: a1e3bafba09325f742208a7f798b4e93150e2c14
+INFORMATION_CLASS: CLAIM
+CONTENT: Compose observation-only arithmetic discovery with the existing next-condition ranking mechanism. Recompute candidates from supplied observation bytes, exclude exactly the observed input pairs, and rank unobserved inputs by pairwise disagreement among surviving expressions. Preserve existing square-based behavior and all denied authority flags.
+SOURCE: Operator reproduced 154 candidates, 62 survivors and KeyError low when composing the existing square-only proposer with the observation-only result. Inspected existing discovery and proposal interfaces, prior implementation-map entries and relevant tests. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Scores count expression pairs, not unique mathematical functions. No distinction within a window does not establish universal equivalence. Input SHA-256 binds observation bytes only; the separately supplied window is reported explicitly. No environmental outcome, automatic execution, persistence, HTTP integration or general invariant discovery established. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: Observation-only next-condition composition assistant.
+ARTIFACT_REF: holosim/envpath_fact_check.py; tests/test_observation_only_discovery.py
+EVIDENCE_REF: Initial regression reported 1 failed / 6 passed. Seven added tests cover exact ranking and tie-break, sparse exclusion, no new inputs, indistinguishability, grammar exhaustion, subsequent supplied evidence and invalid windows. Independent bounded arithmetic calculation yielded 1459 pair disagreements at 1,2 and 2,1. Operator reported 13 discovery tests passed and focused validation 219 passed / 36 subtests in 37.61 seconds.

@@ -6090,3 +6090,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | OBSERVATION-ONLY NEXT CONDITION DISCOVERY                    |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_fact_check.py                 |
+| | FOCUSED_TEST: tests/test_observation_only_discovery.py         |
+| | Reuses existing survivor disagreement ranking.               |
+| | Excludes exact observed input pairs without a target.         |
+| | Ranks at most 121 ordered pairs within a declared window.      |
+| | Scores expression pairs, not unique mathematical functions.   |
+| | LIMIT: Predictions are not new environmental observations.    |
+| | LIMIT: No automatic execution, persistence or HTTP route.     |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

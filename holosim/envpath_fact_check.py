@@ -95,12 +95,12 @@ def _reexamine(target, rules, data):
     return after
 
 
-def _propose(scan, window):
+def _propose(scan, window, *, known=None):
     """Rank survivor predictions outside this scan without consulting target outputs there."""
     if type(window) is not dict or set(window) != {"low", "high"}:
         raise ValueError("Invalid proposal bounds")
     domain = _interval(window["low"], window["high"])
-    known = _square(scan)
+    known = _square(scan) if known is None else known
     survivors = [c["rule"] for c in scan["candidates"] if c["status"] == "SURVIVING"]
     result = {"window": window, "survivors": survivors, "ranked": 0, "choice": None}
     if len(survivors) < 2:
@@ -302,3 +302,13 @@ def discover_observed_rules(raw: bytes) -> dict:
             "premise_status": "NOT_VALIDATED",
             "accepted": False, "truth_claimed": False,
             "write_authority": "NONE", "execution_authority": "NONE"}
+
+
+def propose_observed_condition(raw: bytes, *, window: dict) -> dict:
+    """Rank unobserved inputs without obtaining their actual outcomes."""
+    result = discover_observed_rules(raw)
+    known = {(row["x"], row["y"]) for row in result["observations"]}
+    proposal = _propose(result, window, known=known)
+    proposal["window"] = dict(proposal["window"])
+    return {**result, "type": "bounded_observation_condition_proposal",
+            "proposal": proposal}

@@ -77,3 +77,86 @@ def test_discovery_rejects_invalid_observations():
     for raw in invalid:
         with pytest.raises(ValueError):
             envpath_fact_check.discover_observed_rules(raw)
+
+
+def test_observation_only_next_condition():
+    observations = [{"x": 0, "y": 0, "result": 0}]
+    raw = json.dumps({"observations": observations}).encode()
+    result = envpath_fact_check.propose_observed_condition(raw, window={"low": 0, "high": 2})
+    proposal = result["proposal"]
+    assert result["observations"] == observations
+    assert len(proposal["survivors"]) == 62
+    assert proposal["ranked"] == 8
+    assert proposal["reason"] == "PROPOSED"
+    assert (proposal["choice"]["x"], proposal["choice"]["y"]) == (1, 2)
+    assert proposal["choice"]["separated"] == 1459
+    assert proposal["choice"]["predictions"]["x+y"] == "3"
+    assert proposal["choice"]["predictions"]["x*y"] == "2"
+    assert "expected" not in proposal["choice"]
+    assert result["accepted"] is False
+    assert result["truth_claimed"] is False
+    assert result["write_authority"] == "NONE"
+    assert result["execution_authority"] == "NONE"
+
+
+def _propose_observations(rows, low=0, high=2):
+    return envpath_fact_check.propose_observed_condition(
+        json.dumps({"observations": rows}).encode(), window={"low": low, "high": high})
+
+
+def test_proposal_excludes_exact_observed_pairs():
+    rows = [{"x": 0, "y": 0, "result": 0}, {"x": 2, "y": 2, "result": 0}]
+    proposal = _propose_observations(rows)["proposal"]
+    assert proposal["ranked"] == 7
+    choice = proposal["choice"]
+    assert (choice["x"], choice["y"]) not in {(0, 0), (2, 2)}
+
+
+def test_proposal_reports_no_new_inputs():
+    proposal = _propose_observations([{"x": 0, "y": 0, "result": 0}], 0, 0)["proposal"]
+    assert proposal["reason"] == "NO_NEW_INPUTS"
+    assert proposal["ranked"] == 0
+    assert proposal["choice"] is None
+
+
+def test_proposal_preserves_indistinguishable_expressions():
+    rows = [{"x": 0, "y": 0, "result": 0}, {"x": 0, "y": 1, "result": 1},
+            {"x": 1, "y": 1, "result": 2}]
+    proposal = _propose_observations(rows)["proposal"]
+    assert set(proposal["survivors"]) == {"x+y", "y+x"}
+    assert proposal["reason"] == "NO_DISTINCTION"
+    assert proposal["ranked"] == 6
+    assert proposal["choice"] is None
+
+
+def test_proposal_reports_exhaustion_without_inventing_candidate():
+    result = _propose_observations([{"x": 0, "y": 0, "result": 100}])
+    assert result["exhausted"] is True
+    assert result["proposal"]["survivors"] == []
+    assert result["proposal"]["reason"] == "TOO_FEW_SURVIVORS"
+    assert result["proposal"]["choice"] is None
+
+
+def test_new_observation_reduces_survivors_without_target():
+    rows = [{"x": 0, "y": 0, "result": 0}]
+    before = _propose_observations(rows)
+    choice = before["proposal"]["choice"]
+    rows = rows + [{"x": choice["x"], "y": choice["y"], "result": 3}]
+    after = _propose_observations(rows)
+    assert set(after["proposal"]["survivors"]) < set(before["proposal"]["survivors"])
+    assert "x+y" in after["proposal"]["survivors"]
+    assert "x*y" not in after["proposal"]["survivors"]
+    assert len(before["observations"]) == 1
+    assert len(after["observations"]) == 2
+    assert before["input_sha256"] != after["input_sha256"]
+
+
+def test_proposal_rejects_invalid_windows():
+    import pytest
+    raw = json.dumps({"observations": [{"x": 0, "y": 0, "result": 0}]}).encode()
+    for window in (None, [], {}, {"low": True, "high": 2},
+                   {"low": 2, "high": 1}, {"low": 0, "high": 11},
+                   {"low": -10000, "high": -9999},
+                   {"low": 0, "high": 2, "target": "x+y"}):
+        with pytest.raises(ValueError):
+            envpath_fact_check.propose_observed_condition(raw, window=window)
