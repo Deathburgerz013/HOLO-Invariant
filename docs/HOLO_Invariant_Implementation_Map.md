@@ -6075,3 +6075,18 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | BOUNDED OBSERVATION-ONLY DISCOVERY                           |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_fact_check.py                 |
+| | FOCUSED_TEST: tests/test_observation_only_discovery.py         |
+| | Generates 154 expressions from a declared arithmetic grammar. |
+| | Checks supplied observations without a predefined target.     |
+| | Preserves survivors, counterexamples and input byte identity.  |
+| | Exhaustion is relative only to the declared grammar.          |
+| | LIMIT: No authenticated observations or general discovery.     |
+| | LIMIT: No HTTP integration, model tool or automatic storage.   |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

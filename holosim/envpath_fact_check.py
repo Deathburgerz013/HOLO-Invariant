@@ -250,3 +250,55 @@ def reconstruct_examination(raw: bytes) -> dict:
             "source_sha256": hashlib.sha256(raw).hexdigest(),
             "accepted": False, "truth_claimed": False, "premise_status": "NOT_VALIDATED",
             "write_authority": "NONE", "execution_authority": "NONE"}
+
+
+def discover_observed_rules(raw: bytes) -> dict:
+    """Discover bounded arithmetic candidates from supplied observations."""
+    if type(raw) is not bytes or not 0 < len(raw) <= 8192:
+        raise ValueError("Invalid observation bytes")
+    try:
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_object)
+    except RecursionError as exc:
+        raise ValueError("Invalid observation structure") from exc
+    if type(data) is not dict or set(data) != {"observations"}:
+        raise ValueError("Invalid fields")
+    observations = data["observations"]
+    if type(observations) is not list or not 1 <= len(observations) <= 12:
+        raise ValueError("Invalid observation count")
+    seen = set()
+    for row in observations:
+        if type(row) is not dict or set(row) != {"x", "y", "result"}:
+            raise ValueError("Invalid observation")
+        x, y, value = row["x"], row["y"], row["result"]
+        if (type(x) is not int or type(y) is not int or type(value) is not int
+                or abs(x) > 9999 or abs(y) > 9999
+                or abs(value) > 100000000 or (x, y) in seen):
+            raise ValueError("Invalid or duplicate observation")
+        seen.add((x, y))
+    atoms = ("x", "y", "-2", "-1", "0", "1", "2")
+    operators = ("+", "-", "*")
+    rules = [*atoms, *(a + op + b for a in atoms for op in operators for b in atoms)]
+    candidates = []
+    for rule in rules:
+        differences = []
+        for row in observations:
+            actual = _evaluate(rule, row["x"], row["y"])
+            expected = str(row["result"])
+            if actual != expected:
+                differences.append({"x": row["x"], "y": row["y"],
+                                    "expected": expected, "actual": actual})
+        candidates.append({"rule": rule,
+                           "status": "FALSIFIED" if differences else "SURVIVING",
+                           "mismatches": len(differences),
+                           "first": differences[0] if differences else None,
+                           "differences": differences})
+    return {"type": "bounded_observation_discovery", "version": 1,
+            "input_sha256": hashlib.sha256(raw).hexdigest(),
+            "observations": observations,
+            "candidate_space": {"atoms": list(atoms), "operators": list(operators),
+                                "maximum_binary_operations": 1},
+            "candidate_count": len(candidates), "candidates": candidates,
+            "exhausted": all(c["status"] == "FALSIFIED" for c in candidates),
+            "premise_status": "NOT_VALIDATED",
+            "accepted": False, "truth_claimed": False,
+            "write_authority": "NONE", "execution_authority": "NONE"}

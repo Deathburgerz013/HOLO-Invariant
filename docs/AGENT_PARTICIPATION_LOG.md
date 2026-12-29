@@ -1533,3 +1533,41 @@ MODEL_ID: GPT-6.2
 ROLE: H-Stack browser regression test correction assistant.
 ARTIFACT_REF: tests/test_envpath_ui.py
 EVIDENCE_REF: The original assertion sequence is unchanged; the revised wait uses the visible enabled run-button locator instead of string evaluation. Scratch Python syntax validation and patch checks only for this browser correction.
+
+
+### ENTRY-083
+
+ENTRY_ID: ENTRY-083
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 4041b57f45aadbf46a4df1fd9033de9dd8bfd68f
+INFORMATION_CLASS: CLAIM
+CONTENT: Extend the existing EnvPath arithmetic module with bounded observation-only candidate discovery. Generate 154 expressions from a declared grammar, evaluate against supplied observations, preserve counterexamples and all surviving candidates, and bind the result to exact input bytes.
+SOURCE: Operator reproduced target-based success and observation-only rejection at 4041b57. Relevant repository modules, AGENTS.md, CONTRIBUTING.md, implementation-map entries and indexed candidate-generation references inspected. Inspection was targeted; unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Supplied observations are not authenticated. Exhaustion concerns only the declared grammar. No general invariant discovery, semantic uniqueness, HTTP integration, automatic persistence or independent correctness established. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: Bounded observation-only discovery implementation assistant.
+ARTIFACT_REF: holosim/envpath_fact_check.py; tests/test_observation_only_discovery.py
+EVIDENCE_REF: Initial regression failed with AttributeError for the absent interface. Implementation passed the initial test and then six discovery tests covering ambiguity, exhaustion, byte binding, determinism, counterexamples and invalid inputs.
+
+
+### ENTRY-084
+
+ENTRY_ID: ENTRY-084
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 4041b57f45aadbf46a4df1fd9033de9dd8bfd68f + uncommitted observation-only discovery candidate
+INFORMATION_CLASS: CLAIM
+CONTENT: Remove exactly the three unintended UTF-8 BOM bytes introduced by the assistant-supplied Windows PowerShell test-file creation command. Preserve remaining test bytes and leave the source inventory validator unchanged.
+SOURCE: Operator focused validation reported 1 failed / 211 passed / 36 subtests. Python surface inventory rejected U+FEFF in tests/test_observation_only_discovery.py. Operator verified exact removal of EFBBBF.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Corrected focused validation passed; full suite and independent review pending. No general encoding compatibility claim.
+CORRECTS_ENTRY: ENTRY-083
+MODEL_ID: GPT-6.2
+ROLE: Test artifact encoding correction assistant.
+ARTIFACT_REF: tests/test_observation_only_discovery.py
+EVIDENCE_REF: Corrected Windows focused validation reported 212 passed / 36 subtests in 25.66 seconds.
