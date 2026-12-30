@@ -1,6 +1,7 @@
 """Packaged, dependency-free EnvPath interface. All source/model text uses textContent."""
 
 from holosim import envpath_hardware_ui as hardware_ui
+from holosim import envpath_universe_ui as universe_ui
 from holosim.csv_converter import MAX_CSV_BYTES
 
 
@@ -213,12 +214,13 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
   #calendar-panel,#create-panel {margin-inline:12px;padding-inline:10px}
   #appearance-panel {inset:12px 12px auto auto}
 }
-''' + hardware_ui.CSS + r'''</style></head><body><canvas id="workspace-scene" aria-hidden="true" hidden></canvas><canvas id="holo-fractal-field" aria-hidden="true"></canvas>
+''' + hardware_ui.CSS + universe_ui.CSS + r'''</style></head><body><canvas id="workspace-scene" aria-hidden="true" hidden></canvas><canvas id="holo-fractal-field" aria-hidden="true"></canvas>
 <button id="workspace-reveal" type="button" aria-label="Show workspace" hidden>Show UI</button>
 <header id="envpath-sidebar">
 <div class="brand">Env<span>Path</span><small class="platform-name">Holo/Sim</small></div><time id="envpath-time" title="Local time"></time>
 <nav aria-label="EnvPath sections"><button id="home-open" type="button" aria-current="page" aria-controls="workspace-home">Home</button>
 <button id="projects-open" type="button" aria-controls="projects-panel" aria-expanded="false">Projects</button>
+<button id="universe-open" type="button" aria-controls="universe-panel" aria-expanded="false">Universe</button>
 <button id="calendar-open" type="button" aria-controls="calendar-panel" aria-expanded="false">Calendar</button>
 <button id="create-open" type="button" aria-controls="create-panel" aria-expanded="false">Create</button>
 <a id="book-open" hidden target="_blank" rel="noopener noreferrer">Continuity Book ↗</a>
@@ -305,6 +307,7 @@ transition 7
 <p id="screen-status" role="status"></p>
 <video id="screen-preview" aria-label="Screen recording preview" controls playsinline hidden></video>
 </section>
+''' + universe_ui.HTML + r'''
 <section class="panel" id="calendar-panel" aria-labelledby="calendar-heading" hidden>
 <h2 id="calendar-heading" tabindex="-1">Calendar</h2>
 <div id="calendar-toolbar">
@@ -2390,12 +2393,14 @@ function downloadCsvJson(json) {
 
 csvDownload.onclick = () => downloadCsvJson(csvPreview.textContent);
 
+''' + universe_ui.JS + r'''
 function selectSection(section) {
   const sections = [
     ['games', gamesPanel, gamesButton, showGames],
     ['media', mediaPanel, mediaButton, showMedia],
     ['projects', projectsPanel, projectsButton, showProjects],
     ['calendar', calendarPanel, calendarButton, showCalendar],
+    ['universe', universeWorkspace.panel, universeWorkspace.button, universeWorkspace.show],
     ['create', createPanel, createButton, showCreate],
   ];
   for (const [name, panel, button, show] of sections) {
@@ -2416,6 +2421,8 @@ function selectSection(section) {
 }
 
 $('home-open').onclick = () => selectSection('home');
+universeWorkspace.button.onclick = () => selectSection('universe');
+$('universe-close').onclick = () => selectSection('home');
 newProject();
 projectsButton.onclick = () => selectSection('projects');
 $('projects-close').onclick = () => selectSection('home');

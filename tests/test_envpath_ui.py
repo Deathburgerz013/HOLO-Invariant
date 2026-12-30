@@ -859,3 +859,214 @@ def test_create_h_stack_round_trip_evaluation_and_rejected_input(page, tmp_path)
         server.shutdown()
         server.server_close()
         worker.join(timeout=5)
+
+
+def test_universe_workspace_navigation_and_controls(page):
+    navigation = page.get_by_role("navigation", name="EnvPath sections")
+    button = navigation.get_by_role("button", name="Universe", exact=True)
+    assert button.count() == 1
+    panel = page.get_by_role("region", name="Universe")
+    assert panel.is_hidden()
+    page.locator("#query").fill("Unsent research draft")
+    button.click()
+    assert panel.is_visible()
+    assert page.locator("#workspace-home").is_hidden()
+    assert button.get_attribute("aria-current") == "page"
+    assert page.locator("#universe-canvas").is_visible()
+    assert panel.get_by_text("Simulated star field", exact=True).is_visible()
+    objects = page.locator("#universe-object")
+    assert objects.locator("option").count() == 128
+    coordinates = page.locator("#universe-coordinates")
+    initial = coordinates.inner_text()
+    objects.select_option(index=1)
+    selected = coordinates.inner_text()
+    assert selected != initial
+    assert all(axis in selected for axis in ("X:", "Y:", "Z:"))
+    assert page.locator("#universe-play").get_attribute("aria-pressed") == "false"
+    page.locator("#universe-zoom").fill("2")
+    page.locator("#universe-yaw").fill("45")
+    assert coordinates.inner_text() == selected
+    page.locator("#universe-camera-reset").click()
+    assert float(page.locator("#universe-zoom").input_value()) == 1
+    assert float(page.locator("#universe-yaw").input_value()) == 0
+    navigation.get_by_role("button", name="Home", exact=True).click()
+    assert panel.is_hidden()
+    assert page.locator("#query").input_value() == "Unsent research draft"
+
+
+def test_universe_playback_and_isolation(page):
+    page.clock.install()
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    storage = page.evaluate("() => [JSON.stringify(localStorage), JSON.stringify(sessionStorage)]")
+    page.locator("#universe-open").click()
+    play = page.locator("#universe-play")
+    time = page.locator("#universe-time")
+    coordinates = page.locator("#universe-coordinates")
+    initial = coordinates.inner_text()
+    assert time.inner_text() == "0.0 s"
+    play.click()
+    page.clock.run_for(500)
+    assert float(time.inner_text().split()[0]) > 0
+    assert coordinates.inner_text() != initial
+    play.click()
+    paused = time.inner_text()
+    page.clock.run_for(500)
+    assert time.inner_text() == paused
+    page.locator("#universe-time-reset").click()
+    assert time.inner_text() == "0.0 s"
+    assert coordinates.inner_text() == initial
+    play.click()
+    page.clock.run_for(200)
+    page.locator("#home-open").click()
+    assert play.get_attribute("aria-pressed") == "false"
+    page.locator("#universe-open").click()
+    paused = time.inner_text()
+    page.clock.run_for(500)
+    assert time.inner_text() == paused
+    assert requests == []
+    assert page.evaluate("() => [JSON.stringify(localStorage), JSON.stringify(sessionStorage)]") == storage
+
+
+def test_universe_pointer_interaction(page):
+    import math
+    import re
+    page.locator("#universe-open").click()
+    canvas = page.locator("#universe-canvas")
+    objects = page.locator("#universe-object")
+    coordinates = page.locator("#universe-coordinates")
+    initial = coordinates.inner_text()
+    original = objects.input_value()
+    x, y, z = map(float, re.findall(r"[XYZ]:\s*(-?\d+(?:\.\d+)?)", initial))
+    box = canvas.bounding_box()
+    pitch = math.radians(28)
+    depth = y * math.sin(pitch) + z * math.cos(pitch)
+    scale = min(box["width"], box["height"]) * 0.42 * 3.8 / (3.8 - depth)
+    sx = box["x"] + box["width"] / 2 + x * scale
+    sy = box["y"] + box["height"] / 2 - (y * math.cos(pitch) - z * math.sin(pitch)) * scale
+    objects.select_option(index=1)
+    page.mouse.click(sx, sy)
+    assert objects.input_value() == original
+    assert coordinates.inner_text() == initial
+    cx = box["x"] + box["width"] / 2
+    cy = box["y"] + box["height"] / 2
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    page.mouse.move(cx + 60, cy + 30, steps=6)
+    page.mouse.up()
+    assert float(page.locator("#universe-yaw").input_value()) != 0
+    assert float(page.locator("#universe-pitch").input_value()) != 28
+    assert coordinates.inner_text() == initial
+
+
+def test_universe_responsive_layout(page):
+    page.set_viewport_size({"width": 1380, "height": 756})
+    page.locator("#universe-open").click()
+    canvas = page.locator("#universe-canvas")
+    viewport = page.locator(".universe-viewport")
+    controls = page.locator(".universe-controls")
+    assert abs(canvas.bounding_box()["height"] - viewport.bounding_box()["height"]) <= 3
+    assert abs(controls.bounding_box()["height"] - viewport.bounding_box()["height"]) <= 3
+    assert controls.evaluate("(element) => element.scrollHeight > element.clientHeight")
+    assert controls.evaluate("(element) => element.scrollWidth <= element.clientWidth + 1")
+    assert controls.evaluate("(element) => getComputedStyle(element).overflowY") == "auto"
+    page.locator("#universe-time-reset").scroll_into_view_if_needed()
+    page.locator("#universe-time-reset").click()
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert canvas.bounding_box()["width"] <= 390
+    assert controls.bounding_box()["y"] >= viewport.bounding_box()["y"] + viewport.bounding_box()["height"] - 1
+
+
+def test_universe_display_controls(page):
+    page.locator("#universe-open").click()
+    grid = page.locator("#universe-grid")
+    labels = page.locator("#universe-labels")
+    coords = page.locator("#universe-coordinates").inner_text()
+    assert grid.is_checked()
+    assert not labels.is_checked()
+    page.evaluate("""() => {
+        const ctx=document.getElementById("universe-canvas").getContext("2d");
+        window.universeTrace=[];
+        for(const name of ["setTransform","beginPath","moveTo","lineTo","arc","stroke","fill","fillText","fillRect"]) {
+            const original=ctx[name];
+            ctx[name]=function(...args){
+                if(name==="setTransform")window.universeTrace=[];
+                window.universeTrace.push([name,args]);
+                return original.apply(this,args);
+            };
+        }
+    }""")
+    def trace():
+        return page.evaluate("() => window.universeTrace")
+    def texts(operations):
+        return [args[0] for name,args in operations if name == "fillText"]
+    page.locator("#universe-zoom").dispatch_event("input")
+    initial = trace()
+    assert set(texts(initial)) == {"X", "Y", "Z", "Holo-001"}
+    assert any(name == "lineTo" for name,args in initial)
+    grid.uncheck()
+    assert texts(trace()) == ["Holo-001"]
+    assert not any(name == "lineTo" for name,args in trace())
+    grid.check()
+    assert trace() == initial
+    labels.check()
+    assert set(texts(trace())) == {"X", "Y", "Z"} | {f"Holo-{n:03d}" for n in range(1,129)}
+    labels.uncheck()
+    assert trace() == initial
+    assert page.locator("#universe-coordinates").inner_text() == coords
+    assert page.locator("#universe-time").inner_text() == "0.0 s"
+
+
+def test_universe_follow_selected_star(page):
+    page.clock.install()
+    page.locator("#universe-open").click()
+    focus = page.locator("#universe-focus")
+    canvas = page.locator("#universe-canvas")
+    coords = page.locator("#universe-coordinates")
+    page.evaluate("""() => {
+        const ctx=document.getElementById("universe-canvas").getContext("2d");
+        const arc=ctx.arc;
+        ctx.arc=function(...args){window.universeMarker=args.slice(0,2);return arc.apply(this,args);};
+    }""")
+    def centered():
+        x,y = page.evaluate("() => window.universeMarker")
+        box = canvas.bounding_box()
+        return abs(x-box["width"]/2) < 1 and abs(y-box["height"]/2) < 1
+    assert not focus.is_checked()
+    initial = coords.inner_text()
+    focus.check()
+    assert centered()
+    assert coords.inner_text() == initial
+    page.locator("#universe-object").select_option(index=19)
+    assert centered()
+    moving = coords.inner_text()
+    page.locator("#universe-play").click()
+    page.clock.run_for(500)
+    assert coords.inner_text() != moving
+    assert centered()
+    page.locator("#universe-play").click()
+    page.locator("#universe-camera-reset").click()
+    assert not focus.is_checked()
+    assert not centered()
+
+
+def test_universe_fullscreen(page):
+    page.locator("#universe-open").click()
+    button = page.locator("#universe-fullscreen")
+    assert button.get_attribute("aria-pressed") == "false"
+    if not page.evaluate("() => document.fullscreenEnabled"):
+        assert button.is_disabled()
+        return
+    coords = page.locator("#universe-coordinates").inner_text()
+    button.click()
+    page.wait_for_function("() => document.fullscreenElement?.id === \"universe-panel\"")
+    assert button.get_attribute("aria-pressed") == "true"
+    assert page.locator("#universe-coordinates").inner_text() == coords
+    button.click()
+    page.wait_for_function("() => document.fullscreenElement === null")
+    assert button.get_attribute("aria-pressed") == "false"
+    button.click()
+    page.wait_for_function("() => document.fullscreenElement?.id === \"universe-panel\"")
+    page.locator("#universe-close").click()
+    page.wait_for_function("() => document.fullscreenElement === null")
+    assert page.locator("#universe-panel").is_hidden()

@@ -860,3 +860,17 @@ bands_pp, streaks and spike_pp for this operation within its existing
 settings per metric. The comparison describes the selected grid only.
 It cannot establish optimal settings, origin, execution, cause or continuous
 recovery. It performs no sampling, tuning or retained-chain writes.
+
+
+## Universe workspace
+
+Universe provides an interactive, client-side simulation of 128 deterministically generated stars.
+
+- Inspect stars and their simulated XYZ coordinates.
+- Rotate, zoom, reset or follow a selected star with the camera.
+- Toggle coordinate guides and star labels independently.
+- Play, pause, adjust simulation speed or reset simulated time.
+- Enter fullscreen when supported by the browser.
+- Leaving the workspace pauses playback.
+
+The field is synthetic, not an astronomical catalog or a validated physical model. Camera changes do not alter world coordinates. No external observation, model invocation, retained evidence, automatic persistence or execution authority is introduced by this workspace. Exact pixel-level reproduction is not established.

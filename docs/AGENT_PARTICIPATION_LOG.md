@@ -1666,3 +1666,41 @@ MODEL_ID: GPT-6.2
 ROLE: Bounded Attention_To_Detail residual identity implementation assistant.
 ARTIFACT_REF: holosim/invariant_reflection.py; tests/test_attention_to_detail.py
 EVIDENCE_REF: Initial regression failed because receipt_version was unsupported. Twelve added tests cover distinct residual identities, punctuation, empty and root keys, reciprocal missing and null handling, unknown states, malformed paths and versions, rehashed omissions, legacy compatibility, all 64 combinations of six controlled change locations and cold-process verification. Operator reported 43 boundary tests passed and 140 focused integration tests passed in 16.19 seconds. Git diff check passed.
+
+
+### ENTRY-090
+
+ENTRY_ID: ENTRY-090
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: fb6ac8680135b170f731f5fe103afee5ed4ddd69
+INFORMATION_CLASS: CLAIM
+CONTENT: Implement a bounded client-side EnvPath Universe workspace containing 128 synthetic stars, simulated XYZ coordinates, camera navigation, time playback, coordinate guides, labels, selected-star tracking and browser fullscreen controls.
+SOURCE: Operator requested an interactive universe simulator inside EnvPath. Existing UI and navigation interfaces were inspected. Operator applied the hash-verified production patch and supplied browser screenshots and test results.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Synthetic field only; no astronomical catalog, physical validation, source authentication, persistent state or authority. Assistant-side Chromium was unavailable. Operator-side browser tests provide bounded evidence. Full suite and final independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath Universe implementation assistant.
+ARTIFACT_REF: holosim/envpath_universe_ui.py; holosim/envpath_ui.py; tests/test_envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: Initial navigation regression failed before implementation. Seven added browser tests passed after implementation and corrections. Focused integration reported 356 passed and 47 subtests passed in 162.55 seconds. Git diff check passed.
+
+
+### ENTRY-091
+
+ENTRY_ID: ENTRY-091
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: fb6ac8680135b170f731f5fe103afee5ed4ddd69 + uncommitted Universe workspace candidate
+INFORMATION_CLASS: CLAIM
+CONTENT: Correct viewport stretching and inspector horizontal overflow. Record an unsuccessful canvas reset experiment and remove that reset. Replace encoded PNG equality with direct rendering-operation checks for display toggles while preserving coordinate and time assertions.
+SOURCE: Operator screenshots and browser regressions reproduced 344.47 pixels of unused vertical space, horizontal overflow and unequal PNG encodings after restoring display settings.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Layout corrections passed in tested viewport sizes. The PNG discrepancy remains unexplained. Drawing-operation equality is not pixel-level equivalence. No universal browser compatibility is established.
+CORRECTS_ENTRY: ENTRY-090
+MODEL_ID: GPT-6.2
+ROLE: Universe layout and rendering-test correction assistant.
+ARTIFACT_REF: holosim/envpath_universe_ui.py; tests/test_envpath_ui.py
+EVIDENCE_REF: Layout and overflow regressions passed following CSS corrections. Canvas resetting did not resolve PNG inequality and was removed. Revised rendering-operation test passed. Final targeted validation reported 7 passed.

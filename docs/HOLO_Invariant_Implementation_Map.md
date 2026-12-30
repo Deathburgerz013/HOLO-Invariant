@@ -6160,3 +6160,21 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH UNIVERSE WORKSPACE                                   |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_universe_ui.py                 |
+| | INTEGRATION: holosim/envpath_ui.py                             |
+| | FOCUSED_TEST: tests/test_envpath_ui.py                         |
+| | Interactive field of 128 deterministic synthetic stars.       |
+| | Camera rotation, zoom, selected-star tracking and inspection. |
+| | Coordinate guides, star labels and simulated time controls.    |
+| | Responsive layout and browser-supported fullscreen.           |
+| | Playback pauses when leaving the workspace.                   |
+| | LIMIT: Not an astronomical catalog or validated physics.      |
+| | LIMIT: Exact pixel reproduction has not been established.     |
+| | LIMIT: No external observation or automatic persistence.       |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
