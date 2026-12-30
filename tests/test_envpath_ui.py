@@ -1070,3 +1070,198 @@ def test_universe_fullscreen(page):
     page.locator("#universe-close").click()
     page.wait_for_function("() => document.fullscreenElement === null")
     assert page.locator("#universe-panel").is_hidden()
+
+
+def test_maps_workspace_navigation_and_measurement(page):
+    navigation = page.get_by_role("navigation", name="EnvPath sections")
+    button = navigation.get_by_role("button", name="Maps", exact=True)
+    assert button.count() == 1
+    panel = page.get_by_role("region", name="Maps")
+    assert panel.is_hidden()
+    page.locator("#query").fill("Unsent research draft")
+    button.click()
+    assert panel.is_visible()
+    assert page.locator("#maps-canvas").is_visible()
+    assert button.get_attribute("aria-current") == "page"
+    assert panel.get_by_text("Geographic coordinate grid", exact=True).is_visible()
+    markers = page.locator("#maps-marker")
+    assert markers.locator("option").count() == 0
+    for name, longitude in (("Origin", "0"), ("East", "1")):
+        page.locator("#maps-name").fill(name)
+        page.locator("#maps-latitude").fill("0")
+        page.locator("#maps-longitude").fill(longitude)
+        page.locator("#maps-add").click()
+    assert markers.locator("option").count() == 2
+    assert abs(float(page.locator("#maps-distance").inner_text().split()[0]) - 111.195) < 0.01
+    navigation.get_by_role("button", name="Home", exact=True).click()
+    assert panel.is_hidden()
+    assert page.locator("#query").input_value() == "Unsent research draft"
+
+
+def _add_map_marker(page, name, lat, lon):
+    page.locator("#maps-name").fill(name)
+    page.locator("#maps-latitude").fill(str(lat))
+    page.locator("#maps-longitude").fill(str(lon))
+    page.locator("#maps-add").click()
+
+
+def test_maps_distance_boundaries(page):
+    page.locator("#maps-open").click()
+    distance = page.locator("#maps-distance")
+    _add_map_marker(page, "A", 0, 179)
+    _add_map_marker(page, "B", 0, -179)
+    assert distance.inner_text() == "222.390 km"
+    _add_map_marker(page, "A reversed", 0, 179)
+    assert distance.inner_text() == "222.390 km"
+    _add_map_marker(page, "Same point", 0, 179)
+    assert distance.inner_text() == "0.000 km"
+    _add_map_marker(page, "Antipode", 0, -1)
+    assert distance.inner_text() == "20015.114 km"
+
+
+def test_maps_rejects_invalid_markers(page):
+    page.locator("#maps-open").click()
+    markers = page.locator("#maps-marker")
+    _add_map_marker(page, "Valid", 90, 180)
+    assert markers.locator("option").count() == 1
+    for name, lat, lon in (("Invalid", 91, 0), ("Invalid", -91, 0), ("Invalid", 0, 181), ("Invalid", 0, -181), ("", 0, 0), ("Invalid", "", 0)):
+        _add_map_marker(page, name, lat, lon)
+        assert markers.locator("option").count() == 1
+        assert "valid latitude and longitude" in page.locator("#maps-status").inner_text()
+    assert page.locator("#maps-distance").inner_text() == "Add two markers."
+
+
+def test_maps_pointer_navigation(page):
+    page.locator("#maps-open").click()
+    canvas = page.locator("#maps-canvas")
+    box = canvas.bounding_box()
+    scale = min(box["width"]/360, box["height"]/180)
+    cx = box["x"] + box["width"]/2
+    cy = box["y"] + box["height"]/2
+    page.mouse.click(cx+10*scale, cy-20*scale)
+    assert abs(float(page.locator("#maps-latitude").input_value()) - 20) < 0.1
+    assert abs(float(page.locator("#maps-longitude").input_value()) - 10) < 0.1
+    _add_map_marker(page, "First", 20, 10)
+    _add_map_marker(page, "Second", -20, -30)
+    box = canvas.bounding_box()
+    scale = min(box["width"]/360, box["height"]/180)
+    cx = box["x"] + box["width"]/2
+    cy = box["y"] + box["height"]/2
+    page.mouse.click(cx+10*scale, cy-20*scale)
+    assert page.locator("#maps-marker").input_value() == "1"
+    coords = page.locator("#maps-coordinates").inner_text()
+    page.locator("#maps-center").click()
+    page.locator("#maps-zoom").fill("4")
+    box = canvas.bounding_box()
+    scale = min(box["width"]/360, box["height"]/180)
+    cx = box["x"] + box["width"]/2
+    cy = box["y"] + box["height"]/2
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    page.mouse.move(cx+60, cy+30, steps=6)
+    page.mouse.up()
+    assert page.locator("#maps-coordinates").inner_text() == coords
+    page.locator("#maps-reset").click()
+    assert page.locator("#maps-zoom").input_value() == "1"
+    page.locator("#maps-remove").click()
+    assert page.locator("#maps-marker").locator("option").count() == 1
+
+
+def test_maps_workspace_isolation(page):
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    storage = page.evaluate("() => [JSON.stringify(localStorage), JSON.stringify(sessionStorage)]")
+    page.locator("#maps-open").click()
+    _add_map_marker(page, "Temporary", 45, -120)
+    page.locator("#home-open").click()
+    page.locator("#maps-open").click()
+    assert page.locator("#maps-marker").locator("option").count() == 1
+    assert requests == []
+    assert page.evaluate("() => [JSON.stringify(localStorage), JSON.stringify(sessionStorage)]") == storage
+    page.reload()
+    page.locator("#maps-open").click()
+    assert page.locator("#maps-marker").locator("option").count() == 0
+
+
+def test_maps_geographic_land_layer(page):
+    page.locator("#maps-open").click()
+    land = page.locator("#maps-land")
+    assert land.is_checked()
+    assert page.get_by_text("Natural Earth (1:110m land)", exact=True).is_visible()
+    canvas = page.locator("#maps-canvas")
+    def pixel(lat, lon):
+        return canvas.evaluate("""(c,p)=>{
+            const r=c.getBoundingClientRect();
+            const scale=Math.min(r.width/360,r.height/180);
+            const x=Math.round((r.width/2+p[1]*scale)*c.width/r.width);
+            const y=Math.round((r.height/2-p[0]*scale)*c.height/r.height);
+            return Array.from(c.getContext("2d").getImageData(x,y,1,1).data);
+        }""", [lat,lon])
+    continent = pixel(39,-101)
+    ocean = pixel(-17,-139)
+    assert continent != ocean
+    land.uncheck()
+    assert pixel(39,-101) == pixel(-17,-139)
+    land.check()
+    assert pixel(39,-101) == continent
+
+
+def test_maps_land_across_antimeridian(page):
+    page.locator("#maps-open").click()
+    canvas = page.locator("#maps-canvas")
+    def pixel(lat, lon, center_lon):
+        return canvas.evaluate("""(c,p)=>{
+            const r=c.getBoundingClientRect();
+            const scale=Math.min(r.width/360,r.height/180)*Number(document.getElementById("maps-zoom").value);
+            const offset=((p[1]-p[2]+180)%360+360)%360-180;
+            const x=Math.round((r.width/2+offset*scale)*c.width/r.width);
+            const y=Math.round((r.height/2-(p[0]-57)*scale)*c.height/r.height);
+            return Array.from(c.getContext("2d").getImageData(x,y,1,1).data);
+        }""", [lat,lon,center_lon])
+    for center_lon in (179,-179):
+        _add_map_marker(page, "Seam", 57, center_lon)
+        page.locator("#maps-center").click()
+        page.locator("#maps-zoom").fill("4")
+        west_land = pixel(66,173,center_lon)
+        east_land = pixel(66,-163,center_lon)
+        west_ocean = pixel(48,173,center_lon)
+        east_ocean = pixel(48,-163,center_lon)
+        assert west_land == east_land
+        assert west_ocean == east_ocean
+        assert west_land != west_ocean
+
+
+def test_maps_marker_capacity(page):
+    page.locator("#maps-open").click()
+    page.locator("#maps-land").uncheck()
+    page.evaluate("""() => {
+        for(let i=0;i<129;i++){
+            document.getElementById("maps-name").value="Marker "+i;
+            document.getElementById("maps-latitude").value="0";
+            document.getElementById("maps-longitude").value=String(i);
+            document.getElementById("maps-add").click();
+        }
+    }""")
+    markers = page.locator("#maps-marker")
+    values = markers.locator("option").evaluate_all("(options) => options.map(o=>o.value)")
+    assert len(values) == len(set(values)) == 128
+    assert "Marker limit reached" in page.locator("#maps-status").inner_text()
+    page.locator("#maps-remove").click()
+    assert markers.locator("option").count() == 127
+    _add_map_marker(page, "Replacement", 0, 129)
+    assert markers.locator("option").count() == 128
+    assert markers.input_value() not in values
+
+
+def test_maps_responsive_layout(page):
+    page.set_viewport_size({"width":1380,"height":756})
+    page.locator("#maps-open").click()
+    canvas = page.locator("#maps-canvas")
+    viewport = page.locator(".maps-viewport")
+    controls = page.locator(".maps-controls")
+    assert abs(canvas.bounding_box()["height"]-viewport.bounding_box()["height"]) <= 3
+    assert controls.evaluate("(e) => e.scrollWidth <= e.clientWidth + 1")
+    assert controls.evaluate("(e) => getComputedStyle(e).overflowY") == "auto"
+    page.set_viewport_size({"width":390,"height":844})
+    assert canvas.bounding_box()["width"] <= 390
+    assert controls.bounding_box()["y"] >= viewport.bounding_box()["y"] + viewport.bounding_box()["height"] - 1

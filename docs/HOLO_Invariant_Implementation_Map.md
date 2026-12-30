@@ -6178,3 +6178,21 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH MAPS WORKSPACE                                       |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_maps_ui.py                     |
+| | DATA: holosim/envpath_maps_land.py                             |
+| | FOCUSED_TEST: tests/test_envpath_ui.py                         |
+| | Offline geographic grid with Natural Earth land reference.   |
+| | Preserves 127 polygons, 128 rings and 5143 source vertices.    |
+| | Pan, zoom, center and inspect up to 128 temporary markers.    |
+| | Reciprocal spherical distance and antimeridian controls.      |
+| | Marker identities not reused within an open page.             |
+| | LIMIT: Generalized geographic data, not surveyed locations.  |
+| | LIMIT: No street routing, live location or terrain elevation. |
+| | LIMIT: No external requests or automatic persistence.         |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

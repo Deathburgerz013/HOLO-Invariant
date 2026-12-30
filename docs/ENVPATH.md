@@ -874,3 +874,17 @@ Universe provides an interactive, client-side simulation of 128 deterministicall
 - Leaving the workspace pauses playback.
 
 The field is synthetic, not an astronomical catalog or a validated physical model. Camera changes do not alter world coordinates. No external observation, model invocation, retained evidence, automatic persistence or execution authority is introduced by this workspace. Exact pixel-level reproduction is not established.
+
+
+## Maps workspace
+
+Maps provides an offline latitude and longitude grid with a toggleable Natural Earth 1:110m public-domain land reference.
+
+- Pan, zoom, center and reset the view.
+- Place, select and remove up to 128 temporary named markers.
+- Calculate approximate great-circle distance using a spherical Earth radius of 6371.0088 km.
+- Preserve marker coordinates independently of camera position.
+
+The land layer preserves 127 polygons, 128 rings and 5143 vertices. Source: https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson. Source SHA-256: 9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9.
+
+Generalized geographic reference only. Not a street map, surveyed location or route planner. User-entered markers are unverified and discarded on page reload. No external requests, automatic persistence or execution authority.

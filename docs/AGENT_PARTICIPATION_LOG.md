@@ -1704,3 +1704,41 @@ MODEL_ID: GPT-6.2
 ROLE: Universe layout and rendering-test correction assistant.
 ARTIFACT_REF: holosim/envpath_universe_ui.py; tests/test_envpath_ui.py
 EVIDENCE_REF: Layout and overflow regressions passed following CSS corrections. Canvas resetting did not resolve PNG inequality and was removed. Revised rendering-operation test passed. Final targeted validation reported 7 passed.
+
+
+### ENTRY-092
+
+ENTRY_ID: ENTRY-092
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: e32aac8ba333480d2ce9b0f821de5189353f0190
+INFORMATION_CLASS: CLAIM
+CONTENT: Implement bounded offline Maps workspace with geographic coordinate navigation, temporary markers, approximate spherical distance, and toggleable Natural Earth land polygons. Preserve supplied coordinates and nonreused marker identities within the open page.
+SOURCE: Operator requested Maps within EnvPath. Inspected existing workspace integration and fetched public-domain Natural Earth 1:110m land GeoJSON. Source SHA-256: 9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9. Extracted all 127 polygons, 128 rings and 5143 vertices without rounding.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Generalized geographic reference and spherical approximation only. No surveyed locations, street map, live routing, independent location verification or persistent marker storage. Browser verification performed by operator. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath Maps implementation assistant.
+ARTIFACT_REF: holosim/envpath_maps_ui.py; holosim/envpath_maps_land.py; holosim/envpath_ui.py; tests/test_envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: Initial navigation and land-layer regressions failed before implementation. Nine browser tests subsequently passed. Focused integration: 365 passed and 47 subtests passed in 182.11 seconds. Source coordinate preservation and six independent point classifications passed locally.
+
+
+### ENTRY-093
+
+ENTRY_ID: ENTRY-093
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: e32aac8ba333480d2ce9b0f821de5189353f0190 + uncommitted Maps workspace candidate
+INFORMATION_CLASS: CLAIM
+CONTENT: Correct stale screen-coordinate use in the pointer-navigation test by re-observing canvas geometry after form interaction and zoom adjustment. Preserve marker-selection assertions and renderer behavior.
+SOURCE: Operator reproduced selection failure after adding the land-layer control. Diagnostic observed canvas Y position changing from 231.25 to 197.25 pixels while width and height remained unchanged.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: The measured 34-pixel displacement explains the test-coordinate mismatch in the reproduced case. No universal browser or layout guarantee established.
+CORRECTS_ENTRY: ENTRY-092
+MODEL_ID: GPT-6.2
+ROLE: Maps pointer-test correction assistant.
+ARTIFACT_REF: tests/test_envpath_ui.py
+EVIDENCE_REF: Initial combined Maps validation reported 1 failed and 5 passed. Re-observation of current canvas geometry restored 6 passing tests without renderer modification. Final targeted validation reported 9 passed.
