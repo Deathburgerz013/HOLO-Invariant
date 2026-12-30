@@ -6122,3 +6122,22 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | BOUNDED CHECK_FILES GRID                                     |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/bounded_source_grid.py                |
+| | FOCUSED_TEST: tests/test_check_files_bounded_grid.py           |
+| | Observes regular file bytes independently of extension.      |
+| | Preserves relative paths and exact SHA-256 content hashes.    |
+| | Separates missing, added, changed and preserved files.        |
+| | Supports bidirectional comparison and cold-process recheck.   |
+| | Rejects malformed records and unsupported observed entries.   |
+| | Preserves existing Python source-grid behavior.               |
+| | LIMIT: Declared root, supported paths and observation budgets.|
+| | LIMIT: No atomic snapshot or uninterrupted object identity.  |
+| | LIMIT: No source authentication or semantic verification.    |
+| | LIMIT: No automatic persistence or execution.                 |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

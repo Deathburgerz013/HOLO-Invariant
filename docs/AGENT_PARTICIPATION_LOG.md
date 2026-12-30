@@ -1628,3 +1628,22 @@ MODEL_ID: GPT-6.2
 ROLE: Membership boundary correction assistant.
 ARTIFACT_REF: holosim/interpretation_set_receipt.py; tests/test_set_records_membership.py
 EVIDENCE_REF: Boundary validation changed from 1 failed / 16 passed to 17 passed. Subsequent validation reported 21 boundary tests passed and 95 focused integration tests passed in 15.77 seconds.
+
+
+### ENTRY-088
+
+ENTRY_ID: ENTRY-088
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: f65f3cb7740c5b222887f6b71a6b7f7d0a78049c
+INFORMATION_CLASS: CLAIM
+CONTENT: Implement bounded Check_Files observation and bidirectional comparison using the existing source grid traversal and bounded byte readers. Observe regular file contents independently of extension or syntax. Preserve relative file identities and SHA-256 hashes. Distinguish missing, added, changed and preserved files, and independently re-observe supplied roots without granting truth or authority.
+SOURCE: Operator reproduced successful Python source-grid verification after modifying an unobserved text file and adding an unobserved binary file. This demonstrated the declared Python-only scope, not a defect in its existing contract. Inspected relevant repository instructions, source-grid implementation, Windows byte reader, artifact recovery and related verification mechanisms. Unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Observations are bounded by the declared root, supported relative paths, file count and byte limits. No atomic filesystem snapshot, uninterrupted object identity, original source authentication, semantic equivalence or automatic persistence established. Four integration tests skipped because symlink creation was unavailable. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: Bounded Check_Files implementation assistant.
+ARTIFACT_REF: holosim/bounded_source_grid.py; tests/test_check_files_bounded_grid.py
+EVIDENCE_REF: Initial regression failed with AttributeError for absent observe_file_grid interface. Twelve added tests cover bidirectional classification, exact byte hashing, reverse comparison, unchanged files, renamed files, malformed claims, budgets, unsafe and unreadable entries, empty scope, cold-process verification and nonregular entries. Operator reported 39 passed / 1 skipped in boundary validation and 101 passed / 4 skipped in focused integration validation. Git diff check passed.

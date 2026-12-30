@@ -27,14 +27,15 @@ class SourceGridError(ValueError):
     """Invalid or unobservable bounded source grid."""
 
 
-def observe_source_grid(
+def _observe_grid(
     root: Path,
     *,
     max_files: int = 1000,
     max_definitions: int = 10000,
     max_file_bytes: int = 1_000_000,
+    file_only: bool = False,
 ) -> dict[str, Any]:
-    """Inventory source definitions without importing repository code."""
+    """Observe bounded source definitions or raw file identities."""
     if type(max_files) is not int or not 1 <= max_files <= 10000:
         raise SourceGridError("invalid max_files")
     if type(max_definitions) is not int or not 1 <= max_definitions <= 100000:
@@ -43,6 +44,8 @@ def observe_source_grid(
         raise SourceGridError("invalid max_file_bytes")
 
     root = Path(root)
+    if file_only and root.is_symlink():
+        raise SourceGridError("symlink root unsupported")
     if not root.is_dir():
         raise SourceGridError("source root missing")
 
@@ -112,7 +115,7 @@ def observe_source_grid(
                             ] = (info.st_dev & 0xFFFFFFFF, info.st_ino)
 
                         directories.append(child)
-                    elif entry.name.endswith(".py") and entry.is_file(
+                    elif (file_only or entry.name.endswith(".py")) and entry.is_file(
                         follow_symlinks=False
                     ):
                         if len(paths) >= max_files:
@@ -133,6 +136,8 @@ def observe_source_grid(
                             ] = (info.st_dev & 0xFFFFFFFF, info.st_ino)
 
                         paths.append(child)
+                    elif file_only:
+                        raise SourceGridError("non-regular file unsupported")
         except OSError as exc:
             raise SourceGridError("source directory unreadable") from exc
 
@@ -143,6 +148,8 @@ def observe_source_grid(
     seen_identities: set[tuple[str, str]] = set()
 
     for path in paths:
+        if file_only and not _valid_file_path(path.relative_to(root).as_posix()):
+            raise SourceGridError("invalid file identity")
         try:
             if os.name == "nt":
                 data = read_bounded_windows_source(
@@ -161,6 +168,10 @@ def observe_source_grid(
 
         if len(data) > max_file_bytes:
             raise SourceGridError("file byte budget exceeded")
+
+        if file_only:
+            file_hashes[path.relative_to(root).as_posix()] = hashlib.sha256(data).hexdigest()
+            continue
 
         try:
             tree = ast.parse(data.decode("utf-8-sig"))
@@ -207,6 +218,12 @@ def observe_source_grid(
             raise SourceGridError(
                 "definition nesting budget exceeded"
             ) from exc
+
+    if file_only:
+        return {"type": "bounded_file_grid", "version": 1,
+                "files_observed": len(file_hashes), "file_hashes": file_hashes,
+                "accepted": False, "truth_claimed": False,
+                "write_authority": "NONE", "execution_authority": "NONE"}
 
     records.sort(
         key=lambda item: (
@@ -385,3 +402,70 @@ def verify_source_grid(
         "accepted": False,
         "write_authority": "NONE",
     }
+
+
+def observe_source_grid(root: Path, *, max_files: int = 1000,
+                        max_definitions: int = 10000,
+                        max_file_bytes: int = 1_000_000) -> dict[str, Any]:
+    """Inventory Python source definitions without importing code."""
+    return _observe_grid(root, max_files=max_files, max_definitions=max_definitions,
+                         max_file_bytes=max_file_bytes)
+
+
+def _valid_file_path(path):
+    return (type(path) is str and 0 < len(path) <= 4096
+            and "\\" not in path and ":" not in path and "\x00" not in path
+            and all(part not in ("", ".", "..") for part in path.split("/")))
+
+
+def observe_file_grid(root: Path, *, max_files: int = 1000,
+                      max_file_bytes: int = 1_000_000) -> dict[str, Any]:
+    """Observe regular file bytes under an explicit root without parsing them."""
+    return _observe_grid(root, max_files=max_files, max_definitions=1,
+                         max_file_bytes=max_file_bytes, file_only=True)
+
+
+def _file_grid_hashes(grid):
+    if (type(grid) is not dict or set(grid) != {
+            "type", "version", "files_observed", "file_hashes", "accepted",
+            "truth_claimed", "write_authority", "execution_authority"}
+            or grid["type"] != "bounded_file_grid"
+            or type(grid["version"]) is not int or grid["version"] != 1
+            or type(grid["files_observed"]) is not int
+            or not 0 <= grid["files_observed"] <= 10000
+            or type(grid["file_hashes"]) is not dict
+            or grid["files_observed"] != len(grid["file_hashes"])
+            or grid["accepted"] is not False or grid["truth_claimed"] is not False
+            or grid["write_authority"] != "NONE" or grid["execution_authority"] != "NONE"):
+        raise SourceGridError("invalid file grid")
+    for path, digest in grid["file_hashes"].items():
+        if (not _valid_file_path(path) or type(digest) is not str
+                or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
+            raise SourceGridError("invalid file hash record")
+    return dict(grid["file_hashes"])
+
+
+def compare_file_grids(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+    """Compare both directions of supplied file membership and byte identity."""
+    old = _file_grid_hashes(before)
+    new = _file_grid_hashes(after)
+    missing = sorted(old.keys() - new.keys())
+    added = sorted(new.keys() - old.keys())
+    changed = sorted(p for p in old.keys() & new.keys() if old[p] != new[p])
+    preserved = sorted(p for p in old.keys() & new.keys() if old[p] == new[p])
+    return {"type": "bounded_file_grid_comparison", "version": 1,
+            "before_file_hashes": old, "after_file_hashes": new,
+            "missing_files": missing, "added_files": added,
+            "changed_files": changed, "preserved_files": preserved,
+            "same": not (missing or added or changed), "source_rechecked": False,
+            "accepted": False, "truth_claimed": False,
+            "write_authority": "NONE", "execution_authority": "NONE"}
+
+
+def verify_file_grid(root: Path, claimed: dict[str, Any], *, max_files: int = 1000,
+                     max_file_bytes: int = 1_000_000) -> dict[str, Any]:
+    """Re-observe raw file bytes independently of the supplied grid."""
+    _file_grid_hashes(claimed)
+    observed = observe_file_grid(root, max_files=max_files, max_file_bytes=max_file_bytes)
+    result = compare_file_grids(claimed, observed)
+    return {**result, "valid": result["same"], "source_rechecked": True}
