@@ -6141,3 +6141,22 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | BOUNDED ATTENTION_TO_DETAIL RESIDUAL IDENTITY                |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/invariant_reflection.py               |
+| | FOCUSED_TEST: tests/test_attention_to_detail.py               |
+| | Opt-in version 2 preserves distinct typed residual paths.    |
+| | Distinguishes literal keys, nesting, indices and root.        |
+| | Preserves reciprocal locations and deterministic ordering.    |
+| | Verified against 64 controlled change combinations.           |
+| | Source replay rejects omitted locations despite rehashing.    |
+| | Cold-process replay requires both supplied source states.      |
+| | LIMIT: Version 1 remains default and retains ambiguity.       |
+| | LIMIT: Existing equality and subtree semantics unchanged.    |
+| | LIMIT: Structural checks alone do not verify source details. |
+| | LIMIT: No automatic relevance or subjective attention.       |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

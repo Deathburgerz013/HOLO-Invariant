@@ -1647,3 +1647,22 @@ MODEL_ID: GPT-6.2
 ROLE: Bounded Check_Files implementation assistant.
 ARTIFACT_REF: holosim/bounded_source_grid.py; tests/test_check_files_bounded_grid.py
 EVIDENCE_REF: Initial regression failed with AttributeError for absent observe_file_grid interface. Twelve added tests cover bidirectional classification, exact byte hashing, reverse comparison, unchanged files, renamed files, malformed claims, budgets, unsafe and unreadable entries, empty scope, cold-process verification and nonregular entries. Operator reported 39 passed / 1 skipped in boundary validation and 101 passed / 4 skipped in focused integration validation. Git diff check passed.
+
+
+### ENTRY-089
+
+ENTRY_ID: ENTRY-089
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 312dea7ec99671813f170e96975992007da764e1
+INFORMATION_CLASS: CLAIM
+CONTENT: Implement bounded Attention_To_Detail residual identity preservation through opt-in version 2 invariant reflection receipts. Reuse existing comparison traversal with typed path segments that distinguish literal keys, nested keys, array indices, empty keys and root locations. Preserve deterministic ordering, reciprocal location comparison, strict typed-path validation and replay against both supplied source states.
+SOURCE: Operator reproduced two distinct changed locations collapsing into one dotted residual path while verification returned True. Inspected repository instructions, implementation map, reflection consumers, attention allocation, semantic signal-loss receipts, meaning preservation and comparison provenance tests. Inspection was targeted; unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Version 1 remains the default compatibility path and retains ambiguous dotted locations. Version 2 must be explicitly requested. Existing comparison equality and subtree boundary semantics remain unchanged. Structural verification alone does not establish complete source correspondence. No automatic relevance assessment, general semantic understanding, subjective attention, source authentication or authority established. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: Bounded Attention_To_Detail residual identity implementation assistant.
+ARTIFACT_REF: holosim/invariant_reflection.py; tests/test_attention_to_detail.py
+EVIDENCE_REF: Initial regression failed because receipt_version was unsupported. Twelve added tests cover distinct residual identities, punctuation, empty and root keys, reciprocal missing and null handling, unknown states, malformed paths and versions, rehashed omissions, legacy compatibility, all 64 combinations of six controlled change locations and cold-process verification. Operator reported 43 boundary tests passed and 140 focused integration tests passed in 16.19 seconds. Git diff check passed.

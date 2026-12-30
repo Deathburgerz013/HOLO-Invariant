@@ -124,19 +124,24 @@ def _canonical(value: Any, *, label: str) -> Any:
         ) from exc
 
 
-def _path_key(parent: str, key: str) -> str:
+def _path_key(parent, key):
+    if type(parent) is tuple:
+        return (*parent, key)
     return f"{parent}.{key}" if parent else key
 
 
-def _path_index(parent: str, index: int) -> str:
+def _path_index(parent, index):
+    if type(parent) is tuple:
+        return (*parent, index)
     return f"{parent}[{index}]" if parent else f"[{index}]"
 
 
-def _residual_paths(invariant: Any, reflected: Any, path: str = "") -> list[str]:
+def _residual_paths(invariant: Any, reflected: Any, path=""):
+    location = path if type(path) is tuple else path or "$root"
     if type(invariant) is not type(reflected):
-        return [path or "$root"]
+        return [location]
     if type(invariant) is dict:
-        paths: list[str] = []
+        paths = []
         for key in sorted(set(invariant) | set(reflected)):
             child = _path_key(path, key)
             if key not in invariant or key not in reflected:
@@ -156,7 +161,33 @@ def _residual_paths(invariant: Any, reflected: Any, path: str = "") -> list[str]
                     _residual_paths(invariant[index], reflected[index], child)
                 )
         return paths
-    return [] if invariant == reflected else [path or "$root"]
+    return [] if invariant == reflected else [location]
+
+
+def _typed_path_key(path):
+    return tuple((0, part) if type(part) is str else (1, part) for part in path)
+
+
+def _comparison_paths(invariant, reflected, version):
+    if version == 1:
+        return sorted(set(_residual_paths(invariant, reflected)))
+    paths = _residual_paths(invariant, reflected, ())
+    return [list(path) for path in sorted(paths, key=_typed_path_key)]
+
+
+def _valid_typed_paths(paths):
+    if type(paths) is not list or len(paths) > 2 * MAX_ITEMS:
+        return False
+    for path in paths:
+        if type(path) is not list or len(path) > MAX_JSON_DEPTH:
+            return False
+        for part in path:
+            if type(part) is str:
+                continue
+            if type(part) is not int or not 0 <= part < MAX_ITEMS:
+                return False
+    keys = [_typed_path_key(path) for path in paths]
+    return keys == sorted(set(keys))
 
 
 def build_invariant_reflection_receipt(
@@ -167,8 +198,11 @@ def build_invariant_reflection_receipt(
     invariant_state: Any,
     reflected_state: Any,
     evidence_status: str,
+    receipt_version: int = RECEIPT_VERSION,
 ) -> dict[str, Any]:
     """Compare reflected verified state with an invariant without mutating it."""
+    if type(receipt_version) is not int or receipt_version not in (1, 2):
+        raise InvariantReflectionError("unsupported receipt version")
     if type(prior_receipt) is not dict:
         raise InvariantReflectionError("prior_receipt must be a plain mapping")
     prior_hash = prior_receipt.get("receipt_hash")
@@ -185,7 +219,7 @@ def build_invariant_reflection_receipt(
     if status == "VERIFIED":
         reflected = _canonical(reflected_state, label="reflected_state")
         reflected_hash = stable_hash(reflected)
-        paths = sorted(set(_residual_paths(invariant, reflected)))
+        paths = _comparison_paths(invariant, reflected, receipt_version)
         if paths:
             reflection_status = "RESIDUAL"
             residual_hash = stable_hash({
@@ -211,7 +245,7 @@ def build_invariant_reflection_receipt(
 
     body = {
         "type": RECEIPT_TYPE,
-        "version": RECEIPT_VERSION,
+        "version": receipt_version,
         "reflection_id": _identifier(reflection_id, "reflection_id"),
         "prior_receipt_hash": prior_hash,
         "invariant_id": _identifier(invariant_id, "invariant_id"),
@@ -244,7 +278,9 @@ def verify_invariant_reflection_receipt(
     """Validate closed structure, derived relations, identity, and boundaries."""
     if type(receipt) is not dict or set(receipt) != _RECEIPT_FIELDS:
         raise InvariantReflectionError("receipt fields mismatch")
-    if receipt["type"] != RECEIPT_TYPE or receipt["version"] != RECEIPT_VERSION:
+    version = receipt["version"]
+    if (receipt["type"] != RECEIPT_TYPE or type(version) is not int
+            or version not in (1, 2)):
         raise InvariantReflectionError("receipt schema mismatch")
 
     supplied_hash = _sha256(receipt["receipt_hash"], "receipt_hash")
@@ -266,7 +302,10 @@ def verify_invariant_reflection_receipt(
 
     if status == "VERIFIED":
         _sha256(reflected_hash, "reflected_state_hash")
-        if type(paths) is not list or paths != sorted(set(paths)):
+        if version == 2:
+            if not _valid_typed_paths(paths):
+                raise InvariantReflectionError("typed residual_paths are invalid")
+        elif type(paths) is not list or paths != sorted(set(paths)):
             raise InvariantReflectionError("residual_paths are invalid")
         if paths:
             if reflection_status != "RESIDUAL" or state_change is not True:
@@ -327,7 +366,7 @@ def verify_invariant_reflection_receipt(
             if stable_hash(reflected) != receipt["reflected_state_hash"]:
                 raise InvariantReflectionError("reflected state hash mismatch")
 
-            expected_paths = sorted(set(_residual_paths(invariant, reflected)))
+            expected_paths = _comparison_paths(invariant, reflected, version)
 
             if receipt["residual_paths"] != expected_paths:
                 raise InvariantReflectionError(
