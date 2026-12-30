@@ -6105,3 +6105,20 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | BOUNDED SET_RECORDS MEMBERSHIP                                |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/interpretation_set_receipt.py         |
+| | FOCUSED_TEST: tests/test_set_records_membership.py             |
+| | Declared universe limited to 10000 unique record identities.  |
+| | Separates MEMBER, NONMEMBER and UNRESOLVED.                    |
+| | Preserves effective subtraction evidence references.          |
+| | Record and partition views reconstruct in both directions.   |
+| | Strict replay rejects altered views and evidence references. |
+| | Cold-process verification uses separately supplied records.  |
+| | LIMIT: No independent source authentication or byte binding. |
+| | LIMIT: No generalized multi-set algebra or storage.           |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

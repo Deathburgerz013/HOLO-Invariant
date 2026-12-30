@@ -1590,3 +1590,41 @@ MODEL_ID: GPT-6.2
 ROLE: Observation-only next-condition composition assistant.
 ARTIFACT_REF: holosim/envpath_fact_check.py; tests/test_observation_only_discovery.py
 EVIDENCE_REF: Initial regression reported 1 failed / 6 passed. Seven added tests cover exact ranking and tie-break, sparse exclusion, no new inputs, indistinguishability, grammar exhaustion, subsequent supplied evidence and invalid windows. Independent bounded arithmetic calculation yielded 1459 pair disagreements at 1,2 and 2,1. Operator reported 13 discovery tests passed and focused validation 219 passed / 36 subtests in 37.61 seconds.
+
+
+### ENTRY-086
+
+ENTRY_ID: ENTRY-086
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: dbe76dd2afd3bfb068e870487e8d6963cbb28452
+INFORMATION_CLASS: CLAIM
+CONTENT: Implement bounded Set_Records membership partitioning within the existing interpretation-set receipt. Distinguish MEMBER, NONMEMBER and UNRESOLVED relative to a declared universe, preserve effective subtraction evidence references, expose reciprocal record and partition views, and verify supplied partitions through strict source replay.
+SOURCE: Operator reproduced identical current-set projections for explicit subtraction and absence from the prior set. Inspected AGENTS.md, CONTRIBUTING.md, implementation map, interpretation-set receipts, witnessed source membership, collection continuity and bounded coverage mechanisms. Inspection was targeted; unrelated coverage UNKNOWN.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Membership is relative to supplied records and subtraction evidence references. No independent source authentication, generalized multi-set algebra, raw-byte binding, automatic persistence or universal invariant proof. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: Bounded Set_Records membership implementation assistant.
+ARTIFACT_REF: holosim/interpretation_set_receipt.py; tests/test_set_records_membership.py
+EVIDENCE_REF: Initial regression failed with AttributeError. Twelve added tests cover partitioning, reciprocal reconstruction, exclusion versus absence, subtraction boundaries, deterministic ordering, invalid scope, empty scope, source replay, tampering, and cold-process verification. Operator reported 21 focused boundary tests and 95 integration tests passed.
+
+
+### ENTRY-087
+
+ENTRY_ID: ENTRY-087
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: dbe76dd2afd3bfb068e870487e8d6963cbb28452 + uncommitted set-records membership candidate
+INFORMATION_CLASS: CLAIM
+CONTENT: Restore tuple-based prior membership examination in the new partition path after the assistant introduced set-based lookup of an unhashable subtraction member. Preserve shared subtraction semantics without weakening validation or changing the regression test.
+SOURCE: Operator reproduced TypeError unhashable type list in the new partition while the existing current_set ignored the same out-of-scope subtraction member.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: The reproduced compatibility regression is corrected in the tested scope. No claim of universal compatibility or independent correctness.
+CORRECTS_ENTRY: ENTRY-086
+MODEL_ID: GPT-6.2
+ROLE: Membership boundary correction assistant.
+ARTIFACT_REF: holosim/interpretation_set_receipt.py; tests/test_set_records_membership.py
+EVIDENCE_REF: Boundary validation changed from 1 failed / 16 passed to 17 passed. Subsequent validation reported 21 boundary tests passed and 95 focused integration tests passed in 15.77 seconds.
