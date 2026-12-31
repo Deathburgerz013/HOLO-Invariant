@@ -1742,3 +1742,41 @@ MODEL_ID: GPT-6.2
 ROLE: Maps pointer-test correction assistant.
 ARTIFACT_REF: tests/test_envpath_ui.py
 EVIDENCE_REF: Initial combined Maps validation reported 1 failed and 5 passed. Re-observation of current canvas geometry restored 6 passing tests without renderer modification. Final targeted validation reported 9 passed.
+
+
+### ENTRY-094
+
+ENTRY_ID: ENTRY-094
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 6555d3ee4a0c04efbde69fa0d889de948fa69cd9
+INFORMATION_CLASS: CLAIM
+CONTENT: Implement EnvPath Tools workspace exposing bounded observation-only arithmetic discovery through an explicitly requested local HTTP examination. Preserve supplied observations, source hashing, candidate disagreements, proposed conditions and stopping conditions without granting truth or authority.
+SOURCE: Operator requested Tools within EnvPath. Existing observation-discovery evaluator reused without changing its candidate grammar or ranking semantics.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Supplied premises are unverified. Candidate coverage is bounded. No actual outcome acquisition, model invocation, automatic persistence or execution authority. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath Tools implementation assistant.
+ARTIFACT_REF: holosim/envpath.py; holosim/envpath_tools_ui.py; holosim/envpath_ui.py; tests/test_envpath.py; tests/test_envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: Initial HTTP and navigation regressions failed before implementation. Two HTTP tests and four browser tests subsequently passed. Operator demonstrated reduction from 62 to 2 surviving expressions and NO_DISTINCTION. Focused integration: 371 passed and 47 subtests passed in 242.66 seconds.
+
+
+### ENTRY-095
+
+ENTRY_ID: ENTRY-095
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 6555d3ee4a0c04efbde69fa0d889de948fa69cd9 + uncommitted Tools workspace candidate
+INFORMATION_CLASS: CLAIM
+CONTENT: Diagnose and correct exhausted Windows system-drive storage without modifying implementation or tests. Preserve the failed validation artifact.
+SOURCE: Full suite reported two canceled browser media downloads. Recheck reproduced both failures with redirected temporary storage and reported insufficient disk space. Windows reported zero free bytes on C:. Operator archived eight older Ubisoft patch directories to D:, verified 900 files by SHA-256, then removed the archived originals.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: C: recovered 4.56 GB and both targeted tests passed without code changes. Evidence supports an environmental explanation; exact Chromium cancellation mechanism remains unverified. Full-suite rerun pending.
+CORRECTS_ENTRY: ENTRY-094
+MODEL_ID: GPT-6.2
+ROLE: Environmental validation diagnostic assistant.
+ARTIFACT_REF: D:\holo-envpath-tools-full-a211f2c0\suite.xml
+EVIDENCE_REF: Failed-suite SHA-256: 56D18002D2C71F24A0E174BB914E25050C3E8380C80988412246FF740FCA73A0. Initial full suite: 2 failed, 5768 passed, 7 skipped, 2 xfailed, 255 subtests passed. Post-recovery targeted validation: 2 passed in 18.16 seconds.

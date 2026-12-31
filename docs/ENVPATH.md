@@ -888,3 +888,17 @@ Maps provides an offline latitude and longitude grid with a toggleable Natural E
 The land layer preserves 127 polygons, 128 rings and 5143 vertices. Source: https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson. Source SHA-256: 9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9.
 
 Generalized geographic reference only. Not a street map, surveyed location or route planner. User-entered markers are unverified and discarded on page reload. No external requests, automatic persistence or execution authority.
+
+
+## Tools workspace
+
+Tools exposes bounded observation-driven arithmetic discovery through the local EnvPath interface.
+
+- Examine 1-12 supplied observations against 154 candidate expressions.
+- Rank unobserved input pairs by surviving expression-pair disagreements.
+- Propose a distinguishing condition without inventing its outcome.
+- Stop proposing when no distinction remains within the selected window.
+- Inspect surviving expressions and complete result JSON.
+- Invalidate stale results when examination inputs change.
+
+The observation source is hashed from the submitted UTF-8 text. Requests use the existing local EnvPath authorization boundary. Supplied premises remain unverified. Predictions are not observations, surviving expressions are not established truth, and candidate coverage is limited to the declared grammar and window. No model invocation, automatic observation, retained evidence, persistence or execution authority is introduced.

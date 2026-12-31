@@ -31,7 +31,7 @@ from holosim.inv_runtime import InvariantViolation
 from holosim.config import DEFAULT_CHAIN_FILE
 from holosim.continuity_topology import build_continuity_topology
 from holosim.csv_converter import CsvConversionError, csv_to_json
-from holosim.envpath_fact_check import fact_check, reconstruct_examination
+from holosim.envpath_fact_check import fact_check, reconstruct_examination, propose_observed_condition
 from holosim.envpath_games import make_player_server
 from holosim.envpath_media import search_youtube
 from holosim.envpath_internet import (InternetSearch, InternetSearchError,
@@ -736,6 +736,20 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                     if len(raw) != length:
                         raise EnvPathError("Incomplete H-Stack request.")
                     self.send_data(200, _h_stack_request(raw))
+                    return
+                if self.path == "/api/observation-discovery":
+                    try:
+                        if len(raw) != length:
+                            raise ValueError("Incomplete observation request")
+                        data = json.loads(raw.decode("utf-8"), object_pairs_hook=strict_json_object)
+                        if type(data) is not dict or set(data) != {"source", "window"}:
+                            raise ValueError("Invalid observation request fields")
+                        if type(data["source"]) is not str:
+                            raise ValueError("Observation source must be text")
+                        result = propose_observed_condition(data["source"].encode("utf-8"), window=data["window"])
+                    except (ValueError, TypeError, RecursionError, OverflowError):
+                        raise EnvPathError("Check observation JSON and proposal window.") from None
+                    self.send_data(200, result)
                     return
                 if self.path == "/api/fact-check":
                     try:

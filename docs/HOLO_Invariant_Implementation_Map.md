@@ -6196,3 +6196,21 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH TOOLS OBSERVATION DISCOVERY                           |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_tools_ui.py                    |
+| | ENDPOINT: holosim/envpath.py                                    |
+| | EVALUATOR: holosim/envpath_fact_check.py                        |
+| | FOCUSED_TEST: tests/test_envpath.py; tests/test_envpath_ui.py   |
+| | Examine supplied observations against 154 expressions.        |
+| | Rank unobserved conditions by candidate disagreements.        |
+| | Preserve source hash and complete examination result.          |
+| | Reject stale responses and stop when no distinction remains.   |
+| | LIMIT: Bounded grammar and unverified source premises.         |
+| | LIMIT: Predictions are not independently observed outcomes.    |
+| | LIMIT: No automatic retention or model invocation.             |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

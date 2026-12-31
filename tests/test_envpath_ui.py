@@ -1265,3 +1265,107 @@ def test_maps_responsive_layout(page):
     page.set_viewport_size({"width":390,"height":844})
     assert canvas.bounding_box()["width"] <= 390
     assert controls.bounding_box()["y"] >= viewport.bounding_box()["y"] + viewport.bounding_box()["height"] - 1
+
+
+def test_tools_observation_discovery(page):
+    from holosim.envpath_fact_check import propose_observed_condition
+    source = """  {"observations":[{"x":0,"y":0,"result":0}]}  """
+    window = {"low":0,"high":2}
+    expected = propose_observed_condition(source.encode(), window=window)
+    requests = []
+    def respond(route):
+        requests.append(route.request.post_data_json)
+        assert route.request.headers["x-envpath-token"] == "ui-test-token"
+        route.fulfill(json=expected)
+    page.route("**/api/observation-discovery", respond)
+    navigation = page.get_by_role("navigation", name="EnvPath sections")
+    button = navigation.get_by_role("button", name="Tools", exact=True)
+    assert button.count() == 1
+    panel = page.get_by_role("region", name="Tools")
+    assert panel.is_hidden()
+    page.locator("#query").fill("Unsent draft")
+    button.click()
+    assert panel.is_visible()
+    assert requests == []
+    assert button.get_attribute("aria-current") == "page"
+    page.locator("#tools-discovery-source").fill(source)
+    page.locator("#tools-discovery-low").fill("0")
+    page.locator("#tools-discovery-high").fill("2")
+    page.locator("#tools-discovery-run").click()
+    output = page.locator("#tools-discovery-output")
+    output.wait_for(state="visible")
+    assert json.loads(output.text_content()) == expected
+    assert requests == [{"source":source,"window":window}]
+    assert "154" in page.locator("#tools-discovery-summary").inner_text()
+    assert "62" in page.locator("#tools-discovery-summary").inner_text()
+    assert "(1, 2)" in page.locator("#tools-discovery-proposal").inner_text()
+    page.locator("#tools-discovery-source").fill("{}")
+    assert output.is_hidden()
+    navigation.get_by_role("button", name="Home", exact=True).click()
+    assert panel.is_hidden()
+    assert page.locator("#query").input_value() == "Unsent draft"
+
+
+def test_tools_discovery_stale_response(page):
+    from holosim.envpath_fact_check import propose_observed_condition
+    first = json.dumps({"observations":[{"x":0,"y":0,"result":0}]})
+    second = json.dumps({"observations":[{"x":0,"y":0,"result":0},{"x":1,"y":2,"result":3}]})
+    window = {"low":0,"high":2}
+    held = []
+    def respond(route):
+        source = route.request.post_data_json["source"]
+        if source == first:
+            held.append(route)
+        else:
+            route.fulfill(json=propose_observed_condition(source.encode(), window=window))
+    page.route("**/api/observation-discovery", respond)
+    page.locator("#tools-open").click()
+    source = page.locator("#tools-discovery-source")
+    run = page.locator("#tools-discovery-run")
+    source.fill(first)
+    with page.expect_request("**/api/observation-discovery"):
+        run.click()
+    source.fill(second)
+    run.click()
+    output = page.locator("#tools-discovery-output")
+    output.wait_for(state="visible")
+    latest = json.loads(output.text_content())
+    assert latest == propose_observed_condition(second.encode(), window=window)
+    assert len(held) == 1
+    with page.expect_response("**/api/observation-discovery") as response:
+        held[0].fulfill(json=propose_observed_condition(first.encode(), window=window))
+    response.value.finished()
+    page.evaluate("() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+    assert json.loads(output.text_content()) == latest
+
+
+def test_tools_discovery_failed_response(page):
+    page.route("**/api/observation-discovery", lambda route: route.fulfill(status=400, json={"error":"Invalid observations"}))
+    page.locator("#tools-open").click()
+    page.locator("#tools-discovery-source").fill("{}")
+    page.locator("#tools-discovery-run").click()
+    page.wait_for_function("() => document.getElementById(\"tools-discovery-status\").textContent.includes(\"Examination failed\")")
+    assert page.locator("#tools-discovery-output").is_hidden()
+    assert page.locator("#tools-discovery-run").is_enabled()
+    assert "Invalid observations" in page.locator("#tools-discovery-status").inner_text()
+
+
+def test_tools_discovery_no_distinction(page):
+    from holosim.envpath_fact_check import propose_observed_condition
+    source = json.dumps({"observations":[{"x":0,"y":0,"result":0},{"x":1,"y":2,"result":3}]})
+    expected = propose_observed_condition(source.encode(), window={"low":0,"high":2})
+    page.route("**/api/observation-discovery", lambda route: route.fulfill(json=expected))
+    page.locator("#tools-open").click()
+    page.locator("#tools-discovery-source").fill(source)
+    page.locator("#tools-discovery-run").click()
+    output = page.locator("#tools-discovery-output")
+    output.wait_for(state="visible")
+    result = json.loads(output.text_content())
+    assert result == expected
+    assert result["proposal"]["reason"] == "NO_DISTINCTION"
+    assert result["proposal"]["choice"] is None
+    assert set(result["proposal"]["survivors"]) == {"x+y","y+x"}
+    assert result["proposal"]["ranked"] == 7
+    assert "NO_DISTINCTION" in page.locator("#tools-discovery-proposal").inner_text()
+    assert result["accepted"] is False
+    assert result["truth_claimed"] is False

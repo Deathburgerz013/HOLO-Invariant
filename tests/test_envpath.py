@@ -1310,3 +1310,77 @@ def test_examination_reconstruction_http_fresh_server(evidence, tmp_path):
     assert results[1]["checks"][-1]["result"]["candidates"][0]["status"] == "UNRESOLVED"
     assert checkpoint.read_bytes() == raw
     assert work.chain_path.read_bytes() == before
+
+
+def test_observation_discovery_tools_http(evidence, tmp_path):
+    from holosim.envpath_fact_check import propose_observed_condition
+    work, _, _ = evidence
+    before = work.chain_path.read_bytes()
+    source = """  {"observations":[{"x":0,"y":0,"result":0}]}  """
+    window = {"low":0,"high":2}
+    body = json.dumps({"source":source,"window":window}).encode()
+    def denied_model(*args):
+        raise AssertionError("Discovery must not call the model")
+    server = make_server(work, port=0, transport=denied_model, projects_file=tmp_path/"projects.sqlite3")
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        token = re.search(r"token=\x27([^\x27]+)\x27", urlopen(base).read().decode()).group(1)
+        headers = {"Content-Type":"application/json","X-EnvPath-Token":token}
+        with urlopen(Request(base+"/api/observation-discovery", body, headers, method="POST")) as response:
+            result = json.load(response)
+        assert result == propose_observed_condition(source.encode(), window=window)
+        assert result["input_sha256"] == hashlib.sha256(source.encode()).hexdigest()
+        assert result["accepted"] is False
+        assert result["truth_claimed"] is False
+        assert result["write_authority"] == result["execution_authority"] == "NONE"
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+    assert work.chain_path.read_bytes() == before
+
+
+def test_observation_discovery_tools_boundaries(evidence, tmp_path):
+    work, _, _ = evidence
+    before = work.chain_path.read_bytes()
+    server = make_server(work, port=0, projects_file=tmp_path/"projects.sqlite3")
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        token = re.search(r"token=\x27([^\x27]+)\x27", urlopen(base).read().decode()).group(1)
+        def post(raw, **extra):
+            headers = {"Content-Type":"application/json","X-EnvPath-Token":token, **extra}
+            return urlopen(Request(base+"/api/observation-discovery", raw, headers, method="POST"))
+        source = json.dumps({"observations":[{"x":0,"y":0,"result":0}]})
+        window = {"low":0,"high":2}
+        valid = json.dumps({"source":source,"window":window}).encode()
+        invalid = [b"{}", b"{\"source\":\"a\",\"source\":\"b\",\"window\":{}}",
+                   json.dumps({"source":{},"window":window}).encode(),
+                   json.dumps({"source":source,"window":{"low":0,"high":11}}).encode(),
+                   json.dumps({"source":"x"*8193,"window":window}).encode(),
+                   json.dumps({"source":source,"window":window,"target":"x+y"}).encode()]
+        for raw in invalid:
+            with pytest.raises(HTTPError) as rejected:
+                post(raw)
+            assert rejected.value.code == 400
+        for headers in ({"X-EnvPath-Token":"wrong"},{"Origin":"https://foreign.example"}):
+            with pytest.raises(HTTPError) as rejected:
+                post(valid, **headers)
+            assert rejected.value.code == 403
+        with post(valid) as response:
+            first = json.load(response)
+        choice = first["proposal"]["choice"]
+        next_source = json.dumps({"observations":[{"x":0,"y":0,"result":0},{"x":choice["x"],"y":choice["y"],"result":3}]})
+        with post(json.dumps({"source":next_source,"window":window}).encode()) as response:
+            second = json.load(response)
+        assert set(second["proposal"]["survivors"]) < set(first["proposal"]["survivors"])
+        assert "x+y" in second["proposal"]["survivors"]
+        assert first["input_sha256"] != second["input_sha256"]
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+    assert work.chain_path.read_bytes() == before
