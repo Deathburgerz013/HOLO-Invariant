@@ -189,3 +189,23 @@ boundaries.
 
 > Store only what must survive, preserve who and which state supplied it, keep
 > correction possible, and let the visible structure expose what is missing.
+
+
+## Bounded Spine Library
+
+The Library indexes explicitly supplied UTF-8 Spine bytes, preserving source SHA-256 identities, recognition header spans, Markdown section spans, section hashes and parser warnings.
+
+- `build_library`: construct a deterministic bounded source index.
+- `check_library`: independently reconstruct and compare the complete index.
+- `retrieve_library`: reconstruct the index before evidence-bound lexical retrieval.
+- `build_committed_library`: read explicitly selected regular Git blobs at a full commit identity.
+- `check_committed_library`: reconstruct the independently declared commit and source scope.
+- `retrieve_committed_library`: bind retrieval to the reconstructed committed Library receipt.
+
+Limits: 64 documents, 1 MiB per source, 8 MiB aggregate source bytes, 256 Markdown headings per document and 12 returned retrieval matches.
+
+Committed retrieval reads Git objects rather than working-directory files. It preserves blob identities and checks their reconstructed hashes. Changed working copies do not change recorded source identities.
+
+The Library operates against supplied bytes or an operator-selected local repository. It does not authenticate source claims, perform semantic admission, establish semantic completeness, automatically retain results or invoke a model. Documents without Markdown headings remain searchable at document level. Rail compartment indexing and EnvPath integration remain separate capabilities.
+
+All Library and retrieval receipts preserve denied acceptance, truth claims, write authority and execution authority.

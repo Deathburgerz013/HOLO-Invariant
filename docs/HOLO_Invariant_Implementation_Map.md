@@ -6250,3 +6250,21 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | BOUNDED SPINE LIBRARY                                         |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/library.py                            |
+| | ADAPTER: holosim/library_git.py                                |
+| | FOCUSED_TEST: tests/test_bounded_spine_library.py               |
+| | Deterministic indexing of explicitly supplied Spine bytes.     |
+| | Reconstruct and compare complete indexes and receipts.         |
+| | Bind retrieval to exact selected committed Git blobs.         |
+| | Preserve source hashes, section spans and parser warnings.     |
+| | Reject altered receipts and invalid source scope.              |
+| | LIMIT: No source authenticity or semantic admission.          |
+| | LIMIT: Rail compartment indexing and UI remain separate.       |
+| | LIMIT: No model invocation or automatic retention.             |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|
