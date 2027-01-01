@@ -1462,3 +1462,110 @@ def test_tools_set_records_rejects_authority(page):
     assert page.locator("#tools-set-records-result").is_hidden()
     assert page.locator("#tools-set-records-run").is_enabled()
     assert "Unexpected membership result" in page.locator("#tools-set-records-status").inner_text()
+
+
+def test_progress_workspace_graph(page):
+    import hashlib
+    a,b,c,d = [character*40 for character in "abcd"]
+    def observation(parent,child,identity,count,platform):
+        result = {"raw_sha256":identity*64,"receipt_sha256":identity*64,"bytes":100,"base_commit":parent,"head_commit":child,"reported_environment":{"python":"3.13.5","platform":platform,"machine":"x86_64"},"reported_tree_status":"OBSERVED","reported_collection_status":"PRESERVED","reported_collection_reason":None,"reported_added_count":0,"reported_missing_count":0,"reported_run_outcome":"success","reported_runtime_status":"UNAVAILABLE" if count is None else "RECORDED_ROWS","reported_runtime_reason":"ARTIFACT_NOT_FOUND" if count is None else None}
+        if count is not None:
+            result.update(reported_runtime_counts={"no_failure_error_or_skip":count,"failure":0,"error":0,"skipped":0,"xfail_marker":0},reported_runtime_row_count=count,reported_junit_sha256=identity*64)
+        return result
+    first = observation(a,b,"1",100,"Linux")
+    second = observation(c,d,"2",110,"Windows")
+    unavailable = observation(c,d,"3",None,"Linux")
+    edges = [{"base_commit":a,"head_commit":b,"coverage":"RECEIPT_PRESENT","observations":[first],"distinct_receipt_hashes":1},{"base_commit":b,"head_commit":c,"coverage":"NO_ARCHIVED_RECEIPT","observations":[],"distinct_receipt_hashes":0},{"base_commit":c,"head_commit":d,"coverage":"RECEIPT_PRESENT","observations":[second,unavailable],"distinct_receipt_hashes":2}]
+    expected = {"type":"repository_progress_history","version":1,"base_commit":a,"head_commit":d,"comparison_scope":"FIRST_PARENT_ADJACENT_EDGES","archive_receipts":3,"archive_bytes":300,"edges":edges,"missing_edge_count":1,"other_receipts":[],"semantic_progress":"NOT_EVALUATED","capability_change":"NOT_EVALUATED","interpretation_notice":"Bounded reported observations.","accepted":False,"truth_claimed":False,"write_authority":"NONE","execution_authority":"NONE"}
+    expected["history_sha256"] = hashlib.sha256(json.dumps(expected,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()).hexdigest()
+    requests = []
+    def respond(route):
+        requests.append(route.request.post_data_json)
+        assert route.request.headers["x-envpath-token"] == "ui-test-token"
+        route.fulfill(json=expected)
+    page.route("**/api/progress-history",respond)
+    page.locator("#query").fill("Unsent draft")
+    assert page.locator("#progress-open").count() == 1
+    page.locator("#progress-open").click()
+    assert requests == []
+    page.locator("#progress-base").fill(a)
+    page.locator("#progress-head").fill(d)
+    page.locator("#progress-run").click()
+    output = page.locator("#progress-output")
+    output.wait_for(state="visible")
+    assert json.loads(output.text_content()) == expected
+    assert requests == [{"base_sha":a,"head_sha":d}]
+    assert page.locator("#progress-chart .progress-point").count() == 2
+    assert page.locator("#progress-chart .progress-gap").count() == 1
+    assert page.locator("#progress-chart .progress-unavailable").count() == 1
+    assert page.locator("#progress-observations button").count() == 3
+    page.locator("#progress-environment").select_option(json.dumps(["Windows","3.13.5","x86_64"],separators=(",",":")))
+    assert page.locator("#progress-chart .progress-point").count() == 1
+    assert page.locator("#progress-chart .progress-unavailable").count() == 0
+    page.locator("#progress-environment").select_option("")
+    page.locator("#progress-metric").select_option("reported_added_count")
+    assert page.locator("#progress-chart .progress-point").count() == 3
+    assert page.locator("#progress-chart .progress-unavailable").count() == 0
+    page.locator("#progress-observations button").last.click()
+    assert json.loads(page.locator("#progress-detail").text_content()) == unavailable
+    page.locator("#progress-head").fill(c)
+    assert output.is_hidden()
+    assert page.locator("#progress-chart .progress-point").count() == 0
+    page.get_by_role("navigation",name="EnvPath sections").get_by_role("button",name="Home",exact=True).click()
+    assert page.locator("#query").input_value() == "Unsent draft"
+
+
+def _empty_progress_report(commit):
+    import hashlib
+    result = {"type":"repository_progress_history","version":1,"base_commit":commit,"head_commit":commit,"comparison_scope":"FIRST_PARENT_ADJACENT_EDGES","archive_receipts":0,"archive_bytes":0,"edges":[],"missing_edge_count":0,"other_receipts":[],"semantic_progress":"NOT_EVALUATED","capability_change":"NOT_EVALUATED","interpretation_notice":"Bounded history.","accepted":False,"truth_claimed":False,"write_authority":"NONE","execution_authority":"NONE"}
+    result["history_sha256"] = hashlib.sha256(json.dumps(result,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    return result
+
+
+def test_progress_stale_response(page):
+    first,second = "a"*40,"b"*40
+    held = []
+    def respond(route):
+        commit = route.request.post_data_json["base_sha"]
+        if commit == first:
+            held.append(route)
+        else:
+            route.fulfill(json=_empty_progress_report(commit))
+    page.route("**/api/progress-history",respond)
+    page.locator("#progress-open").click()
+    base,head,run = [page.locator("#progress-"+name) for name in ("base","head","run")]
+    base.fill(first)
+    head.fill(first)
+    with page.expect_request("**/api/progress-history"):
+        run.click()
+    page.locator("#home-open").click()
+    page.locator("#progress-open").click()
+    assert base.input_value() == head.input_value() == first
+    assert run.is_enabled()
+    base.fill(second)
+    head.fill(second)
+    run.click()
+    output = page.locator("#progress-output")
+    output.wait_for(state="visible")
+    assert json.loads(output.text_content()) == _empty_progress_report(second)
+    assert len(held) == 1
+    with page.expect_response("**/api/progress-history") as response:
+        held[0].fulfill(json=_empty_progress_report(first))
+    response.value.finished()
+    page.evaluate("() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+    assert json.loads(output.text_content()) == _empty_progress_report(second)
+
+
+def test_progress_rejects_authority(page):
+    identity = "a"*40
+    result = _empty_progress_report(identity)
+    result["write_authority"] = "GRANTED"
+    page.route("**/api/progress-history",lambda route:route.fulfill(json=result))
+    page.locator("#progress-open").click()
+    page.locator("#progress-base").fill(identity)
+    page.locator("#progress-head").fill(identity)
+    page.locator("#progress-run").click()
+    page.wait_for_function("() => document.getElementById(\"progress-status\").textContent.includes(\"Inspection failed\")")
+    assert page.locator("#progress-output").is_hidden()
+    assert page.locator("#progress-result").is_hidden()
+    assert page.locator("#progress-run").is_enabled()

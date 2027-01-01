@@ -6232,3 +6232,21 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH PROGRESS WORKSPACE                                     |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_progress_ui.py                 |
+| | ENDPOINT: holosim/envpath.py                                    |
+| | EVALUATOR: holosim/repository_progress_history.py               |
+| | FOCUSED_TEST: tests/test_envpath.py; tests/test_envpath_ui.py   |
+| | Plot individual reported measurements by commit transition.   |
+| | Preserve receipt identities and reported environments.         |
+| | Distinguish missing receipts from unavailable measurements.    |
+| | Operator-configured read-only archive; reject stale results.   |
+| | LIMIT: No authenticated execution or measurement equivalence.  |
+| | LIMIT: No semantic progress or capability-change inference.    |
+| | LIMIT: No automatic retention or model invocation.             |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

@@ -4,6 +4,7 @@ from holosim import envpath_hardware_ui as hardware_ui
 from holosim import envpath_universe_ui as universe_ui
 from holosim import envpath_maps_ui as maps_ui
 from holosim import envpath_tools_ui as tools_ui
+from holosim import envpath_progress_ui as progress_ui
 from holosim.csv_converter import MAX_CSV_BYTES
 
 
@@ -216,7 +217,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
   #calendar-panel,#create-panel {margin-inline:12px;padding-inline:10px}
   #appearance-panel {inset:12px 12px auto auto}
 }
-''' + hardware_ui.CSS + universe_ui.CSS + maps_ui.CSS + tools_ui.CSS + r'''</style></head><body><canvas id="workspace-scene" aria-hidden="true" hidden></canvas><canvas id="holo-fractal-field" aria-hidden="true"></canvas>
+''' + hardware_ui.CSS + universe_ui.CSS + maps_ui.CSS + tools_ui.CSS + progress_ui.CSS + r'''</style></head><body><canvas id="workspace-scene" aria-hidden="true" hidden></canvas><canvas id="holo-fractal-field" aria-hidden="true"></canvas>
 <button id="workspace-reveal" type="button" aria-label="Show workspace" hidden>Show UI</button>
 <header id="envpath-sidebar">
 <div class="brand">Env<span>Path</span><small class="platform-name">Holo/Sim</small></div><time id="envpath-time" title="Local time"></time>
@@ -225,6 +226,7 @@ body.background-view>#envpath-sidebar {transform:translateX(-110%)}
 <button id="universe-open" type="button" aria-controls="universe-panel" aria-expanded="false">Universe</button>
 <button id="maps-open" type="button" aria-controls="maps-panel" aria-expanded="false">Maps</button>
 <button id="tools-open" type="button" aria-controls="tools-panel" aria-expanded="false">Tools</button>
+<button id="progress-open" type="button" aria-controls="progress-panel" aria-expanded="false">Progress</button>
 <button id="calendar-open" type="button" aria-controls="calendar-panel" aria-expanded="false">Calendar</button>
 <button id="create-open" type="button" aria-controls="create-panel" aria-expanded="false">Create</button>
 <a id="book-open" hidden target="_blank" rel="noopener noreferrer">Continuity Book ↗</a>
@@ -311,7 +313,7 @@ transition 7
 <p id="screen-status" role="status"></p>
 <video id="screen-preview" aria-label="Screen recording preview" controls playsinline hidden></video>
 </section>
-''' + universe_ui.HTML + maps_ui.HTML + tools_ui.HTML + r'''
+''' + universe_ui.HTML + maps_ui.HTML + tools_ui.HTML + progress_ui.HTML + r'''
 <section class="panel" id="calendar-panel" aria-labelledby="calendar-heading" hidden>
 <h2 id="calendar-heading" tabindex="-1">Calendar</h2>
 <div id="calendar-toolbar">
@@ -2397,7 +2399,7 @@ function downloadCsvJson(json) {
 
 csvDownload.onclick = () => downloadCsvJson(csvPreview.textContent);
 
-''' + universe_ui.JS + maps_ui.JS + tools_ui.JS + r'''
+''' + universe_ui.JS + maps_ui.JS + tools_ui.JS + progress_ui.JS + r'''
 function selectSection(section) {
   const sections = [
     ['games', gamesPanel, gamesButton, showGames],
@@ -2407,6 +2409,7 @@ function selectSection(section) {
     ['universe', universeWorkspace.panel, universeWorkspace.button, universeWorkspace.show],
     ['maps', mapsWorkspace.panel, mapsWorkspace.button, mapsWorkspace.show],
     ['tools', toolsWorkspace.panel, toolsWorkspace.button, toolsWorkspace.show],
+    ['progress', progressWorkspace.panel, progressWorkspace.button, progressWorkspace.show],
     ['create', createPanel, createButton, showCreate],
   ];
   for (const [name, panel, button, show] of sections) {
@@ -2433,6 +2436,8 @@ mapsWorkspace.button.onclick = () => selectSection('maps');
 $('maps-close').onclick = () => selectSection('home');
 toolsWorkspace.button.onclick = () => selectSection('tools');
 $('tools-close').onclick = () => selectSection('home');
+progressWorkspace.button.onclick = () => selectSection('progress');
+$('progress-close').onclick = () => selectSection('home');
 newProject();
 projectsButton.onclick = () => selectSection('projects');
 $('projects-close').onclick = () => selectSection('home');

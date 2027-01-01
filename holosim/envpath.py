@@ -628,7 +628,8 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                 model: str = "qwen2.5:7b", endpoint: str = "http://127.0.0.1:11434/api/chat",
                 transport: Callable[..., Any] = stream_ollama,
                 player_port: int | None = None, youtube_api_key: str = "",
-                projects_file: Path | None = None, book_port: int | None = None) -> ThreadingHTTPServer:
+                projects_file: Path | None = None, book_port: int | None = None,
+                progress_archive: Path | None = None, progress_repository: Path | None = None) -> ThreadingHTTPServer:
     if host not in {"127.0.0.1", "localhost"}:
         raise EnvPathError("EnvPath binds to IPv4 loopback only")
     if book_port is not None and (
@@ -639,6 +640,9 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
     ollama_endpoint(endpoint)
     projects = ProjectStore(projects_file or Path.home() / "EnvPath Projects" / "projects.sqlite3")
     token = secrets.token_urlsafe(32)
+    progress_archive = progress_archive.absolute() if progress_archive is not None else None
+    progress_repository = (progress_repository or Path.cwd()).absolute()
+    progress_lock = threading.Lock()
     examination_key = secrets.token_bytes(32)  # Never sent to browser or model.
     turns: dict[str, threading.Event] = {}
     lock = threading.Lock()
@@ -736,6 +740,32 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                     if len(raw) != length:
                         raise EnvPathError("Incomplete H-Stack request.")
                     self.send_data(200, _h_stack_request(raw))
+                    return
+                if self.path == "/api/progress-history":
+                    from subprocess import TimeoutExpired
+                    from holosim.repository_progress_history import inspect_history
+                    if progress_archive is None:
+                        raise EnvPathError("Progress archive is not configured.")
+                    try:
+                        if len(raw) != length:
+                            raise ValueError("Incomplete request")
+                        data = json.loads(raw.decode("utf-8"), object_pairs_hook=strict_json_object)
+                        if type(data) is not dict or set(data) != {"base_sha","head_sha"}:
+                            raise ValueError("Invalid progress request fields")
+                        if not all(type(value) is str and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}",value) for value in data.values()):
+                            raise ValueError("Expected full commit identities")
+                    except (ValueError, TypeError, RecursionError):
+                        raise EnvPathError("Check the two full commit hashes.") from None
+                    if not progress_lock.acquire(blocking=False):
+                        self.send_data(409, {"error":"Progress inspection already running."})
+                        return
+                    try:
+                        result = inspect_history(progress_archive, progress_repository, **data)
+                    except (ValueError, TypeError, OSError, RecursionError, OverflowError, TimeoutExpired):
+                        raise EnvPathError("Check the configured progress archive and first-parent commit range.") from None
+                    finally:
+                        progress_lock.release()
+                    self.send_data(200, result)
                     return
                 if self.path == "/api/set-records":
                     try:
@@ -974,6 +1004,7 @@ def main(argv: list[str] | None = None) -> None:
                         help="Local SearXNG JSON search port (default: 8080)")
     parser.add_argument("--internet-open", action="store_true",
                         help="Enable direct public HTTPS source retrieval (default: disabled)")
+    parser.add_argument("--progress-archive", type=Path, help="Read-only local repository progress archive")
     args = parser.parse_args(argv)
     internet = None
     try:
@@ -996,7 +1027,7 @@ def main(argv: list[str] | None = None) -> None:
                          model=args.model, endpoint=args.ollama,
                          player_port=args.emulator_port if args.emulator_data else None,
                          youtube_api_key=os.environ.get("ENVPATH_YOUTUBE_API_KEY", "").strip(),
-                         projects_file=args.projects_file, book_port=args.book_port)
+                         projects_file=args.projects_file, book_port=args.book_port, progress_archive=args.progress_archive)
     player = None
     if args.emulator_data:
         try:

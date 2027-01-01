@@ -1451,3 +1451,156 @@ def test_set_records_tools_boundaries(evidence, tmp_path):
         server.server_close()
         worker.join()
     assert work.chain_path.read_bytes() == before
+
+
+def test_progress_workspace_http(evidence, tmp_path):
+    import subprocess
+    from holosim import repository_progress as progress
+    from holosim import repository_progress_history as history
+    work, _, _ = evidence
+    before = work.chain_path.read_bytes()
+    repo = tmp_path/"repo"
+    archive = tmp_path/"archive"
+    repo.mkdir()
+    archive.mkdir()
+    def git(*args):
+        return subprocess.check_output(["git","-C",str(repo),*args],stderr=subprocess.DEVNULL).decode().strip()
+    git("init")
+    git("config","user.name","Test")
+    git("config","user.email","test@example.invalid")
+    commits = []
+    for i in range(3):
+        (repo/"file.txt").write_text(str(i),encoding="utf-8")
+        git("add","file.txt")
+        git("commit","-m",str(i))
+        commits.append(git("rev-parse","HEAD"))
+    xml = tmp_path/"suite.xml"
+    xml.write_bytes(b"""<testsuite><testcase classname="sample" name="test_one"/></testsuite>""")
+    for i, junit in enumerate((xml,tmp_path/"absent.xml")):
+        report = progress.observe(repo,base_sha=commits[0],head_sha=commits[1],run_outcome="success",collect=False,junit=junit)
+        source = tmp_path/f"receipt-{i}.json"
+        source.write_text(json.dumps(report),encoding="utf-8")
+        history.import_receipt(archive,source)
+    expected = history.inspect_history(archive,repo,base_sha=commits[0],head_sha=commits[2])
+    archive_before = {p.name:p.read_bytes() for p in archive.iterdir()}
+    def denied_model(*args):
+        raise AssertionError("Progress must not call the model")
+    server = make_server(work,port=0,transport=denied_model,projects_file=tmp_path/"projects.sqlite3",progress_archive=archive,progress_repository=repo)
+    worker = threading.Thread(target=server.serve_forever,daemon=True)
+    worker.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        token = re.search(r"token=\x27([^\x27]+)\x27",urlopen(base).read().decode()).group(1)
+        body = json.dumps({"base_sha":commits[0],"head_sha":commits[2]}).encode()
+        headers = {"Content-Type":"application/json","X-EnvPath-Token":token}
+        with urlopen(Request(base+"/api/progress-history",body,headers,method="POST")) as response:
+            result = json.load(response)
+        assert result == expected
+        assert result["missing_edge_count"] == 1
+        assert len(result["edges"][0]["observations"]) == 2
+        assert {o["reported_runtime_status"] for o in result["edges"][0]["observations"]} == {"RECORDED_ROWS","UNAVAILABLE"}
+        assert result["accepted"] is result["truth_claimed"] is False
+        assert result["write_authority"] == result["execution_authority"] == "NONE"
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+    assert archive_before == {p.name:p.read_bytes() for p in archive.iterdir()}
+    assert work.chain_path.read_bytes() == before
+    assert git("status","--porcelain") == ""
+
+
+@pytest.mark.parametrize("configured",[False,True])
+def test_progress_workspace_boundaries(evidence,tmp_path,monkeypatch,configured):
+    from holosim import repository_progress_history as history
+    work, _, _ = evidence
+    before = work.chain_path.read_bytes()
+    calls = []
+    def inspect(*args,**kwargs):
+        calls.append((args,kwargs))
+        raise history.HistoryError("Private diagnostic")
+    monkeypatch.setattr(history,"inspect_history",inspect)
+    archive = tmp_path/"archive"
+    archive.mkdir()
+    server = make_server(work,port=0,projects_file=tmp_path/"projects.sqlite3",progress_archive=archive if configured else None,progress_repository=tmp_path)
+    worker = threading.Thread(target=server.serve_forever,daemon=True)
+    worker.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        token = re.search(r"token=\x27([^\x27]+)\x27",urlopen(base).read().decode()).group(1)
+        def post(raw,**extra):
+            return urlopen(Request(base+"/api/progress-history",raw,{"Content-Type":"application/json","X-EnvPath-Token":token,**extra},method="POST"))
+        valid = {"base_sha":"a"*40,"head_sha":"b"*40}
+        def encode(value):
+            return json.dumps(value).encode()
+        malformed = [b"{}",b"null",b"{\"base_sha\":\"a\",\"base_sha\":\"b\"}",encode({**valid,"archive":"other"}),encode({**valid,"repository":"other"}),encode({**valid,"base_sha":"HEAD"}),encode({**valid,"head_sha":"b"*7}),encode({**valid,"head_sha":True})]
+        for raw in malformed:
+            with pytest.raises(HTTPError) as rejected:
+                post(raw)
+            assert rejected.value.code == 400
+        for headers in ({"X-EnvPath-Token":"wrong"},{"Origin":"https://foreign.example"}):
+            with pytest.raises(HTTPError) as rejected:
+                post(encode(valid),**headers)
+            assert rejected.value.code == 403
+        assert calls == []
+        with pytest.raises(HTTPError) as rejected:
+            post(encode(valid))
+        assert rejected.value.code == 400
+        assert "Private diagnostic" not in rejected.value.read().decode()
+        assert len(calls) == int(configured)
+        if configured:
+            assert calls[0] == ((archive,tmp_path),valid)
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+    assert work.chain_path.read_bytes() == before
+    assert not list(archive.iterdir())
+
+
+def test_progress_workspace_concurrent_inspection(evidence,tmp_path,monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from holosim import repository_progress_history as history
+    work, _, _ = evidence
+    archive = tmp_path/"archive"
+    archive.mkdir()
+    entered = threading.Event()
+    release = threading.Event()
+    calls = []
+    expected = {"accepted":False,"truth_claimed":False,"write_authority":"NONE","execution_authority":"NONE"}
+    def inspect(*args,**kwargs):
+        calls.append(kwargs)
+        entered.set()
+        assert release.wait(10)
+        return expected
+    monkeypatch.setattr(history,"inspect_history",inspect)
+    server = make_server(work,port=0,projects_file=tmp_path/"projects.sqlite3",progress_archive=archive,progress_repository=tmp_path)
+    worker = threading.Thread(target=server.serve_forever,daemon=True)
+    worker.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        token = re.search(r"token=\x27([^\x27]+)\x27",urlopen(base).read().decode()).group(1)
+        body = json.dumps({"base_sha":"a"*40,"head_sha":"b"*40}).encode()
+        headers = {"Content-Type":"application/json","X-EnvPath-Token":token}
+        def post():
+            with urlopen(Request(base+"/api/progress-history",body,headers,method="POST"),timeout=15) as response:
+                return json.load(response)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(post)
+            try:
+                assert entered.wait(5)
+                with pytest.raises(HTTPError) as rejected:
+                    post()
+                assert rejected.value.code == 409
+                assert len(calls) == 1
+            finally:
+                release.set()
+            assert pending.result(timeout=15) == expected
+        assert post() == expected
+        assert len(calls) == 2
+    finally:
+        release.set()
+        server.shutdown()
+        server.server_close()
+        worker.join()
+    assert not list(archive.iterdir())

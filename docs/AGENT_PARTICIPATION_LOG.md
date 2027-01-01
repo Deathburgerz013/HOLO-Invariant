@@ -1799,3 +1799,41 @@ MODEL_ID: GPT-6.2
 ROLE: EnvPath Set_Records implementation assistant.
 ARTIFACT_REF: holosim/envpath.py; holosim/envpath_tools_ui.py; tests/test_envpath.py; tests/test_envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: Initial HTTP and browser regressions failed before implementation. Two HTTP and three new browser tests subsequently passed. Operator demonstrated NONMEMBER changing to UNRESOLVED while the surviving set remained identical. Focused integration: 388 passed and 47 subtests passed in 199.50 seconds.
+
+
+### ENTRY-097
+
+ENTRY_ID: ENTRY-097
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 40c226e5f31f4251ac3204394d6a4773386baabd
+INFORMATION_CLASS: CLAIM
+CONTENT: Expose bounded repository progress history as an interactive read-only EnvPath workspace. Preserve exact adjacent commit transitions, distinct receipt identities, reported environments, unavailable measurements, collection deltas and denied authority.
+SOURCE: Operator requested visual progress history. Existing repository progress history inspector reused without modifying its observation semantics or archive.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Reported observations do not establish authenticated execution, measurement equivalence, semantic progress or capability change. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath Progress workspace implementation assistant.
+ARTIFACT_REF: holosim/envpath.py; holosim/envpath_progress_ui.py; holosim/envpath_ui.py; tests/test_envpath.py; tests/test_envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: Initial HTTP and browser regressions failed before implementation. Three HTTP and three browser cases subsequently passed. Operator demonstrated 21 covered adjacent transitions, 19 recorded runtime observations and two unavailable runtime observations. Focused integration: 418 passed and 71 subtests passed in 256.23 seconds.
+
+
+### ENTRY-098
+
+ENTRY_ID: ENTRY-098
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 40c226e5f31f4251ac3204394d6a4773386baabd + uncommitted Progress workspace candidate
+INFORMATION_CLASS: CLAIM
+CONTENT: Correct review coverage discrepancy by adding a direct concurrent-inspection regression. Confirm rejection of an overlapping request with HTTP 409 and successful subsequent inspection after lock release.
+SOURCE: Independent review attributed concurrency coverage to the initial three HTTP cases, which did not directly exercise simultaneous requests. Existing implementation remains unchanged.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Controlled inspector substitution establishes HTTP lock behavior, not concurrent filesystem safety or archive immutability under hostile modification. Revised full suite and independent review pending.
+CORRECTS_ENTRY: ENTRY-097
+MODEL_ID: GPT-6.2
+ROLE: Progress workspace validation correction assistant.
+ARTIFACT_REF: tests/test_envpath.py
+EVIDENCE_REF: Initial full suite: 5781 passed, 7 skipped, 2 xfailed, 255 subtests passed. Initial JUnit SHA-256: 905189C4EE165D5522066A8D68D553F2C1BD000E662028462629C5CA1D145BCE. Additional concurrency regression: focused Progress HTTP validation 4 passed in 4.80 seconds.

@@ -915,3 +915,18 @@ Set_Records examines membership relative to an explicitly supplied universe, pri
 The local endpoint accepts up to 8192 UTF-8 source bytes and 128 entries per input list. It returns the submitted text SHA-256 and the complete membership partition from the existing evaluator. Different membership histories may have identical surviving sets.
 
 Evidence references are supplied, not independently authenticated. No rank-based exclusion, model invocation, automatic retention, acceptance or execution authority is introduced. Switching tools preserves input drafts and invalidates pending examinations; input edits invalidate previous results.
+
+
+## Progress workspace
+
+Enable read-only repository history inspection by launching EnvPath from the repository with `--progress-archive` pointing to an existing operator-managed progress receipt archive.
+
+- Supply full lowercase base and head commit hashes for a bounded first-parent range.
+- Plot reported runtime counts or added and missing collection identities.
+- Filter by reported Python, platform and machine environment.
+- Preserve individual receipts, missing adjacent transitions and unavailable measurements.
+- Inspect selected receipt summaries and complete history JSON.
+
+The workspace delegates to the existing repository progress history inspector. Browser requests cannot select filesystem paths. Concurrent inspections are rejected while an inspection is active. Input changes or leaving the workspace invalidate displayed results and pending responses.
+
+Graph points represent individual reported observations, not authenticated execution, equivalent measurement conditions or semantic progress. Missing measurements are not zero. Distinct reports are not averaged, and receipts outside the selected adjacent range remain separate. No archive mutation, automatic retention, model invocation, acceptance or execution authority is introduced.
