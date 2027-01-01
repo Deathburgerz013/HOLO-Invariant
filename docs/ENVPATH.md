@@ -902,3 +902,16 @@ Tools exposes bounded observation-driven arithmetic discovery through the local 
 - Invalidate stale results when examination inputs change.
 
 The observation source is hashed from the submitted UTF-8 text. Requests use the existing local EnvPath authorization boundary. Supplied premises remain unverified. Predictions are not observations, surviving expressions are not established truth, and candidate coverage is limited to the declared grammar and window. No model invocation, automatic observation, retained evidence, persistence or execution authority is introduced.
+
+
+### Set_Records
+
+Set_Records examines membership relative to an explicitly supplied universe, prior set, subtraction receipts and evidence references.
+
+- MEMBER: present in the prior set without a matching supplied subtraction reference.
+- NONMEMBER: present in the prior set with a matching supplied subtraction reference.
+- UNRESOLVED: within the declared universe but absent from the prior set.
+
+The local endpoint accepts up to 8192 UTF-8 source bytes and 128 entries per input list. It returns the submitted text SHA-256 and the complete membership partition from the existing evaluator. Different membership histories may have identical surviving sets.
+
+Evidence references are supplied, not independently authenticated. No rank-based exclusion, model invocation, automatic retention, acceptance or execution authority is introduced. Switching tools preserves input drafts and invalidates pending examinations; input edits invalidate previous results.

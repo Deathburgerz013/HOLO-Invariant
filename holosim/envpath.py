@@ -737,6 +737,36 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                         raise EnvPathError("Incomplete H-Stack request.")
                     self.send_data(200, _h_stack_request(raw))
                     return
+                if self.path == "/api/set-records":
+                    try:
+                        from holosim.interpretation_set_receipt import InterpretationSetReceipt
+                        if len(raw) != length:
+                            raise ValueError("Incomplete request")
+                        data = json.loads(raw.decode("utf-8"), object_pairs_hook=strict_json_object)
+                        if type(data) is not dict or set(data) != {"source"} or type(data["source"]) is not str:
+                            raise ValueError("Invalid request envelope")
+                        source = data["source"].encode("utf-8")
+                        if not 0 < len(source) <= 8192:
+                            raise ValueError("Source exceeds workspace limit")
+                        supplied = json.loads(source.decode("utf-8"), object_pairs_hook=strict_json_object)
+                        if type(supplied) is not dict or set(supplied) != {"observation_id","universe","prior_set","subtract_receipts","evidence_receipt_hashes"}:
+                            raise ValueError("Invalid source fields")
+                        for name in ("universe","prior_set","subtract_receipts","evidence_receipt_hashes"):
+                            if type(supplied[name]) is not list or len(supplied[name]) > 128:
+                                raise ValueError("Invalid bounded list")
+                        def valid_reference(value):
+                            return type(value) is str and bool(value.strip()) and len(value) <= 4096 and "\x00" not in value
+                        if not all(valid_reference(value) for value in supplied["evidence_receipt_hashes"]):
+                            raise ValueError("Invalid evidence reference")
+                        for row in supplied["subtract_receipts"]:
+                            if type(row) is not dict or set(row) != {"member","evidence_receipt_hash"} or not all(valid_reference(value) for value in row.values()):
+                                raise ValueError("Invalid subtraction receipt")
+                        receipt = InterpretationSetReceipt(observation_id=supplied["observation_id"], prior_set=supplied["prior_set"], ranks={}, subtract_receipts=supplied["subtract_receipts"], evidence_receipt_hashes=supplied["evidence_receipt_hashes"])
+                        result = {"input_sha256":_digest(source),"partition":receipt.membership_partition(universe=supplied["universe"])}
+                    except (ValueError, TypeError, RecursionError, OverflowError):
+                        raise EnvPathError("Check Set_Records source JSON and declared membership scope.") from None
+                    self.send_data(200, result)
+                    return
                 if self.path == "/api/observation-discovery":
                     try:
                         if len(raw) != length:

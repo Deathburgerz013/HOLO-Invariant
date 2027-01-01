@@ -1780,3 +1780,22 @@ MODEL_ID: GPT-6.2
 ROLE: Environmental validation diagnostic assistant.
 ARTIFACT_REF: D:\holo-envpath-tools-full-a211f2c0\suite.xml
 EVIDENCE_REF: Failed-suite SHA-256: 56D18002D2C71F24A0E174BB914E25050C3E8380C80988412246FF740FCA73A0. Initial full suite: 2 failed, 5768 passed, 7 skipped, 2 xfailed, 255 subtests passed. Post-recovery targeted validation: 2 passed in 18.16 seconds.
+
+
+### ENTRY-096
+
+ENTRY_ID: ENTRY-096
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 2ca43ef62211d6d23a53670e757e60cfd4abb442
+INFORMATION_CLASS: CLAIM
+CONTENT: Expose bounded Set_Records membership partitioning through the EnvPath Tools workspace. Preserve MEMBER, NONMEMBER and UNRESOLVED distinctions, submitted source identity, evidence references and denied authority.
+SOURCE: Operator requested continued Tools integration. Existing InterpretationSetReceipt membership evaluator reused without changing its semantics. Operator demonstrated identical surviving sets with distinct membership histories.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Membership is relative to supplied scope and references. Evidence authenticity, complete source correspondence and persistent retention are not established. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath Set_Records implementation assistant.
+ARTIFACT_REF: holosim/envpath.py; holosim/envpath_tools_ui.py; tests/test_envpath.py; tests/test_envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: Initial HTTP and browser regressions failed before implementation. Two HTTP and three new browser tests subsequently passed. Operator demonstrated NONMEMBER changing to UNRESOLVED while the surviving set remained identical. Focused integration: 388 passed and 47 subtests passed in 199.50 seconds.

@@ -1369,3 +1369,96 @@ def test_tools_discovery_no_distinction(page):
     assert "NO_DISTINCTION" in page.locator("#tools-discovery-proposal").inner_text()
     assert result["accepted"] is False
     assert result["truth_claimed"] is False
+
+
+def test_tools_set_records(page):
+    import hashlib
+    from holosim.interpretation_set_receipt import InterpretationSetReceipt
+    supplied = {"observation_id":"control","universe":["A","B","C"],"prior_set":["A","B"],"subtract_receipts":[{"member":"B","evidence_receipt_hash":"e1"}],"evidence_receipt_hashes":["e1"]}
+    source = "  " + json.dumps(supplied) + "  "
+    receipt = InterpretationSetReceipt("control",["A","B"],{},supplied["subtract_receipts"],evidence_receipt_hashes=["e1"])
+    expected = {"input_sha256":hashlib.sha256(source.encode()).hexdigest(),"partition":receipt.membership_partition(universe=supplied["universe"])}
+    requests = []
+    def respond(route):
+        requests.append(route.request.post_data_json)
+        assert route.request.headers["x-envpath-token"] == "ui-test-token"
+        route.fulfill(json=expected)
+    page.route("**/api/set-records", respond)
+    page.locator("#tools-open").click()
+    discovery = page.locator("#tools-discovery-source")
+    discovery.fill("Unsent observations")
+    page.locator("#tools-set-records-open").click()
+    assert discovery.is_hidden()
+    assert requests == []
+    entry = page.locator("#tools-set-records-source")
+    entry.fill(source)
+    page.locator("#tools-set-records-run").click()
+    output = page.locator("#tools-set-records-output")
+    output.wait_for(state="visible")
+    assert json.loads(output.text_content()) == expected
+    assert requests == [{"source":source}]
+    for group, value in (("members","A"),("nonmembers","B"),("unresolved","C")):
+        assert page.locator("#tools-set-records-"+group).inner_text() == value
+    entry.fill("{}")
+    assert output.is_hidden()
+    page.locator("#tools-discovery-open").click()
+    assert discovery.is_visible()
+    assert discovery.input_value() == "Unsent observations"
+
+
+def test_tools_set_records_stale_response(page):
+    import hashlib
+    from holosim.interpretation_set_receipt import InterpretationSetReceipt
+    def source_for(identity):
+        return json.dumps({"observation_id":identity,"universe":["A","B"],"prior_set":["A"],"subtract_receipts":[],"evidence_receipt_hashes":[]})
+    def result_for(source):
+        identity = json.loads(source)["observation_id"]
+        return {"input_sha256":hashlib.sha256(source.encode()).hexdigest(),"partition":InterpretationSetReceipt(identity,["A"],{},[]).membership_partition(universe=["A","B"])}
+    first, second = source_for("first"), source_for("second")
+    held = []
+    def respond(route):
+        source = route.request.post_data_json["source"]
+        if source == first:
+            held.append(route)
+        else:
+            route.fulfill(json=result_for(source))
+    page.route("**/api/set-records", respond)
+    page.locator("#tools-open").click()
+    page.locator("#tools-set-records-open").click()
+    source = page.locator("#tools-set-records-source")
+    run = page.locator("#tools-set-records-run")
+    output = page.locator("#tools-set-records-output")
+    source.fill(first)
+    with page.expect_request("**/api/set-records"):
+        run.click()
+    page.locator("#tools-discovery-open").click()
+    page.locator("#tools-set-records-open").click()
+    assert output.is_hidden()
+    assert run.is_enabled()
+    assert source.input_value() == first
+    source.fill(second)
+    run.click()
+    output.wait_for(state="visible")
+    assert json.loads(output.text_content()) == result_for(second)
+    assert len(held) == 1
+    with page.expect_response("**/api/set-records") as response:
+        held[0].fulfill(json=result_for(first))
+    response.value.finished()
+    page.evaluate("() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+    assert json.loads(output.text_content()) == result_for(second)
+
+
+def test_tools_set_records_rejects_authority(page):
+    from holosim.interpretation_set_receipt import InterpretationSetReceipt
+    partition = InterpretationSetReceipt("control",["A"],{},[]).membership_partition(universe=["A"])
+    partition["write_authority"] = "GRANTED"
+    page.route("**/api/set-records", lambda route: route.fulfill(json={"input_sha256":"0"*64,"partition":partition}))
+    page.locator("#tools-open").click()
+    page.locator("#tools-set-records-open").click()
+    page.locator("#tools-set-records-source").fill("{}")
+    page.locator("#tools-set-records-run").click()
+    page.wait_for_function("() => document.getElementById(\"tools-set-records-status\").textContent.includes(\"Examination failed\")")
+    assert page.locator("#tools-set-records-output").is_hidden()
+    assert page.locator("#tools-set-records-result").is_hidden()
+    assert page.locator("#tools-set-records-run").is_enabled()
+    assert "Unexpected membership result" in page.locator("#tools-set-records-status").inner_text()

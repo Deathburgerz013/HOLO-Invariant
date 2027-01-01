@@ -6214,3 +6214,21 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH TOOLS SET_RECORDS                                    |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_tools_ui.py                    |
+| | ENDPOINT: holosim/envpath.py                                    |
+| | EVALUATOR: holosim/interpretation_set_receipt.py                |
+| | FOCUSED_TEST: tests/test_envpath.py; tests/test_envpath_ui.py   |
+| | Preserve MEMBER, NONMEMBER and UNRESOLVED distinctions.        |
+| | Preserve source hash and supplied subtraction references.      |
+| | Identical surviving sets may have distinct histories.          |
+| | Independent drafts and stale-response rejection.               |
+| | LIMIT: Membership relative to declared scope only.            |
+| | LIMIT: Supplied evidence references are not authenticated.     |
+| | LIMIT: No automatic retention or model invocation.             |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

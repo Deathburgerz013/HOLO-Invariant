@@ -1384,3 +1384,70 @@ def test_observation_discovery_tools_boundaries(evidence, tmp_path):
         server.server_close()
         worker.join()
     assert work.chain_path.read_bytes() == before
+
+
+def test_set_records_tools_http(evidence, tmp_path):
+    from holosim.interpretation_set_receipt import InterpretationSetReceipt
+    work, _, _ = evidence
+    before = work.chain_path.read_bytes()
+    supplied = {"observation_id":"control","universe":["A","B","C"],"prior_set":["A","B"],"subtract_receipts":[{"member":"B","evidence_receipt_hash":"e1"}],"evidence_receipt_hashes":["e1"]}
+    source = "  " + json.dumps(supplied) + "  "
+    body = json.dumps({"source":source}).encode()
+    def denied_model(*args):
+        raise AssertionError("Set_Records must not call the model")
+    server = make_server(work, port=0, transport=denied_model, projects_file=tmp_path/"projects.sqlite3")
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        token = re.search(r"token=\x27([^\x27]+)\x27", urlopen(base).read().decode()).group(1)
+        headers = {"Content-Type":"application/json","X-EnvPath-Token":token}
+        with urlopen(Request(base+"/api/set-records", body, headers, method="POST")) as response:
+            result = json.load(response)
+        receipt = InterpretationSetReceipt(observation_id="control",prior_set=["A","B"],ranks={},subtract_receipts=supplied["subtract_receipts"],evidence_receipt_hashes=["e1"])
+        assert result == {"input_sha256":hashlib.sha256(source.encode()).hexdigest(),"partition":receipt.membership_partition(universe=supplied["universe"])}
+        partition = result["partition"]
+        assert partition["record_status"] == {"A":"MEMBER","B":"NONMEMBER","C":"UNRESOLVED"}
+        assert partition["accepted"] is partition["truth_claimed"] is False
+        assert partition["write_authority"] == partition["execution_authority"] == "NONE"
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+    assert work.chain_path.read_bytes() == before
+
+
+def test_set_records_tools_boundaries(evidence, tmp_path):
+    work, _, _ = evidence
+    before = work.chain_path.read_bytes()
+    server = make_server(work, port=0, projects_file=tmp_path/"projects.sqlite3")
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        token = re.search(r"token=\x27([^\x27]+)\x27", urlopen(base).read().decode()).group(1)
+        def post(raw, **extra):
+            return urlopen(Request(base+"/api/set-records", raw, {"Content-Type":"application/json","X-EnvPath-Token":token,**extra}, method="POST"))
+        supplied = {"observation_id":"control","universe":["A","B","C"],"prior_set":["A","B"],"subtract_receipts":[{"member":"B","evidence_receipt_hash":"e1"}],"evidence_receipt_hashes":[]}
+        def envelope(value):
+            return json.dumps({"source":json.dumps(value)}).encode()
+        invalid = [b"{}", b"{\"source\":\"a\",\"source\":\"b\"}", json.dumps({"source":"x"*8193}).encode(), json.dumps({"source":"{\"universe\":[],\"universe\":[]}"}).encode()]
+        for changes in ({"universe":["A","A"]},{"universe":["B"]},{"prior_set":["A",True]},{"universe":[str(i) for i in range(129)]},{"subtract_receipts":[{}]},{"evidence_receipt_hashes":[True]},{"ranks":{"A":1}}):
+            invalid.append(envelope({**supplied,**changes}))
+        for raw in invalid:
+            with pytest.raises(HTTPError) as rejected:
+                post(raw)
+            assert rejected.value.code == 400
+        for headers in ({"X-EnvPath-Token":"wrong"},{"Origin":"https://foreign.example"}):
+            with pytest.raises(HTTPError) as rejected:
+                post(envelope(supplied), **headers)
+            assert rejected.value.code == 403
+        with post(envelope(supplied)) as response:
+            result = json.load(response)["partition"]
+        assert result["record_status"] == {"A":"MEMBER","B":"MEMBER","C":"UNRESOLVED"}
+        assert result["subtraction_evidence"] == {}
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+    assert work.chain_path.read_bytes() == before
