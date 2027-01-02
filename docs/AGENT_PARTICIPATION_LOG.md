@@ -1913,3 +1913,22 @@ MODEL_ID: GPT-6.2
 ROLE: EnvPath rail compartment Library implementation assistant.
 ARTIFACT_REF: holosim/envpath.py; holosim/envpath_library_ui.py; tests/test_envpath.py; tests/test_envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: Initial HTTP and browser regressions failed before implementation. Nine Library HTTP cases and ten Library browser cases subsequently passed, including cross-mode concurrency, stale-response rejection and altered receipt rejection. Focused integration: 435 passed and 47 subtests passed in 271.85 seconds. Operator demonstrated 426 compartments across three committed Spines totaling 407628 bytes, with 179 matching compartments for WRITE_AUTHORITY: NONE and five returned. Results were not retained.
+
+
+### ENTRY-103
+
+ENTRY_ID: ENTRY-103
+EVENT_TYPE: STATE_FIX
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: b7968b98d51caf695a16ba56bb13cddc0e10560a
+INFORMATION_CLASS: CLAIM
+CONTENT: Reconcile the observed collection identity loss following ENTRY-102. Parameterization changed three existing document Library test identities while preserving their examined assertions and document-mode conditions. Correspondences: test_library_workspace_boundaries[False] -> test_library_workspace_boundaries[False-False]; test_library_workspace_boundaries[True] -> test_library_workspace_boundaries[False-True]; test_library_workspace_concurrent -> test_library_workspace_concurrent[False-False]. All identities refer to tests/test_envpath.py.
+SOURCE: Operator imported the repository progress receipt for 76904c5ae9063de72296014cd2c7a93fc510bfb6 -> b7968b98d51caf695a16ba56bb13cddc0e10560a. Collection status LOSS_DETECTED; eight added identities and three missing identities. Committed test diff examined to identify the parameterized document-mode correspondences.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Source comparison and targeted successful execution support the stated correspondence within the examined conditions, not universal behavioral equivalence. Original collection identities remain missing. Independent review pending.
+CORRECTS_ENTRY: ENTRY-102
+MODEL_ID: GPT-6.2
+ROLE: Test identity migration reconciliation assistant.
+ARTIFACT_REF: tests/test_envpath.py; docs/AGENT_PARTICIPATION_LOG.md
+EVIDENCE_REF: Archived progress receipt SHA-256: 3444b70b5d6263f8d0851920175eedb1b3ff17dae36175f1e1ca7cf98c09f644. Three specifically selected replacement cases passed in 2.40 seconds. Original LOSS_DETECTED receipt is retained unchanged. No product code, test code, comparison rules or authority modified.
