@@ -6304,3 +6304,21 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH RAIL COMPARTMENT LIBRARY                               |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_library_ui.py                  |
+| | ENDPOINT: holosim/envpath.py                                    |
+| | EVALUATOR: holosim/library_rail.py                              |
+| | FOCUSED_TEST: tests/test_envpath.py; tests/test_envpath_ui.py   |
+| | Select document or compartment indexing within fixed scope.    |
+| | Preserve frame identities, exact byte spans and diagnostics.   |
+| | Reconstruct indexes before receipt-bound literal retrieval.    |
+| | Share examination lock and reject stale cross-mode responses.  |
+| | LIMIT: No rail grammar validation or source authentication.     |
+| | LIMIT: No semantic admission or completeness inference.        |
+| | LIMIT: No model invocation or automatic retention.             |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

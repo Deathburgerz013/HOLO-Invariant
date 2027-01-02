@@ -1690,3 +1690,151 @@ def test_library_workspace_rejects_authority(page):
     assert page.locator("#library-index-output").is_hidden()
     assert page.locator("#library-retrieve-run").is_disabled()
     assert page.locator("#library-index-run").is_enabled()
+
+
+def test_rail_library_workspace_browser(page,tmp_path):
+    import subprocess
+    from holosim.library import AUTHORITY
+    from holosim.library_git import build_committed_library
+    from holosim.library_rail import build_committed_rail_library, retrieve_committed_rail_library
+    repo = tmp_path/"repo"
+    repo.mkdir()
+    def git(*args):
+        return subprocess.check_output(["git","-C",str(repo),*args],stderr=subprocess.DEVNULL).decode().strip()
+    git("init")
+    git("config","user.name","Test")
+    git("config","user.email","test@example.invalid")
+    raw = "\u2588\u2020\u2588 Holo/Sim \u2588\u2020\u2588\n| }=======|\n| | quantum measurement\n| }=======|\n| | quantum evidence\ndetached claim\n| | further evidence\n| }=======|\n".encode("utf-8")
+    (repo/"A.md").write_bytes(raw)
+    git("add","A.md")
+    git("commit","-m","Rail source")
+    commit = git("rev-parse","HEAD")
+    paths = ["A.md"]
+    scope = {"type":"envpath_library_scope","version":1,"commit":commit,"paths":paths,**AUTHORITY}
+    receipt = build_committed_rail_library(repo,commit,paths)
+    retrieval = retrieve_committed_rail_library(repo,commit,paths,receipt,"quantum",limit=5)
+    document = build_committed_library(repo,commit,paths)
+    requests = []
+    def respond(route):
+        endpoint = route.request.url.rsplit("/",1)[-1]
+        requests.append((endpoint,route.request.post_data_json))
+        route.fulfill(json={"library-scope":scope,"library-rail-index":receipt,"library-rail-retrieve":retrieval,"library-index":document}[endpoint])
+    page.route("**/api/library-*",respond)
+    page.locator("#library-open").click()
+    page.get_by_label("A.md",exact=True).check()
+    mode = page.locator("#library-mode")
+    assert mode.input_value() == "documents"
+    mode.select_option("compartments")
+    page.locator("#library-index-run").click()
+    output = page.locator("#library-index-output")
+    output.wait_for(state="visible")
+    assert json.loads(output.text_content()) == receipt
+    assert requests[-1] == ("library-rail-index",{"commit":commit,"paths":paths})
+    assert "2 compartments" in page.locator("#library-index-summary").inner_text()
+    detail = json.loads(page.locator("#library-document-detail").text_content())
+    assert detail["frames"] == receipt["rail_index"]["documents"][0]["frames"]
+    page.locator("#library-check-run").click()
+    page.wait_for_function("() => document.getElementById(\"library-status\").textContent.includes(\"reconstruction matched\")")
+    page.locator("#library-query").fill("quantum")
+    page.locator("#library-retrieve-run").click()
+    result = page.locator("#library-retrieval-output")
+    result.wait_for(state="visible")
+    assert json.loads(result.text_content()) == retrieval
+    assert requests[-1] == ("library-rail-retrieve",{"commit":commit,"paths":paths,"rail_library_sha256":receipt["receipt_sha256"],"query":"quantum","limit":5})
+    assert page.locator("#library-matches .library-match").count() == 2
+    assert "CONTAINS_DETACHED_TEXT" in page.locator("#library-matches").inner_text()
+    assert "quantum measurement" in page.locator("#library-matches").inner_text()
+    mode.select_option("documents")
+    assert output.is_hidden() and result.is_hidden()
+    assert page.locator("#library-retrieve-run").is_disabled()
+    assert page.get_by_label("A.md",exact=True).is_checked()
+    page.locator("#library-index-run").click()
+    output.wait_for(state="visible")
+    assert json.loads(output.text_content()) == document
+    assert requests[-1] == ("library-index",{"commit":commit,"paths":paths})
+
+
+def _rail_library_browser_receipts():
+    from holosim.canonical import stable_hash
+    from holosim.library import AUTHORITY, build_library
+    from holosim.library_rail import build_rail_library, retrieve_rail_library
+    commit,path = "a"*40,"A.md"
+    raw = "\u2588\u2020\u2588 Holo/Sim \u2588\u2020\u2588\n| }=======|\n| | quantum\n| }=======|\n".encode("utf-8")
+    sources = {path:raw}
+    objects = [{"path":path,"mode":"100644","object_id":"b"*40}]
+    document = {"type":"bounded_committed_spine_library","version":1,"scope":"EXPLICIT_COMMITTED_BLOBS","commit":commit,"objects":objects,"index":build_library(sources),**AUTHORITY}
+    document["receipt_sha256"] = stable_hash(document)
+    rail = {"type":"bounded_committed_rail_library","version":1,"scope":"EXPLICIT_COMMITTED_COMPARTMENTS","commit":commit,"objects":objects,"library_sha256":document["receipt_sha256"],"rail_index":build_rail_library(sources),**AUTHORITY}
+    rail["receipt_sha256"] = stable_hash(rail)
+    retrieval = {"type":"bounded_committed_rail_library_retrieval","version":1,"commit":commit,"rail_library_sha256":rail["receipt_sha256"],"retrieval":retrieve_rail_library(sources,rail["rail_index"],"quantum"),**AUTHORITY}
+    retrieval["receipt_sha256"] = stable_hash(retrieval)
+    scope = {"type":"envpath_library_scope","version":1,"commit":commit,"paths":[path],**AUTHORITY}
+    return scope,document,rail,retrieval
+
+
+@pytest.mark.parametrize("stage",["index","retrieve"])
+def test_rail_library_workspace_stale_mode_response(page,stage):
+    scope,document,rail,retrieval = _rail_library_browser_receipts()
+    held = []
+    delayed = "library-rail-"+stage
+    def respond(route):
+        endpoint = route.request.url.rsplit("/",1)[-1]
+        if endpoint == delayed:
+            held.append(route)
+        else:
+            route.fulfill(json={"library-scope":scope,"library-index":document,"library-rail-index":rail}[endpoint])
+    page.route("**/api/library-*",respond)
+    page.locator("#library-open").click()
+    page.get_by_label("A.md",exact=True).check()
+    mode = page.locator("#library-mode")
+    mode.select_option("compartments")
+    output = page.locator("#library-index-output")
+    if stage == "retrieve":
+        page.locator("#library-index-run").click()
+        output.wait_for(state="visible")
+        page.locator("#library-query").fill("quantum")
+    with page.expect_request("**/api/"+delayed):
+        page.locator("#library-"+("index" if stage == "index" else "retrieve")+"-run").click()
+    mode.select_option("documents")
+    page.locator("#library-index-run").click()
+    output.wait_for(state="visible")
+    assert json.loads(output.text_content()) == document
+    assert len(held) == 1
+    with page.expect_response("**/api/"+delayed) as response:
+        held[0].fulfill(json=rail if stage == "index" else retrieval)
+    response.value.finished()
+    page.evaluate("() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+    assert json.loads(output.text_content()) == document
+    assert page.locator("#library-retrieval-output").is_hidden()
+
+
+@pytest.mark.parametrize("alteration",["index_authority","retrieval_authority","receipt_binding","frame_binding"])
+def test_rail_library_workspace_rejects_alteration(page,alteration):
+    scope,document,rail,retrieval = _rail_library_browser_receipts()
+    if alteration == "index_authority":
+        rail["rail_index"]["write_authority"] = "GRANTED"
+    elif alteration == "retrieval_authority":
+        retrieval["retrieval"]["execution_authority"] = "GRANTED"
+    elif alteration == "receipt_binding":
+        retrieval["rail_library_sha256"] = "0"*64
+    else:
+        retrieval["retrieval"]["matches"][0]["frame"]["raw_sha256"] = "0"*64
+    page.route("**/api/library-scope",lambda route:route.fulfill(json=scope))
+    page.route("**/api/library-rail-index",lambda route:route.fulfill(json=rail))
+    page.route("**/api/library-rail-retrieve",lambda route:route.fulfill(json=retrieval))
+    page.locator("#library-open").click()
+    page.get_by_label("A.md",exact=True).check()
+    page.locator("#library-mode").select_option("compartments")
+    page.locator("#library-index-run").click()
+    output = page.locator("#library-index-output")
+    if alteration == "index_authority":
+        page.wait_for_function("() => document.getElementById(\"library-status\").textContent.includes(\"Examination failed\")")
+        assert output.is_hidden()
+        assert page.locator("#library-retrieve-run").is_disabled()
+    else:
+        output.wait_for(state="visible")
+        page.locator("#library-query").fill("quantum")
+        page.locator("#library-retrieve-run").click()
+        page.wait_for_function("() => document.getElementById(\"library-status\").textContent.includes(\"Retrieval failed\")")
+        assert output.is_visible()
+        assert page.locator("#library-retrieval-output").is_hidden()

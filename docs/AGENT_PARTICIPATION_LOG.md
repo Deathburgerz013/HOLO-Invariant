@@ -1894,3 +1894,22 @@ MODEL_ID: GPT-6.2
 ROLE: Bounded rail compartment Library implementation assistant.
 ARTIFACT_REF: holosim/library_rail.py; tests/test_bounded_rail_library.py; docs/SPINE_STORAGE_MODEL.md
 EVIDENCE_REF: Initial regressions failed before implementation. Six rail Library cases subsequently passed. Focused integration: 159 passed in 17.27 seconds. Operator reconstructed 425 compartments across three committed Spines and observed 178 matching compartments for WRITE_AUTHORITY: NONE, with five returned under the retrieval limit. Committed rail Library SHA-256: 1ed4e05fd07c9654a5f833e729944408c0be6e720f903b69934115e07cb16481. Committed retrieval SHA-256: d00b929d62b6621231b7215c34638627a8d910cd6cfa897786e9154788460640.
+
+
+### ENTRY-102
+
+ENTRY_ID: ENTRY-102
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 76904c5ae9063de72296014cd2c7a93fc510bfb6
+INFORMATION_CLASS: CLAIM
+CONTENT: Extend the EnvPath Library workspace with bounded rail compartment indexing, reconstruction and receipt-bound literal retrieval. Preserve configured source scope, exact compartment identities, byte spans, detached-text diagnostics and denied authority. Keep document and compartment receipts separate under a shared examination lock.
+SOURCE: Operator requested interactive rail compartment Library integration following ENTRY-101. Existing committed rail Library evaluators reused without changing their semantics.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Rail grammar validity, source authenticity, semantic admission, semantic completeness and hostile repository concurrency safety are not established. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath rail compartment Library implementation assistant.
+ARTIFACT_REF: holosim/envpath.py; holosim/envpath_library_ui.py; tests/test_envpath.py; tests/test_envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: Initial HTTP and browser regressions failed before implementation. Nine Library HTTP cases and ten Library browser cases subsequently passed, including cross-mode concurrency, stale-response rejection and altered receipt rejection. Focused integration: 435 passed and 47 subtests passed in 271.85 seconds. Operator demonstrated 426 compartments across three committed Spines totaling 407628 bytes, with 179 matching compartments for WRITE_AUTHORITY: NONE and five returned. Results were not retained.

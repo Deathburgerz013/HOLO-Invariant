@@ -944,3 +944,17 @@ Enable read-only committed Spine retrieval by launching EnvPath from the selecte
 Retrieval reconstructs the selected Library and requires its exact receipt hash. Browser requests cannot expand the configured commit or source scope, or supply a repository location. Concurrent examinations are rejected. Changing source selection invalidates indexes and retrieval results; query edits invalidate retrieval results. Leaving the workspace invalidates pending responses.
 
 The workspace uses existing committed Library and evidence-bound retrieval evaluators. Source authenticity, semantic completeness and semantic admission are not established. No model invocation, automatic retention, acceptance, truth claim, write authority or execution authority is introduced. Rail compartment indexing remains separate.
+
+
+## Rail compartment Library mode
+
+The existing Library workspace supports document-level and rail compartment indexing over the same operator-configured commit and permitted source paths.
+
+- Select Rail compartments as the index mode, then build or check the index.
+- Inspect frame identities, source byte hashes, character and byte spans, source line boundaries and detached-text diagnostics.
+- Retrieve the first case-insensitive literal match per compartment in deterministic source order.
+- Inspect matching excerpts and complete committed rail Library receipts.
+
+Document and compartment receipts remain distinct. Changing the index mode invalidates existing indexes, retrieval results and pending responses while preserving selected source paths. Both modes share the same examination lock and reject unauthorized scope expansion.
+
+Compartment recognition does not establish valid rail grammar, source authenticity, semantic admission or semantic completeness. No model invocation, automatic retention, acceptance, truth claim, write authority or execution authority is introduced.

@@ -1666,8 +1666,9 @@ def test_library_workspace_http(evidence,tmp_path):
 
 
 @pytest.mark.parametrize("configured",[False,True])
-def test_library_workspace_boundaries(evidence,tmp_path,monkeypatch,configured):
-    from holosim import library_git
+@pytest.mark.parametrize("rail",[False,True])
+def test_library_workspace_boundaries(evidence,tmp_path,monkeypatch,configured,rail):
+    from holosim import library_git, library_rail
     from holosim.library import LibraryError
     work, _, _ = evidence
     before = work.chain_path.read_bytes()
@@ -1676,6 +1677,10 @@ def test_library_workspace_boundaries(evidence,tmp_path,monkeypatch,configured):
         calls.append(args)
         raise LibraryError("Private repository diagnostic")
     monkeypatch.setattr(library_git,"build_committed_library",build)
+    monkeypatch.setattr(library_rail,"build_committed_rail_library",build)
+    index_route = "/api/library-rail-index" if rail else "/api/library-index"
+    retrieve_route = "/api/library-rail-retrieve" if rail else "/api/library-retrieve"
+    identity_field = "rail_library_sha256" if rail else "library_sha256"
     commit = "a"*40
     permitted = ["A.md","B.md"]
     config = {"library_repository":tmp_path,"library_commit":commit,"library_paths":permitted} if configured else {}
@@ -1691,18 +1696,18 @@ def test_library_workspace_boundaries(evidence,tmp_path,monkeypatch,configured):
         def encode(value):
             return json.dumps(value).encode()
         selected = {"commit":commit,"paths":["A.md"]}
-        request = {**selected,"library_sha256":"b"*64,"query":"quantum","limit":5}
+        request = {**selected,identity_field:"b"*64,"query":"quantum","limit":5}
         for raw in (b"null",b"{}",b"{\"commit\":\"a\",\"commit\":\"b\"}",encode({**selected,"paths":[]}),encode({**selected,"paths":["A.md","A.md"]}),encode({**selected,"paths":["Private.md"]}),encode({**selected,"paths":[True]}),encode({**selected,"commit":"HEAD"}),encode({**selected,"repository":"other"})):
             with pytest.raises(HTTPError) as rejected:
-                post("/api/library-index",raw)
+                post(index_route,raw)
             assert rejected.value.code == 400
-        for change in ({"query":""},{"query":"x"*201},{"query":"\ud800"},{"limit":True},{"limit":13},{"library_sha256":"invalid"},{"source":"extra"}):
+        for change in ({"query":""},{"query":"x"*201},{"query":"\ud800"},{"limit":True},{"limit":13},{identity_field:"invalid"},{"source":"extra"}):
             with pytest.raises(HTTPError) as rejected:
-                post("/api/library-retrieve",encode({**request,**change}))
+                post(retrieve_route,encode({**request,**change}))
             assert rejected.value.code == 400
         for headers in ({"X-EnvPath-Token":"wrong"},{"Origin":"https://foreign.example"}):
             with pytest.raises(HTTPError) as rejected:
-                post("/api/library-index",encode(selected),**headers)
+                post(index_route,encode(selected),**headers)
             assert rejected.value.code == 403
         assert calls == []
         if configured:
@@ -1713,7 +1718,7 @@ def test_library_workspace_boundaries(evidence,tmp_path,monkeypatch,configured):
                 post("/api/library-scope",b"{}")
             assert rejected.value.code == 400
         with pytest.raises(HTTPError) as rejected:
-            post("/api/library-index",encode(selected))
+            post(index_route,encode(selected))
         assert rejected.value.code == 400
         assert "Private repository diagnostic" not in rejected.value.read().decode()
         assert len(calls) == int(configured)
@@ -1724,9 +1729,10 @@ def test_library_workspace_boundaries(evidence,tmp_path,monkeypatch,configured):
     assert work.chain_path.read_bytes() == before
 
 
-def test_library_workspace_concurrent(evidence,tmp_path,monkeypatch):
+@pytest.mark.parametrize("index_rail,retrieve_rail",[(False,False),(False,True),(True,False)])
+def test_library_workspace_concurrent(evidence,tmp_path,monkeypatch,index_rail,retrieve_rail):
     from concurrent.futures import ThreadPoolExecutor
-    from holosim import library_git
+    from holosim import library_git, library_rail
     from holosim.library import LibraryError
     work, _, _ = evidence
     before = work.chain_path.read_bytes()
@@ -1742,6 +1748,10 @@ def test_library_workspace_concurrent(evidence,tmp_path,monkeypatch):
             raise LibraryError("Controlled failure")
         return expected
     monkeypatch.setattr(library_git,"build_committed_library",build)
+    monkeypatch.setattr(library_rail,"build_committed_rail_library",build)
+    index_route = "/api/library-rail-index" if index_rail else "/api/library-index"
+    retrieve_route = "/api/library-rail-retrieve" if retrieve_rail else "/api/library-retrieve"
+    identity_field = "rail_library_sha256" if retrieve_rail else "library_sha256"
     commit = "a"*40
     server = make_server(work,port=0,projects_file=tmp_path/"projects.sqlite3",library_repository=tmp_path,library_commit=commit,library_paths=["A.md"])
     worker = threading.Thread(target=server.serve_forever,daemon=True)
@@ -1754,26 +1764,82 @@ def test_library_workspace_concurrent(evidence,tmp_path,monkeypatch):
             with urlopen(Request(base+route,json.dumps(data).encode(),headers,method="POST"),timeout=15) as response:
                 return json.load(response)
         selection = {"commit":commit,"paths":["A.md"]}
-        retrieval = {**selection,"library_sha256":"b"*64,"query":"quantum","limit":5}
+        retrieval = {**selection,identity_field:"b"*64,"query":"quantum","limit":5}
         with ThreadPoolExecutor(max_workers=1) as pool:
-            pending = pool.submit(post,"/api/library-index",selection)
+            pending = pool.submit(post,index_route,selection)
             try:
                 assert entered.wait(5)
                 with pytest.raises(HTTPError) as rejected:
-                    post("/api/library-retrieve",retrieval)
+                    post(retrieve_route,retrieval)
                 assert rejected.value.code == 409
                 assert len(calls) == 1
             finally:
                 release.set()
             assert pending.result(timeout=15) == expected
         with pytest.raises(HTTPError) as rejected:
-            post("/api/library-index",selection)
+            post(index_route,selection)
         assert rejected.value.code == 400
-        assert post("/api/library-index",selection) == expected
+        assert post(index_route,selection) == expected
         assert len(calls) == 3
     finally:
         release.set()
         server.shutdown()
         server.server_close()
         worker.join()
+    assert work.chain_path.read_bytes() == before
+
+
+def test_rail_library_workspace_http(evidence,tmp_path):
+    import subprocess
+    from holosim.library_rail import build_committed_rail_library, retrieve_committed_rail_library
+    work, _, _ = evidence
+    before = work.chain_path.read_bytes()
+    repo = tmp_path/"repo"
+    repo.mkdir()
+    def git(*args):
+        return subprocess.check_output(["git","-C",str(repo),*args],stderr=subprocess.DEVNULL).decode().strip()
+    git("init")
+    git("config","user.name","Test")
+    git("config","user.email","test@example.invalid")
+    git("config","core.autocrlf","false")
+    raw = "\u2588\u2020\u2588 Holo/Sim \u2588\u2020\u2588\r\n| }=======|\r\n| | quantum measurement\r\n| }=======|\r\ndetached outside claim\r\n".encode("utf-8")
+    for name in ("A.md","B.md","Private.md"):
+        (repo/name).write_bytes(raw)
+    git("add","A.md","B.md","Private.md")
+    git("commit","-m","Rail Library control")
+    commit = git("rev-parse","HEAD")
+    paths = ["A.md","B.md"]
+    expected = build_committed_rail_library(repo,commit,paths)
+    retrieval = retrieve_committed_rail_library(repo,commit,paths,expected,"quantum",limit=5)
+    def denied_model(*args):
+        raise AssertionError("Rail Library must not invoke a model")
+    server = make_server(work,port=0,transport=denied_model,projects_file=tmp_path/"projects.sqlite3",library_repository=repo,library_commit=commit,library_paths=paths)
+    worker = threading.Thread(target=server.serve_forever,daemon=True)
+    worker.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        token = re.search(r"token=\x27([^\x27]+)\x27",urlopen(base).read().decode()).group(1)
+        def post(route,data):
+            headers = {"Content-Type":"application/json","X-EnvPath-Token":token}
+            with urlopen(Request(base+route,json.dumps(data).encode(),headers,method="POST")) as response:
+                return json.load(response)
+        selected = {"commit":commit,"paths":paths}
+        assert post("/api/library-rail-index",selected) == expected
+        request = {**selected,"rail_library_sha256":expected["receipt_sha256"],"query":"quantum","limit":5}
+        assert post("/api/library-rail-retrieve",request) == retrieval
+        assert retrieval["retrieval"]["total_matches"] == 2
+        assert post("/api/library-rail-retrieve",{**request,"query":"outside"})["retrieval"]["total_matches"] == 0
+        for invalid in ({**selected,"paths":["Private.md"]},{**selected,"commit":"a"*40},{**selected,"repository":str(repo)}):
+            with pytest.raises(HTTPError) as rejected:
+                post("/api/library-rail-index",invalid)
+            assert rejected.value.code == 400
+        for change in ({"rail_library_sha256":"0"*64},{"query":""},{"limit":True},{"paths":["Private.md"]}):
+            with pytest.raises(HTTPError) as rejected:
+                post("/api/library-rail-retrieve",{**request,**change})
+            assert rejected.value.code == 400
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+    assert git("status","--porcelain") == ""
     assert work.chain_path.read_bytes() == before

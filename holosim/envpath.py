@@ -647,6 +647,7 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
     progress_lock = threading.Lock()
     from holosim.library import LibraryError, MAX_DOCUMENTS, _valid_path
     from holosim.library_git import build_committed_library, retrieve_committed_library
+    from holosim.library_rail import build_committed_rail_library, retrieve_committed_rail_library
     library_scope = None
     if any(value is not None for value in (library_repository,library_commit,library_paths)):
         if type(library_commit) is not str or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}",library_commit):
@@ -756,7 +757,7 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                         raise EnvPathError("Incomplete H-Stack request.")
                     self.send_data(200, _h_stack_request(raw))
                     return
-                if self.path in {"/api/library-scope","/api/library-index","/api/library-retrieve"}:
+                if self.path in {"/api/library-scope","/api/library-index","/api/library-retrieve","/api/library-rail-index","/api/library-rail-retrieve"}:
                     if library_scope is None:
                         raise EnvPathError("Library scope is not configured.")
                     try:
@@ -770,8 +771,10 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                                 raise ValueError("Invalid scope request")
                             self.send_data(200,library_scope)
                             return
-                        retrieving = self.path == "/api/library-retrieve"
-                        fields = {"commit","paths","library_sha256","query","limit"} if retrieving else {"commit","paths"}
+                        rail = self.path in {"/api/library-rail-index","/api/library-rail-retrieve"}
+                        retrieving = self.path in {"/api/library-retrieve","/api/library-rail-retrieve"}
+                        identity_field = "rail_library_sha256" if rail else "library_sha256"
+                        fields = {"commit","paths",identity_field,"query","limit"} if retrieving else {"commit","paths"}
                         if set(data) != fields or data["commit"] != library_commit:
                             raise ValueError("Invalid request fields or commit")
                         paths = data["paths"]
@@ -780,7 +783,7 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                         if not all(type(p) is str and p in library_scope["paths"] for p in paths) or len(set(paths)) != len(paths):
                             raise ValueError("Path outside configured scope")
                         if retrieving:
-                            identity,query,limit = data["library_sha256"],data["query"],data["limit"]
+                            identity,query,limit = data[identity_field],data["query"],data["limit"]
                             if type(identity) is not str or not re.fullmatch(r"[0-9a-f]{64}",identity):
                                 raise ValueError("Invalid Library receipt hash")
                             if type(query) is not str or not query.strip() or len(query) > 200 or "\x00" in query:
@@ -794,11 +797,13 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                         self.send_data(409,{"error":"Library examination already running."})
                         return
                     try:
-                        result = build_committed_library(library_repository,library_commit,paths)
+                        build = build_committed_rail_library if rail else build_committed_library
+                        retrieve = retrieve_committed_rail_library if rail else retrieve_committed_library
+                        result = build(library_repository,library_commit,paths)
                         if retrieving:
                             if result["receipt_sha256"] != identity:
                                 raise LibraryError("Reconstructed receipt differs")
-                            result = retrieve_committed_library(library_repository,library_commit,paths,result,query,limit=limit)
+                            result = retrieve(library_repository,library_commit,paths,result,query,limit=limit)
                     except (LibraryError,ValueError,TypeError,OSError,RecursionError,OverflowError):
                         raise EnvPathError("Library reconstruction or retrieval failed.") from None
                     finally:
