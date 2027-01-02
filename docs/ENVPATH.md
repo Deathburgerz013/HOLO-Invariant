@@ -930,3 +930,17 @@ Enable read-only repository history inspection by launching EnvPath from the rep
 The workspace delegates to the existing repository progress history inspector. Browser requests cannot select filesystem paths. Concurrent inspections are rejected while an inspection is active. Input changes or leaving the workspace invalidate displayed results and pending responses.
 
 Graph points represent individual reported observations, not authenticated execution, equivalent measurement conditions or semantic progress. Missing measurements are not zero. Distinct reports are not averaged, and receipts outside the selected adjacent range remain separate. No archive mutation, automatic retention, model invocation, acceptance or execution authority is introduced.
+
+
+## Library workspace
+
+Enable read-only committed Spine retrieval by launching EnvPath from the selected repository with `--library-commit` and one or more `--library-path` arguments. The full commit identity and permitted document paths are fixed at startup.
+
+- Select permitted Spines and build the bounded Library index.
+- Reconstruct and compare the index using Check index.
+- Inspect source hashes, Git object identities, section spans and parser warnings.
+- Search with a bounded lexical query and inspect matching excerpts and complete retrieval receipts.
+
+Retrieval reconstructs the selected Library and requires its exact receipt hash. Browser requests cannot expand the configured commit or source scope, or supply a repository location. Concurrent examinations are rejected. Changing source selection invalidates indexes and retrieval results; query edits invalidate retrieval results. Leaving the workspace invalidates pending responses.
+
+The workspace uses existing committed Library and evidence-bound retrieval evaluators. Source authenticity, semantic completeness and semantic admission are not established. No model invocation, automatic retention, acceptance, truth claim, write authority or execution authority is introduced. Rail compartment indexing remains separate.

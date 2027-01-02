@@ -6268,3 +6268,21 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | ENVPATH LIBRARY WORKSPACE                                      |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/envpath_library_ui.py                  |
+| | ENDPOINT: holosim/envpath.py                                    |
+| | EVALUATOR: holosim/library_git.py                              |
+| | FOCUSED_TEST: tests/test_envpath.py; tests/test_envpath_ui.py   |
+| | Operator-configured commit and permitted Spine source paths.   |
+| | Build and check indexes; bind retrieval to exact receipts.    |
+| | Preserve source hashes, section spans and parser warnings.    |
+| | Reject concurrent examinations and stale responses.           |
+| | LIMIT: No source authentication or semantic admission.        |
+| | LIMIT: Rail compartment indexing remains separate.            |
+| | LIMIT: No model invocation or automatic retention.             |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

@@ -1569,3 +1569,124 @@ def test_progress_rejects_authority(page):
     assert page.locator("#progress-output").is_hidden()
     assert page.locator("#progress-result").is_hidden()
     assert page.locator("#progress-run").is_enabled()
+
+
+def test_library_workspace_browser(page,tmp_path):
+    import subprocess
+    from holosim.library_git import build_committed_library, retrieve_committed_library
+    repo = tmp_path/"repo"
+    repo.mkdir()
+    def git(*args):
+        return subprocess.check_output(["git","-C",str(repo),*args],stderr=subprocess.DEVNULL).decode().strip()
+    git("init")
+    git("config","user.name","Test")
+    git("config","user.email","test@example.invalid")
+    raw = "\u2588\u2020\u2588 Holo/Sim \u2588\u2020\u2588\n# Observation\nquantum measurement\n".encode("utf-8")
+    for name in ("A.md","B.md"):
+        (repo/name).write_bytes(raw)
+    git("add","A.md","B.md")
+    git("commit","-m","Spine sources")
+    commit = git("rev-parse","HEAD")
+    paths = ["A.md","B.md"]
+    receipt = build_committed_library(repo,commit,paths)
+    retrieval = retrieve_committed_library(repo,commit,paths,receipt,"quantum",limit=5)
+    scope = {"type":"envpath_library_scope","version":1,"commit":commit,"paths":paths,"accepted":False,"truth_claimed":False,"write_authority":"NONE","execution_authority":"NONE"}
+    requests = []
+    def respond(route):
+        endpoint = route.request.url.rsplit("/",1)[-1]
+        requests.append((endpoint,route.request.post_data_json))
+        assert route.request.headers["x-envpath-token"] == "ui-test-token"
+        route.fulfill(json={"library-scope":scope,"library-index":receipt,"library-retrieve":retrieval}[endpoint])
+    page.route("**/api/library-*",respond)
+    page.locator("#query").fill("Unsent draft")
+    page.locator("#library-open").click()
+    page.locator("#library-paths input").first.wait_for()
+    assert requests == [("library-scope",{})]
+    assert page.locator("#library-commit").inner_text() == commit
+    assert page.locator("#library-paths input").count() == 2
+    page.get_by_label("A.md",exact=True).check()
+    page.get_by_label("B.md",exact=True).check()
+    page.locator("#library-index-run").click()
+    index_output = page.locator("#library-index-output")
+    index_output.wait_for(state="visible")
+    assert json.loads(index_output.text_content()) == receipt
+    assert requests[-1] == ("library-index",{"commit":commit,"paths":paths})
+    assert page.locator("#library-documents").get_by_text("A.md",exact=True).is_visible()
+    page.locator("#library-check-run").click()
+    page.wait_for_function("() => document.getElementById(\"library-status\").textContent.includes(\"reconstruction matched\")")
+    assert json.loads(index_output.text_content()) == receipt
+    assert requests[-1] == ("library-index",{"commit":commit,"paths":paths})
+    page.locator("#library-query").fill("quantum")
+    page.locator("#library-retrieve-run").click()
+    result = page.locator("#library-retrieval-output")
+    result.wait_for(state="visible")
+    assert json.loads(result.text_content()) == retrieval
+    assert requests[-1] == ("library-retrieve",{"commit":commit,"paths":paths,"library_sha256":receipt["receipt_sha256"],"query":"quantum","limit":5})
+    assert page.locator("#library-matches").get_by_text("quantum measurement",exact=False).count() >= 1
+    page.locator("#library-query").fill("other")
+    assert result.is_hidden()
+    assert index_output.is_visible()
+    page.get_by_label("B.md",exact=True).uncheck()
+    assert index_output.is_hidden()
+    assert page.locator("#library-retrieve-run").is_disabled()
+    page.locator("#home-open").click()
+    assert page.locator("#query").input_value() == "Unsent draft"
+
+
+def _library_browser_receipt(commit,path):
+    from holosim.canonical import stable_hash
+    from holosim.library import AUTHORITY, build_library
+    raw = "\u2588\u2020\u2588 Holo/Sim \u2588\u2020\u2588\n# Observation\nquantum\n".encode("utf-8")
+    result = {"type":"bounded_committed_spine_library","version":1,"scope":"EXPLICIT_COMMITTED_BLOBS","commit":commit,"objects":[{"path":path,"mode":"100644","object_id":"b"*40}],"index":build_library({path:raw}),**AUTHORITY}
+    result["receipt_sha256"] = stable_hash(result)
+    return result
+
+
+def test_library_workspace_stale_response(page):
+    from holosim.library import AUTHORITY
+    commit = "a"*40
+    scope = {"type":"envpath_library_scope","version":1,"commit":commit,"paths":["A.md","B.md"],**AUTHORITY}
+    first,second = [_library_browser_receipt(commit,path) for path in scope["paths"]]
+    held = []
+    def respond(route):
+        if route.request.url.endswith("/library-scope"):
+            route.fulfill(json=scope)
+        elif route.request.post_data_json["paths"] == ["A.md"]:
+            held.append(route)
+        else:
+            route.fulfill(json=second)
+    page.route("**/api/library-*",respond)
+    page.locator("#library-open").click()
+    page.get_by_label("A.md",exact=True).check()
+    with page.expect_request("**/api/library-index"):
+        page.locator("#library-index-run").click()
+    page.locator("#home-open").click()
+    page.locator("#library-open").click()
+    page.get_by_label("B.md",exact=True).check()
+    page.locator("#library-index-run").click()
+    output = page.locator("#library-index-output")
+    output.wait_for(state="visible")
+    assert json.loads(output.text_content()) == second
+    assert len(held) == 1
+    with page.expect_response("**/api/library-index") as response:
+        held[0].fulfill(json=first)
+    response.value.finished()
+    page.evaluate("() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+    assert json.loads(output.text_content()) == second
+
+
+def test_library_workspace_rejects_authority(page):
+    from holosim.library import AUTHORITY
+    commit = "a"*40
+    scope = {"type":"envpath_library_scope","version":1,"commit":commit,"paths":["A.md"],**AUTHORITY}
+    receipt = _library_browser_receipt(commit,"A.md")
+    receipt["index"]["write_authority"] = "GRANTED"
+    page.route("**/api/library-scope",lambda route:route.fulfill(json=scope))
+    page.route("**/api/library-index",lambda route:route.fulfill(json=receipt))
+    page.locator("#library-open").click()
+    page.get_by_label("A.md",exact=True).check()
+    page.locator("#library-index-run").click()
+    page.wait_for_function("() => document.getElementById(\"library-status\").textContent.includes(\"Examination failed\")")
+    assert page.locator("#library-index-output").is_hidden()
+    assert page.locator("#library-retrieve-run").is_disabled()
+    assert page.locator("#library-index-run").is_enabled()

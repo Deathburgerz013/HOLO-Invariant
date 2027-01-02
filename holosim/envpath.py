@@ -629,7 +629,9 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                 transport: Callable[..., Any] = stream_ollama,
                 player_port: int | None = None, youtube_api_key: str = "",
                 projects_file: Path | None = None, book_port: int | None = None,
-                progress_archive: Path | None = None, progress_repository: Path | None = None) -> ThreadingHTTPServer:
+                progress_archive: Path | None = None, progress_repository: Path | None = None,
+                library_repository: Path | None = None, library_commit: str | None = None,
+                library_paths: list[str] | None = None) -> ThreadingHTTPServer:
     if host not in {"127.0.0.1", "localhost"}:
         raise EnvPathError("EnvPath binds to IPv4 loopback only")
     if book_port is not None and (
@@ -643,6 +645,19 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
     progress_archive = progress_archive.absolute() if progress_archive is not None else None
     progress_repository = (progress_repository or Path.cwd()).absolute()
     progress_lock = threading.Lock()
+    from holosim.library import LibraryError, MAX_DOCUMENTS, _valid_path
+    from holosim.library_git import build_committed_library, retrieve_committed_library
+    library_scope = None
+    if any(value is not None for value in (library_repository,library_commit,library_paths)):
+        if type(library_commit) is not str or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}",library_commit):
+            raise EnvPathError("Library requires a full commit identity.")
+        if type(library_paths) is not list or not 1 <= len(library_paths) <= MAX_DOCUMENTS:
+            raise EnvPathError("Library requires an explicit bounded path list.")
+        if not all(_valid_path(path) for path in library_paths) or len(set(library_paths)) != len(library_paths):
+            raise EnvPathError("Library paths must be valid and distinct.")
+        library_repository = (library_repository or Path.cwd()).absolute()
+        library_scope = {"type":"envpath_library_scope","version":1,"commit":library_commit,"paths":sorted(library_paths),**AUTHORITY}
+    library_lock = threading.Lock()
     examination_key = secrets.token_bytes(32)  # Never sent to browser or model.
     turns: dict[str, threading.Event] = {}
     lock = threading.Lock()
@@ -740,6 +755,55 @@ def make_server(workspace: EnvPathWorkspace, *, host: str = "127.0.0.1", port: i
                     if len(raw) != length:
                         raise EnvPathError("Incomplete H-Stack request.")
                     self.send_data(200, _h_stack_request(raw))
+                    return
+                if self.path in {"/api/library-scope","/api/library-index","/api/library-retrieve"}:
+                    if library_scope is None:
+                        raise EnvPathError("Library scope is not configured.")
+                    try:
+                        if len(raw) != length:
+                            raise ValueError("Incomplete request")
+                        data = json.loads(raw.decode("utf-8"),object_pairs_hook=strict_json_object)
+                        if type(data) is not dict:
+                            raise ValueError("Invalid request envelope")
+                        if self.path == "/api/library-scope":
+                            if data:
+                                raise ValueError("Invalid scope request")
+                            self.send_data(200,library_scope)
+                            return
+                        retrieving = self.path == "/api/library-retrieve"
+                        fields = {"commit","paths","library_sha256","query","limit"} if retrieving else {"commit","paths"}
+                        if set(data) != fields or data["commit"] != library_commit:
+                            raise ValueError("Invalid request fields or commit")
+                        paths = data["paths"]
+                        if type(paths) is not list or not 1 <= len(paths) <= MAX_DOCUMENTS:
+                            raise ValueError("Invalid path selection")
+                        if not all(type(p) is str and p in library_scope["paths"] for p in paths) or len(set(paths)) != len(paths):
+                            raise ValueError("Path outside configured scope")
+                        if retrieving:
+                            identity,query,limit = data["library_sha256"],data["query"],data["limit"]
+                            if type(identity) is not str or not re.fullmatch(r"[0-9a-f]{64}",identity):
+                                raise ValueError("Invalid Library receipt hash")
+                            if type(query) is not str or not query.strip() or len(query) > 200 or "\x00" in query:
+                                raise ValueError("Invalid query")
+                            query.encode("utf-8")
+                            if type(limit) is not int or not 1 <= limit <= 12:
+                                raise ValueError("Invalid retrieval limit")
+                    except (ValueError,TypeError,RecursionError,OverflowError):
+                        raise EnvPathError("Check the configured Library scope and request.") from None
+                    if not library_lock.acquire(blocking=False):
+                        self.send_data(409,{"error":"Library examination already running."})
+                        return
+                    try:
+                        result = build_committed_library(library_repository,library_commit,paths)
+                        if retrieving:
+                            if result["receipt_sha256"] != identity:
+                                raise LibraryError("Reconstructed receipt differs")
+                            result = retrieve_committed_library(library_repository,library_commit,paths,result,query,limit=limit)
+                    except (LibraryError,ValueError,TypeError,OSError,RecursionError,OverflowError):
+                        raise EnvPathError("Library reconstruction or retrieval failed.") from None
+                    finally:
+                        library_lock.release()
+                    self.send_data(200,result)
                     return
                 if self.path == "/api/progress-history":
                     from subprocess import TimeoutExpired
@@ -1005,6 +1069,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--internet-open", action="store_true",
                         help="Enable direct public HTTPS source retrieval (default: disabled)")
     parser.add_argument("--progress-archive", type=Path, help="Read-only local repository progress archive")
+    parser.add_argument("--library-commit", help="Full commit identity for the read-only Spine Library")
+    parser.add_argument("--library-path", action="append", help="Permitted committed Spine path; repeat for each source")
     args = parser.parse_args(argv)
     internet = None
     try:
@@ -1027,7 +1093,7 @@ def main(argv: list[str] | None = None) -> None:
                          model=args.model, endpoint=args.ollama,
                          player_port=args.emulator_port if args.emulator_data else None,
                          youtube_api_key=os.environ.get("ENVPATH_YOUTUBE_API_KEY", "").strip(),
-                         projects_file=args.projects_file, book_port=args.book_port, progress_archive=args.progress_archive)
+                         projects_file=args.projects_file, book_port=args.book_port, progress_archive=args.progress_archive, library_commit=args.library_commit, library_paths=args.library_path)
     player = None
     if args.emulator_data:
         try:

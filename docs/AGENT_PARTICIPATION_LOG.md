@@ -1856,3 +1856,22 @@ MODEL_ID: GPT-6.2
 ROLE: Bounded Spine Library implementation assistant.
 ARTIFACT_REF: holosim/library.py; holosim/library_git.py; tests/test_bounded_spine_library.py; docs/SPINE_STORAGE_MODEL.md
 EVIDENCE_REF: Initial core and committed adapter regressions failed before implementation. Six Library tests subsequently passed. Focused integration: 153 passed in 33.25 seconds. Operator reconstructed four actual committed Spines totaling 67450 source bytes and retrieved four content matches for invariant. Library receipt SHA-256: 9735866cc30bc7a9a2001948920902773482754f1397dbaca5578ae566478dd0. Retrieval receipt SHA-256: c9bf00d93f456f3ad0e28a1bfb42752193e74c989237418442583c8388ff8a2a.
+
+
+### ENTRY-100
+
+ENTRY_ID: ENTRY-100
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 6c64172634a532d2a5266371900455d5e5950853
+INFORMATION_CLASS: CLAIM
+CONTENT: Expose the bounded committed Spine Library through an interactive read-only EnvPath workspace. Preserve operator-configured source scope, exact index reconstruction, receipt-bound retrieval, source identities, parser warnings and denied authority.
+SOURCE: Operator requested interactive Library integration following ENTRY-099. Existing committed Library and evidence-bound retrieval evaluators reused without changing classification semantics.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Source authenticity, semantic completeness, semantic admission and hostile repository safety are not established. Rail compartment indexing remains separate. Full suite and independent review pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: EnvPath Library workspace implementation assistant.
+ARTIFACT_REF: holosim/envpath.py; holosim/envpath_library_ui.py; holosim/envpath_ui.py; tests/test_envpath.py; tests/test_envpath_ui.py; docs/ENVPATH.md
+EVIDENCE_REF: Initial HTTP and browser regressions failed before implementation. Four HTTP and three browser cases subsequently passed. Operator demonstrated four indexed committed Spines totaling 67450 bytes, matching index reconstruction and four returned content matches for invariant. Library receipt SHA-256: 6b65d5d3545e918cb5464f2f627cd6d67f7c4a36c314ebe5d58cbf55b3fdf79c. Retrieval receipt SHA-256: ea223ff71439adb6ace7689e00e1d20320d01ba30356a5451b9bcd5bbaae1bed. Focused integration: 416 passed and 47 subtests passed in 234.36 seconds.
