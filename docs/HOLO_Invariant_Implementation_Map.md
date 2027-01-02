@@ -6286,3 +6286,21 @@
 | | WRITE_AUTHORITY: NONE                                         |
 | | EXECUTION_AUTHORITY: NONE                                     |
 | |}==============================================================|
+| |}==============================================================|
+| | BOUNDED RAIL COMPARTMENT LIBRARY                               |
+| | STATUS: PARTIAL                                               |
+| | IMPLEMENTATION: holosim/library_rail.py                        |
+| | PARENT: holosim/library.py; holosim/library_git.py              |
+| | FOCUSED_TEST: tests/test_bounded_rail_library.py                 |
+| | Index exact parser-identified Spine compartments.              |
+| | Preserve byte hashes, character offsets and source boundaries. |
+| | Distinguish detached text and unframed line diagnostics.       |
+| | Reconstruct complete indexes and committed receipts.           |
+| | Retrieve bounded literal matches in deterministic order.       |
+| | LIMIT: No grammar validation or source authentication.         |
+| | LIMIT: No semantic admission or completeness inference.        |
+| | LIMIT: EnvPath integration and retention remain separate.      |
+| | ACCEPTED: false                                               |
+| | WRITE_AUTHORITY: NONE                                         |
+| | EXECUTION_AUTHORITY: NONE                                     |
+| |}==============================================================|

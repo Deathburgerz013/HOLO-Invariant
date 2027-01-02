@@ -209,3 +209,22 @@ Committed retrieval reads Git objects rather than working-directory files. It pr
 The Library operates against supplied bytes or an operator-selected local repository. It does not authenticate source claims, perform semantic admission, establish semantic completeness, automatically retain results or invoke a model. Documents without Markdown headings remain searchable at document level. Rail compartment indexing and EnvPath integration remain separate capabilities.
 
 All Library and retrieval receipts preserve denied acceptance, truth claims, write authority and execution authority.
+
+
+## Bounded rail compartment Library
+
+The rail Library extends bounded Spine indexing with independently reconstructable parser-identified compartments while preserving the original document-level Library.
+
+- Preserve compartment identities, exact UTF-8 byte hashes, character offsets, byte offsets and source line boundaries.
+- Distinguish rail-only compartments from compartments containing detached text.
+- Preserve unframed line diagnostics separately from compartment retrieval.
+- Reconstruct complete indexes and committed receipts before retrieval.
+- Return the first case-insensitive literal match per compartment in deterministic source order.
+
+Additional limits: 16384 lines and 1024 compartments per document; 65536 lines and 4096 compartments across the selected Library. Retrieval returns at most 12 matching compartments.
+
+Detached text inside a compartment remains searchable within its exact source extent. Unframed text outside compartments remains separately identified and is excluded from compartment retrieval.
+
+Compartment recognition does not establish valid rail grammar, source authenticity, semantic admission or semantic completeness. Committed retrieval remains bound to explicitly selected Git blobs.
+
+No automatic retention, model invocation, acceptance, truth claim, write authority or execution authority is introduced. EnvPath compartment integration remains separate.

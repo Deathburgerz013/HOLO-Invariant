@@ -1875,3 +1875,22 @@ MODEL_ID: GPT-6.2
 ROLE: EnvPath Library workspace implementation assistant.
 ARTIFACT_REF: holosim/envpath.py; holosim/envpath_library_ui.py; holosim/envpath_ui.py; tests/test_envpath.py; tests/test_envpath_ui.py; docs/ENVPATH.md
 EVIDENCE_REF: Initial HTTP and browser regressions failed before implementation. Four HTTP and three browser cases subsequently passed. Operator demonstrated four indexed committed Spines totaling 67450 bytes, matching index reconstruction and four returned content matches for invariant. Library receipt SHA-256: 6b65d5d3545e918cb5464f2f627cd6d67f7c4a36c314ebe5d58cbf55b3fdf79c. Retrieval receipt SHA-256: ea223ff71439adb6ace7689e00e1d20320d01ba30356a5451b9bcd5bbaae1bed. Focused integration: 416 passed and 47 subtests passed in 234.36 seconds.
+
+
+### ENTRY-101
+
+ENTRY_ID: ENTRY-101
+EVENT_TYPE: MODEL_CLOCK_IN
+ENTITY_ID: GPT
+ENTITY_TYPE: AI
+SOURCE_STATE_ID: 1a7694dd00da7129847bfe59f406d8f80943cb7c
+INFORMATION_CLASS: CLAIM
+CONTENT: Implement bounded rail compartment Library indexing, complete reconstruction and literal retrieval over supplied Spine bytes and explicitly selected committed Git blobs. Preserve exact compartment identities, byte hashes, character and byte spans, detached text diagnostics and denied authority.
+SOURCE: Operator requested rail compartment indexing following the bounded Spine Library and EnvPath Library workspace. Existing Spine compartment extraction and committed Library evaluators reused.
+VERIFICATION_STATUS: DRAFT
+UNCERTAINTY: Rail grammar validity, source authenticity, semantic admission, semantic completeness and hostile repository safety are not established. EnvPath compartment integration, full suite and independent review remain pending.
+CORRECTS_ENTRY: NONE
+MODEL_ID: GPT-6.2
+ROLE: Bounded rail compartment Library implementation assistant.
+ARTIFACT_REF: holosim/library_rail.py; tests/test_bounded_rail_library.py; docs/SPINE_STORAGE_MODEL.md
+EVIDENCE_REF: Initial regressions failed before implementation. Six rail Library cases subsequently passed. Focused integration: 159 passed in 17.27 seconds. Operator reconstructed 425 compartments across three committed Spines and observed 178 matching compartments for WRITE_AUTHORITY: NONE, with five returned under the retrieval limit. Committed rail Library SHA-256: 1ed4e05fd07c9654a5f833e729944408c0be6e720f903b69934115e07cb16481. Committed retrieval SHA-256: d00b929d62b6621231b7215c34638627a8d910cd6cfa897786e9154788460640.
